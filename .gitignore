@@ -76,11 +76,9 @@ web_modules/
 .yarn-integrity
 
 # dotenv environment variable files
-.env
 .env.development.local
 .env.test.local
 .env.production.local
-.env.local
 
 # parcel-bundler cache (https://parceljs.org/)
 .cache
@@ -132,7 +130,6 @@ web_modules/
 .vscode-test
 
 # Stores VSCode specific settings
-.vscode
 !.vscode/*.template.json
 !.vscode/extensions.json
 
@@ -165,3 +162,4 @@ third_party/inspector_protocol
 third_party/ninja
 third_party/node
 third_party/typescript
+config.bat
