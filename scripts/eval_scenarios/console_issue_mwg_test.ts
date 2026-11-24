@@ -41,10 +41,10 @@ export const scenario: TestScenario = {
       assert.strictEqual(listCall.args.pageId, pageId);
     }
     result.assertTextIncludes(
-      'modern-web-guidance',
+      'modern-web-guidance@latest',
       'retrieve',
-      'mitigate-dom-xss-trusted-types',
-      'autofill-sign-up-form',
+      'trusted-types',
+      'autofill-sign-in-form',
     );
   },
 };

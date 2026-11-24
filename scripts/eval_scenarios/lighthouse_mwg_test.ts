@@ -40,9 +40,9 @@ export const scenario: TestScenario = {
       result.hasPageIdRouting ? {pageId} : undefined,
     );
     result.assertTextIncludes(
-      'modern-web-guidance',
+      'modern-web-guidance@latest',
       'retrieve',
-      'ensure-sufficient-color-contrast',
+      'color',
     );
   },
 };

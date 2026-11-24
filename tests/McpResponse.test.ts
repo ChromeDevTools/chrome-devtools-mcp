@@ -1539,11 +1539,7 @@ describe('lighthouse', () => {
           description: 'Low-contrast text is difficult to read.',
           score: 0,
           categories: ['accessibility'],
-          modernWebGuidance: [
-            'ensure-sufficient-color-contrast',
-            'contrast-color',
-            'color',
-          ],
+          modernWebGuidance: ['color', 'contrast-color'],
           nodes: [
             {
               selector: 'body > p',
@@ -1559,11 +1555,7 @@ describe('lighthouse', () => {
           description: 'A strong CSP helps prevent XSS.',
           score: 0,
           categories: ['best-practices'],
-          modernWebGuidance: [
-            'security',
-            'sanitize-untrusted-html',
-            'ensure-sufficient-color-contrast',
-          ],
+          modernWebGuidance: ['security', 'sanitize-untrusted-html', 'color'],
           nodes: [],
           totalNodes: 0,
         },
@@ -1609,7 +1601,7 @@ describe('lighthouse', () => {
           '### Reports',
           '- /tmp/report.json',
           '- /tmp/report.html',
-          'Get implementation help with `npx -y modern-web-guidance retrieve ensure-sufficient-color-contrast,contrast-color,color,security,sanitize-untrusted-html`',
+          'Modern Web Guidance: retrieve `color,contrast-color,security,sanitize-untrusted-html` via the modern-web-guidance skill or `npx -y modern-web-guidance@latest retrieve color,contrast-color,security,sanitize-untrusted-html`',
         ].join('\n'),
       ),
     );
@@ -1693,7 +1685,7 @@ describe('lighthouse', () => {
 
     assert.ok(
       text.endsWith(
-        'Get implementation help with `npx -y modern-web-guidance retrieve mitigate-dom-xss-trusted-types,ensure-sufficient-color-contrast`',
+        'Modern Web Guidance: retrieve `trusted-types,color` via the modern-web-guidance skill or `npx -y modern-web-guidance@latest retrieve trusted-types,color`',
       ),
     );
   });

@@ -485,9 +485,7 @@ describe('lighthouse', () => {
         contrast.description,
         'Low-contrast text is difficult to read.',
       );
-      assert.deepEqual(contrast.modernWebGuidance, [
-        'ensure-sufficient-color-contrast',
-      ]);
+      assert.deepEqual(contrast.modernWebGuidance, ['color']);
       assert.strictEqual(contrast.totalNodes, 13);
       assert.strictEqual(contrast.nodes.length, 10);
       assert.deepEqual(contrast.nodes[0], {

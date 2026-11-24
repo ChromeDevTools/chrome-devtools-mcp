@@ -339,14 +339,12 @@ describe('IssueFormatter', () => {
       );
 
       const detailedJson = formatter.toJSONDetailed();
-      assert.deepStrictEqual(detailedJson.modernWebGuidance, [
-        'mitigate-dom-xss-trusted-types',
-      ]);
+      assert.deepStrictEqual(detailedJson.modernWebGuidance, ['trusted-types']);
 
       const detailedString = formatter.toStringDetailed();
       assert.ok(
         detailedString.endsWith(
-          'Get implementation help with `npx -y modern-web-guidance retrieve mitigate-dom-xss-trusted-types`',
+          'Modern Web Guidance: retrieve `trusted-types` via the modern-web-guidance skill or `npx -y modern-web-guidance@latest retrieve trusted-types`',
         ),
       );
     });
