@@ -1031,17 +1031,58 @@ describe('cli args parsing', () => {
   });
 
   describe('help script name', () => {
+    const scriptNames = [
+      'chrome-devtools-mcp',
+      'npx chrome-devtools-mcp',
+      'npx chrome-devtools-mcp@latest',
+    ];
+
     async function getHelp(
       argv: string[],
-      env: NodeJS.ProcessEnv = {},
+      options?: {
+        env?: NodeJS.ProcessEnv;
+        cwd?: string;
+        cwdError?: Error;
+        platform?: NodeJS.Platform;
+      },
     ): Promise<string> {
       const locator = new ConfigLocator();
       sinon.stub(locator, 'locate').returns(undefined);
-      const parser = new ConfigParser('0.0.0', argv, env, false, locator);
+      sinon.stub(process, 'platform').value(options?.platform ?? 'linux');
+      const cwdStub = sinon.stub(process, 'cwd');
+      if (options?.cwdError) {
+        cwdStub.throws(options.cwdError);
+      } else {
+        cwdStub.returns(options?.cwd ?? '/workspace');
+      }
+      const parser = new ConfigParser(
+        '0.0.0',
+        argv,
+        options?.env ?? {},
+        false,
+        locator,
+      );
       return await parser.buildCliParser().getHelp();
     }
 
-    for (const {label, argv} of [
+    function assertScriptName(help: string, expected: string): void {
+      for (const name of scriptNames) {
+        const pattern = new RegExp(`^\\s+${name} --slim\\s`, 'm');
+        if (name === expected) {
+          assert.match(help, pattern);
+        } else {
+          assert.doesNotMatch(help, pattern);
+        }
+      }
+    }
+
+    const defaultCases: Array<{
+      label: string;
+      argv: string[];
+      cwd?: string;
+      cwdError?: Error;
+      platform?: NodeJS.Platform;
+    }> = [
       {
         label: 'direct binary invocation',
         argv: ['node', '/usr/local/bin/chrome-devtools-mcp'],
@@ -1054,35 +1095,166 @@ describe('cli args parsing', () => {
         label: 'short argv without script path',
         argv: ['node'],
       },
-    ]) {
-      it(`uses chrome-devtools-mcp for ${label}`, async () => {
-        const help = await getHelp(argv);
-        assert.match(help, /^\s+chrome-devtools-mcp --slim\s/m);
-        assert.doesNotMatch(help, /npx chrome-devtools-mcp@latest/);
-      });
-    }
-
-    for (const event of ['npx', 'start']) {
-      it(`uses chrome-devtools-mcp for local bin (${event})`, async () => {
-        const help = await getHelp(
-          ['node', '/project/node_modules/.bin/chrome-devtools-mcp'],
-          {npm_lifecycle_event: event},
-        );
-        assert.match(help, /^\s+chrome-devtools-mcp --slim\s/m);
-        assert.doesNotMatch(help, /npx chrome-devtools-mcp@latest/);
-      });
-    }
-
-    for (const {platform, argv} of [
       {
-        platform: 'POSIX',
+        label: 'node_modules in another directory',
+        argv: ['node', '/other/node_modules/.bin/chrome-devtools-mcp'],
+        cwd: '/project',
+      },
+      {
+        label: 'sibling node_modules_other directory',
+        argv: ['node', '/project/node_modules_other/.bin/chrome-devtools-mcp'],
+        cwd: '/project',
+      },
+      {
+        label: 'nested private node_modules dependency',
+        argv: [
+          'node',
+          path.posix.join(
+            '/project',
+            'node_modules',
+            'other-pkg',
+            'node_modules',
+            '.bin',
+            'chrome-devtools-mcp',
+          ),
+        ],
+        cwd: '/project',
+      },
+      {
+        label: 'Windows global npm install',
+        argv: [
+          'C:\\Program Files\\nodejs\\node.exe',
+          path.win32.join(
+            'C:\\Users\\user\\AppData\\Roaming\\npm',
+            'node_modules',
+            'chrome-devtools-mcp',
+            'out',
+            'Default',
+            'gen',
+            'src',
+            'bin',
+            'chrome-devtools-mcp.js',
+          ),
+        ],
+        cwd: 'C:\\Users\\user\\project',
+        platform: 'win32',
+      },
+      {
+        label: 'different Windows drive',
+        argv: [
+          'C:\\Program Files\\nodejs\\node.exe',
+          path.win32.join(
+            'C:\\project',
+            'node_modules',
+            'chrome-devtools-mcp',
+            'out',
+            'Default',
+            'gen',
+            'src',
+            'bin',
+            'chrome-devtools-mcp.js',
+          ),
+        ],
+        cwd: 'D:\\project',
+        platform: 'win32',
+      },
+      {
+        label: 'process.cwd throwing ENOENT',
+        argv: ['node', '/project/node_modules/.bin/chrome-devtools-mcp'],
+        cwdError: new Error('ENOENT'),
+      },
+    ];
+
+    for (const {label, argv, cwd, cwdError, platform} of defaultCases) {
+      it(`uses chrome-devtools-mcp for ${label}`, async () => {
+        const help = await getHelp(argv, {cwd, cwdError, platform});
+        assertScriptName(help, 'chrome-devtools-mcp');
+      });
+    }
+
+    const localCases: Array<{
+      label: string;
+      argv: string[];
+      cwd: string;
+      platform?: NodeJS.Platform;
+    }> = [
+      {
+        label: 'POSIX local .bin at cwd',
+        argv: ['node', '/project/node_modules/.bin/chrome-devtools-mcp'],
+        cwd: '/project',
+      },
+      {
+        label: 'POSIX local .bin in ancestor dir',
+        argv: ['node', '/project/node_modules/.bin/chrome-devtools-mcp'],
+        cwd: '/project/packages/app',
+      },
+      {
+        label: 'POSIX local package path',
+        argv: [
+          'node',
+          path.posix.join(
+            '/project',
+            'node_modules',
+            'chrome-devtools-mcp',
+            'out',
+            'Default',
+            'gen',
+            'src',
+            'bin',
+            'chrome-devtools-mcp.js',
+          ),
+        ],
+        cwd: '/project/sub',
+      },
+      {
+        label: 'POSIX relative node_modules path',
+        argv: ['node', './node_modules/.bin/chrome-devtools-mcp'],
+        cwd: '/project',
+      },
+      {
+        label: 'Windows local install with mixed drive casing',
+        argv: [
+          'C:\\Program Files\\nodejs\\node.exe',
+          path.win32.join(
+            'C:\\Users\\user\\Project',
+            'node_modules',
+            'chrome-devtools-mcp',
+            'out',
+            'Default',
+            'gen',
+            'src',
+            'bin',
+            'chrome-devtools-mcp.js',
+          ),
+        ],
+        cwd: 'c:\\Users\\user\\Project\\sub',
+        platform: 'win32',
+      },
+    ];
+
+    for (const {label, argv, cwd, platform} of localCases) {
+      it(`uses npx chrome-devtools-mcp for ${label}`, async () => {
+        const help = await getHelp(argv, {cwd, platform});
+        assertScriptName(help, 'npx chrome-devtools-mcp');
+      });
+    }
+
+    const npxCases: Array<{
+      label: string;
+      argv: string[];
+      cwd?: string;
+      platform?: NodeJS.Platform;
+    }> = [
+      {
+        label: 'POSIX _npx cache path even when cwd is inside _npx',
         argv: [
           '/usr/bin/node',
           '/home/user/.npm/_npx/1234/node_modules/.bin/chrome-devtools-mcp',
         ],
+        cwd: '/home/user/.npm/_npx/1234',
       },
       {
-        platform: 'Windows',
+        label: 'Windows _npx cache path',
         argv: [
           'C:\\Program Files\\nodejs\\node.exe',
           path.win32.join(
@@ -1099,12 +1271,14 @@ describe('cli args parsing', () => {
             'chrome-devtools-mcp.js',
           ),
         ],
+        platform: 'win32',
       },
-    ]) {
-      it(`uses npx script name for ${platform} _npx path`, async () => {
-        const help = await getHelp(argv);
-        assert.match(help, /^\s+npx chrome-devtools-mcp@latest --slim\s/m);
-        assert.doesNotMatch(help, /^\s+chrome-devtools-mcp --slim\s/m);
+    ];
+
+    for (const {label, argv, cwd, platform} of npxCases) {
+      it(`uses npx chrome-devtools-mcp@latest for ${label}`, async () => {
+        const help = await getHelp(argv, {cwd, platform});
+        assertScriptName(help, 'npx chrome-devtools-mcp@latest');
       });
     }
   });
