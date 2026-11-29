@@ -60,6 +60,7 @@ describe('chrome-devtools CLI', () => {
           },
         },
         SESSION_ID,
+        180_000,
       );
       sinon.assert.calledOnceWithExactly(
         mocks.handleResponse,
@@ -96,6 +97,7 @@ describe('chrome-devtools CLI', () => {
           },
         },
         SESSION_ID,
+        180_000,
       );
     });
 
@@ -129,6 +131,7 @@ describe('chrome-devtools CLI', () => {
           },
         },
         SESSION_ID,
+        180_000,
       );
     });
 
@@ -175,20 +178,44 @@ describe('chrome-devtools CLI', () => {
       );
     });
 
-    it('passes --rpc-timeout in ms to sendCommand without forwarding it in tool args', async () => {
+    for (const args of [
+      ['--rpc-timeout', '5m', 'type_text', '1', '--hello'],
+      ['type_text', '1', '--hello', '--rpcTimeout=5m'],
+    ]) {
+      it(`passes --rpc-timeout to sendCommand but not to the tool for ${args.join(' ')}`, async () => {
+        const mocks = createCliMocks();
+        mocks.isDaemonRunning.returns(true);
+
+        const exitCode = await runCli(
+          ['--sessionId', SESSION_ID, ...args],
+          mocks.options,
+        );
+
+        assert.strictEqual(exitCode, 0);
+        sinon.assert.calledOnceWithExactly(
+          mocks.sendCommand,
+          {
+            method: 'invoke_tool',
+            tool: 'type_text',
+            args: {pageId: 1, text: '--hello'},
+          },
+          SESSION_ID,
+          300_000,
+        );
+      });
+    }
+
+    it('does not add the --timeout of a tool to the RPC timeout', async () => {
       const mocks = createCliMocks();
       mocks.isDaemonRunning.returns(true);
 
       const exitCode = await runCli(
         [
-          'emulate',
-          '1',
-          '--viewport',
-          '500x400x1',
-          '--rpc-timeout',
-          '5m',
           '--sessionId',
           SESSION_ID,
+          'new_page',
+          'about:blank',
+          '--timeout=240000',
         ],
         mocks.options,
       );
@@ -198,29 +225,41 @@ describe('chrome-devtools CLI', () => {
         mocks.sendCommand,
         {
           method: 'invoke_tool',
-          tool: 'emulate',
-          args: {
-            pageId: 1,
-            viewport: '500x400x1',
-          },
+          tool: 'new_page',
+          args: {url: 'about:blank', timeout: 240_000},
         },
         SESSION_ID,
-        300_000,
+        180_000,
       );
     });
 
-    for (const invalid of ['0', 'invalid']) {
-      it(`returns exit code 1 when --rpc-timeout is ${invalid}`, async () => {
+    for (const {value, message} of [
+      {
+        value: '=0s',
+        message:
+          'Invalid rpc-timeout "0s". Expected a positive integer followed by s, m or h, for example 90s, 30m or 2h.',
+      },
+      {
+        value: '',
+        message: 'Not enough arguments following: rpc-timeout',
+      },
+    ]) {
+      it(`rejects --rpc-timeout${value} without calling the tool`, async () => {
         const mocks = createCliMocks();
-        mocks.isDaemonRunning.returns(true);
 
         const exitCode = await runCli(
-          ['emulate', '1', '--rpc-timeout', invalid, '--sessionId', SESSION_ID],
+          ['--sessionId', SESSION_ID, 'list_pages', `--rpc-timeout${value}`],
           mocks.options,
         );
 
         assert.strictEqual(exitCode, 1);
+        sinon.assert.notCalled(mocks.isDaemonRunning);
         sinon.assert.notCalled(mocks.sendCommand);
+        sinon.assert.calledOnceWithExactly(
+          mocks.consoleError,
+          'Error:',
+          message,
+        );
       });
     }
   });
@@ -829,6 +868,7 @@ describe('chrome-devtools CLI', () => {
             mocks.sendCommand,
             {method: 'invoke_tool', tool: 'list_pages', args: {}},
             testCase.expectedSessionId,
+            180_000,
           );
         });
 
@@ -856,6 +896,7 @@ describe('chrome-devtools CLI', () => {
             mocks.sendCommand,
             {method: 'invoke_tool', tool: 'list_pages', args: {}},
             testCase.expectedSessionId,
+            180_000,
           );
         });
       });

@@ -11,7 +11,6 @@ import path from 'node:path';
 
 import {PipeTransport} from '../third_party/cli.js';
 import type {CallToolResult} from '../third_party/index.js';
-import {MAX_SET_TIMEOUT_MS} from '../utils/duration.js';
 import {getErrorMessage} from '../utils/errorHandling.js';
 import {getTempFilePath} from '../utils/files.js';
 import {
@@ -151,8 +150,7 @@ export async function startDaemon(
   await waitForDaemonReady(sessionId);
 }
 
-const CONTROL_COMMAND_TIMEOUT_MS = 60_000;
-export const DEFAULT_RPC_TIMEOUT_MS = 180_000;
+const SEND_COMMAND_TIMEOUT = 60_000; // ms
 
 /**
  * `sendCommand` opens a socket connection sends a single command and disconnects.
@@ -160,20 +158,12 @@ export const DEFAULT_RPC_TIMEOUT_MS = 180_000;
 export async function sendCommand(
   command: DaemonMessage,
   sessionId: string,
-  timeout?: number,
+  timeout: number = SEND_COMMAND_TIMEOUT,
 ): Promise<DaemonResponse> {
   // Before connecting and sending, verify the daemon is still alive.
   if (!isDaemonRunning(sessionId)) {
     throw new Error('Daemon is not running.');
   }
-
-  const effectiveTimeout = Math.min(
-    timeout ??
-      (command.method === 'invoke_tool'
-        ? DEFAULT_RPC_TIMEOUT_MS
-        : CONTROL_COMMAND_TIMEOUT_MS),
-    MAX_SET_TIMEOUT_MS,
-  );
 
   const socketPath = getSocketPath(sessionId);
   assertSecureSocketPath(socketPath);
@@ -185,12 +175,16 @@ export async function sendCommand(
   return await new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       socket.destroy();
+      const hint =
+        command.method === 'invoke_tool'
+          ? '. Increase --rpc-timeout to wait longer.'
+          : '';
       reject(
         new Error(
-          `Timeout waiting for daemon response after ${effectiveTimeout}ms`,
+          `Timeout waiting for daemon response after ${timeout}ms${hint}`,
         ),
       );
-    }, effectiveTimeout);
+    }, timeout);
 
     const transport = new PipeTransport(socket, socket, puppeteerLogger);
     transport.onmessage = async (message: string) => {

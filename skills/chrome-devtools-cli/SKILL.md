@@ -35,6 +35,7 @@ chrome-devtools <tool> [arguments] [flags]
 - Required arguments are passed positionally; optional arguments use flags.
 - Use `--help` on any command for usage details.
 - Output defaults to plain Markdown-like text; pass `--output-format=json` for JSON.
+- Tool calls time out after 180 seconds; pass `--rpc-timeout=5m` (`s`, `m` or `h`) for longer calls. A tool's `--timeout` does not change this limit.
 
 ## Input Automation (<uid> from snapshot)
 

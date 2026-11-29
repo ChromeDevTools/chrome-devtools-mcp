@@ -128,6 +128,18 @@ By default, the CLI outputs a human-readable summary of the tool's result. For p
 chrome-devtools list_pages --output-format=json
 ```
 
+## Timeouts
+
+The CLI waits up to 180 seconds for a tool call. Pass `--rpc-timeout` with a duration in seconds, minutes or hours (e.g., `90s`, `5m`, `1h`) to wait for a different time, for example for a Lighthouse audit of a heavy page or a large heap snapshot:
+
+```sh
+chrome-devtools lighthouse_audit 1 --rpc-timeout=5m
+```
+
+A tool's own `--timeout` does not change how long the CLI waits. For `--timeout` values close to or above 180 seconds, also pass a longer `--rpc-timeout`.
+
+When the time runs out, or when you stop the CLI (e.g., with Ctrl+C), the daemon cancels the tool call. A call that still waits for its turn or for the browser does not run. A tool that is already running is not interrupted: its result is discarded, and later calls that cannot run at the same time wait until it finishes. A cancelled call no longer counts as activity for `--idleTimeout`.
+
 ## Troubleshooting
 
 If the CLI hangs or fails to connect, try stopping the background process:

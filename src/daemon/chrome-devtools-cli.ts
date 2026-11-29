@@ -274,19 +274,16 @@ export async function runCli(
           choices: ['md', 'json'],
           default: 'md',
         });
-        y.option('rpc-timeout', {
+        const builder = y.option('rpc-timeout', {
           type: 'string',
           description:
-            'Timeout for waiting on the daemon response, as an integer followed by s, m or h, for example 90s, 5m or 1h (defaults to 180s).',
-          coerce: (value: unknown): number | undefined => {
-            if (value === undefined) {
-              return undefined;
-            }
-            return parseDurationMs('rpc-timeout', value);
-          },
+            'How long to wait for the tool call before cancelling it, as a positive integer followed by s, m or h, for example 90s, 5m or 1h. The --timeout of a tool does not change it.',
+          default: '180s',
+          requiresArg: true,
+          coerce: (value: unknown) => parseDurationMs('rpc-timeout', value),
         });
-        registerCommandArgs(y, args);
-        return y;
+        registerCommandArgs(builder, args);
+        return builder;
       },
       async argv => {
         const sessionId = argv.sessionId;
@@ -307,26 +304,15 @@ export async function runCli(
             }
           }
 
-          const rpcTimeout = argv['rpc-timeout'] as number | undefined;
-          const response =
-            rpcTimeout !== undefined
-              ? await sendDaemonCommand(
-                  {
-                    method: 'invoke_tool',
-                    tool: commandName,
-                    args: commandArgs,
-                  },
-                  sessionId,
-                  rpcTimeout,
-                )
-              : await sendDaemonCommand(
-                  {
-                    method: 'invoke_tool',
-                    tool: commandName,
-                    args: commandArgs,
-                  },
-                  sessionId,
-                );
+          const response = await sendDaemonCommand(
+            {
+              method: 'invoke_tool',
+              tool: commandName,
+              args: commandArgs,
+            },
+            sessionId,
+            argv['rpc-timeout'],
+          );
 
           if (response.success) {
             const toolResult: CallToolResult = JSON.parse(response.result);

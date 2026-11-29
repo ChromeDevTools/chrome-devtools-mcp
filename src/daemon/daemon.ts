@@ -20,7 +20,7 @@ import {ConfigParser} from '../config/ConfigParser.js';
 import {McpServer} from '../index.js';
 import {ClearcutLogger} from '../telemetry/ClearcutLogger.js';
 import {computeFlagUsage} from '../telemetry/flagUtils.js';
-import {PipeTransport} from '../third_party/index.js';
+import {PipeTransport, type CallToolResult} from '../third_party/index.js';
 import {parseDurationMs} from '../utils/duration.js';
 import {setupUnhandledRejectionHandler} from '../utils/errorHandling.js';
 import {IdleTimer} from '../utils/IdleTimer.js';
@@ -157,7 +157,7 @@ async function setupMCPServer(): Promise<void> {
 
 async function handleRequest(
   msg: DaemonMessage,
-  signal?: AbortSignal,
+  signal: AbortSignal,
 ): Promise<{
   success: boolean;
   result?: string;
@@ -172,12 +172,12 @@ async function handleRequest(
         throw new Error('MCP server not initialized');
       }
       const {tool, args} = msg;
+      const callTool = (): Promise<CallToolResult> =>
+        active.mcpServer.callTool(tool, args, {signal});
 
       const result = active.idleTimer
-        ? await active.idleTimer.track(() =>
-            active.mcpServer.callTool(tool, args, {signal}),
-          )
-        : await active.mcpServer.callTool(tool, args, {signal});
+        ? await active.idleTimer.track(callTool)
+        : await callTool();
 
       return {
         success: true,
@@ -238,7 +238,6 @@ async function startSocketServer(): Promise<void> {
   return await new Promise<void>((resolve, reject) => {
     server = createServer(socket => {
       const controller = new AbortController();
-      let completed = false;
       const transport = new PipeTransport(socket, socket, puppeteerLogger);
       transport.onmessage = async (message: string) => {
         logger?.('onmessage', message);
@@ -246,16 +245,14 @@ async function startSocketServer(): Promise<void> {
           JSON.parse(message),
           controller.signal,
         );
-        completed = true;
-        if (!socket.destroyed && socket.writable) {
+        if (socket.writable) {
           transport.send(JSON.stringify(response));
           socket.end();
         }
       };
+      // Cancels the call if the client leaves first, for example on a timeout.
       socket.on('close', () => {
-        if (!completed && !controller.signal.aborted) {
-          controller.abort(new Error('Daemon client disconnected'));
-        }
+        controller.abort(new Error('Daemon client disconnected'));
       });
       socket.on('error', error => {
         logger?.('Socket error:', error);
