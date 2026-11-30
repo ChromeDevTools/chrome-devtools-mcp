@@ -547,4 +547,95 @@ describe('snapshotFormatter', () => {
       ],
     });
   });
+
+  it('skips StaticText and LineBreak children whose combined text equals the parent name', () => {
+    const node = createNode('1_1', 'link', 'Build better apps', [
+      createNode('1_2', 'StaticText', 'Build'),
+      createNode('1_3', 'LineBreak', '\n'),
+      createNode('1_4', 'StaticText', 'better apps'),
+    ]);
+
+    const formatter = new SnapshotFormatter({
+      root: node,
+      verbose: false,
+    } as TextSnapshot);
+    assert.strictEqual(
+      formatter.toString(),
+      'uid=1_1 link "Build better apps"\n',
+    );
+  });
+
+  it('collapses long collapsed combobox option lists in non-verbose text output while preserving selected options and JSON', () => {
+    const options: TextSnapshotNode[] = Array.from({length: 15}, (_, i) => ({
+      ...createNode(`1_${i + 2}`, 'option', `Option ${i + 1}`),
+      value: `Option ${i + 1}`,
+      ...(i === 12 ? {selected: true} : {}),
+    }));
+    const combobox: TextSnapshotNode = {
+      ...createNode('1_1', 'combobox', 'Country', options),
+      expanded: false,
+    };
+
+    const formatter = new SnapshotFormatter({
+      root: combobox,
+      verbose: false,
+    } as TextSnapshot);
+
+    assert.strictEqual(
+      formatter.toString(),
+      `uid=1_1 combobox "Country" expandable
+  uid=1_2 option "Option 1"
+  uid=1_3 option "Option 2"
+  uid=1_4 option "Option 3"
+  uid=1_5 option "Option 4"
+  uid=1_14 option "Option 13" selected
+  ... (10 more options; use verbose=true to list all)
+`,
+    );
+
+    const json = formatter.toJSON() as {children?: unknown[]};
+    assert.strictEqual(json.children?.length, 15);
+  });
+
+  it('preserves all combobox options when verbose, expanded, or at most 10 options', () => {
+    const tenOptions: TextSnapshotNode[] = Array.from({length: 10}, (_, i) => ({
+      ...createNode(`1_${i + 2}`, 'option', `Opt ${i + 1}`),
+      value: `Opt ${i + 1}`,
+    }));
+    const shortCombo: TextSnapshotNode = {
+      ...createNode('1_1', 'combobox', 'Status', tenOptions),
+      expanded: false,
+    };
+    const shortOutput = new SnapshotFormatter({
+      root: shortCombo,
+      verbose: false,
+    } as TextSnapshot).toString();
+    assert.ok(!shortOutput.includes('more options'));
+    assert.ok(shortOutput.includes('Opt 10'));
+
+    const twelveOptions: TextSnapshotNode[] = Array.from(
+      {length: 12},
+      (_, i) => ({
+        ...createNode(`1_${i + 2}`, 'option', `Opt ${i + 1}`),
+        value: `Opt ${i + 1}`,
+      }),
+    );
+    const expandedCombo: TextSnapshotNode = {
+      ...createNode('1_1', 'combobox', 'Country', twelveOptions),
+      expanded: true,
+    };
+    const expandedOutput = new SnapshotFormatter({
+      root: expandedCombo,
+      verbose: false,
+    } as TextSnapshot).toString();
+    assert.ok(!expandedOutput.includes('more options'));
+    assert.ok(expandedOutput.includes('Opt 12'));
+
+    const verboseOutput = new SnapshotFormatter({
+      root: {...expandedCombo, expanded: false},
+      verbose: true,
+    } as TextSnapshot).toString();
+    assert.ok(!verboseOutput.includes('more options'));
+    assert.ok(verboseOutput.includes('Opt 12'));
+  });
 });

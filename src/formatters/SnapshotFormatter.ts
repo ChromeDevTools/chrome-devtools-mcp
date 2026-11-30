@@ -5,6 +5,10 @@
  */
 
 import type {TextSnapshot} from '../TextSnapshot.js';
+import type {
+  SnapshotJsonNode,
+  SnapshotPrimitiveAttribute,
+} from '../tools/outputSchemas.js';
 import type {TextSnapshotNode} from '../types.js';
 import {truncateUrl} from '../utils/text.js';
 
@@ -33,7 +37,7 @@ Get a verbose snapshot to include all elements if you are interested in the sele
     return chunks.join('');
   }
 
-  toJSON(): object {
+  toJSON(): SnapshotJsonNode {
     return this.#nodeToJSON(this.#snapshot.root);
   }
 
@@ -50,11 +54,72 @@ Get a verbose snapshot to include all elements if you are interested in the sele
     chunks.push(line);
 
     if (!this.#hasRedundantTextChildren(node)) {
-      for (const child of node.children) {
-        chunks.push(this.#formatNode(child, depth + 1));
+      const collapsedOptions = this.#selectCollapsedComboboxOptions(node);
+      if (collapsedOptions) {
+        for (const child of collapsedOptions.visible) {
+          chunks.push(this.#formatNode(child, depth + 1));
+        }
+        chunks.push(
+          ' '.repeat((depth + 1) * 2) +
+            `... (${collapsedOptions.omittedCount} more options; use verbose=true to list all)\n`,
+        );
+      } else {
+        for (const child of node.children) {
+          chunks.push(this.#formatNode(child, depth + 1));
+        }
       }
     }
     return chunks.join('');
+  }
+
+  #selectCollapsedComboboxOptions(
+    node: TextSnapshotNode,
+  ): {visible: TextSnapshotNode[]; omittedCount: number} | undefined {
+    if (
+      this.#snapshot.verbose ||
+      node.role !== 'combobox' ||
+      node.expanded === true ||
+      node.children.length <= MAX_COLLAPSED_COMBOBOX_OPTIONS
+    ) {
+      return undefined;
+    }
+
+    for (const child of node.children) {
+      if (child.role !== 'option' || child.children.length !== 0) {
+        return undefined;
+      }
+    }
+
+    const keepIndices = new Set<number>();
+    node.children.forEach((child, index) => {
+      if (
+        child.selected === true ||
+        (child.id && child.id === this.#snapshot.selectedElementUid)
+      ) {
+        keepIndices.add(index);
+      }
+    });
+
+    for (
+      let i = 0;
+      i < node.children.length && keepIndices.size < COLLAPSED_COMBOBOX_SAMPLE;
+      i++
+    ) {
+      keepIndices.add(i);
+    }
+
+    const visible: TextSnapshotNode[] = [];
+    for (let i = 0; i < node.children.length; i++) {
+      if (keepIndices.has(i)) {
+        visible.push(node.children[i]);
+      }
+    }
+
+    const omittedCount = node.children.length - visible.length;
+    if (omittedCount <= 0) {
+      return undefined;
+    }
+    return {visible, omittedCount};
   }
 
   #hasRedundantTextChildren(node: TextSnapshotNode): boolean {
@@ -64,21 +129,23 @@ Get a verbose snapshot to include all elements if you are interested in the sele
     let text = '';
     for (const child of node.children) {
       if (
-        child.role !== 'StaticText' ||
+        (child.role !== 'StaticText' && child.role !== 'LineBreak') ||
         child.children.length !== 0 ||
         child.id === this.#snapshot.selectedElementUid
       ) {
         return false;
       }
-      text += child.name ?? '';
+      if (child.role === 'StaticText') {
+        text += child.name ?? '';
+      }
     }
     return stripWhitespace(text) === stripWhitespace(node.name);
   }
 
-  #nodeToJSON(node: TextSnapshotNode): object {
+  #nodeToJSON(node: TextSnapshotNode): SnapshotJsonNode {
     const rawAttrs = this.#getAttributesMap(node);
     const children = node.children.map(child => this.#nodeToJSON(child));
-    const result: Record<string, unknown> = structuredClone(rawAttrs);
+    const result: SnapshotJsonNode = structuredClone(rawAttrs);
     if (children.length > 0) {
       result.children = children;
     }
@@ -142,8 +209,8 @@ Get a verbose snapshot to include all elements if you are interested in the sele
   #getAttributesMap(
     node: TextSnapshotNode,
     excludeSpecial = false,
-  ): Record<string, unknown> {
-    const result: Record<string, unknown> = {};
+  ): Record<string, SnapshotPrimitiveAttribute> {
+    const result: Record<string, SnapshotPrimitiveAttribute> = {};
     if (!excludeSpecial) {
       if (node.id) {
         result.id = node.id;
@@ -163,8 +230,10 @@ Get a verbose snapshot to include all elements if you are interested in the sele
     };
   }
 
-  #extractedAttributes(node: TextSnapshotNode): Record<string, unknown> {
-    const result: Record<string, unknown> = {};
+  #extractedAttributes(
+    node: TextSnapshotNode,
+  ): Record<string, SnapshotPrimitiveAttribute> {
+    const result: Record<string, SnapshotPrimitiveAttribute> = {};
 
     for (const attr of Object.keys(node).sort()) {
       if (excludedAttributes.has(attr)) {
@@ -188,6 +257,9 @@ Get a verbose snapshot to include all elements if you are interested in the sele
     return result;
   }
 }
+
+const MAX_COLLAPSED_COMBOBOX_OPTIONS = 10;
+const COLLAPSED_COMBOBOX_SAMPLE = 5;
 
 const booleanPropertyMap: Record<string, string> = {
   disabled: 'disableable',
