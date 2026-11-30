@@ -14,6 +14,7 @@ import type {
 } from '../third_party/browser.js';
 
 import {ToolCategory} from './categories.js';
+import {messageOutputSchema} from './outputSchemas.js';
 import {definePageTool, type PageToolFactory} from './ToolDefinition.js';
 
 type ScreenshotFormat = 'png' | 'jpeg' | 'webp';
@@ -199,6 +200,7 @@ export const screenshot: PageToolFactory = definePageTool(
             'The absolute path, or a path relative to the current working directory, to save the screenshot to instead of attaching it to the response.',
           ),
       },
+      outputSchema: messageOutputSchema,
       blockedByDialog: true,
       concurrency: 'page',
       verifyFilesSchema: {

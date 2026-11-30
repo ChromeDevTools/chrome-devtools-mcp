@@ -486,4 +486,70 @@ describe('e2e', {concurrency: true}, () => {
       });
     });
   });
+
+  describe('outputSchema registration', () => {
+    it('omits outputSchema in tools/list by default', async () => {
+      await withClient(async client => {
+        const {tools} = await client.listTools();
+        const snapshotTool = tools.find(tool => tool.name === 'take_snapshot');
+        assert.ok(snapshotTool);
+        assert.strictEqual(snapshotTool.outputSchema, undefined);
+      });
+    });
+
+    it('exposes outputSchema and structuredContent when --experimentalStructuredContent is enabled', async () => {
+      await withClient(
+        async client => {
+          const {tools} = await client.listTools();
+          const snapshotTool = tools.find(
+            tool => tool.name === 'take_snapshot',
+          );
+          const consoleTool = tools.find(
+            tool => tool.name === 'list_console_messages',
+          );
+          assert.ok(snapshotTool?.outputSchema);
+          assert.ok(consoleTool?.outputSchema);
+
+          const pagesResult = await client.callTool({
+            name: 'list_pages',
+            arguments: {},
+          });
+          assert.strictEqual(pagesResult.isError, undefined);
+
+          const consoleResult = await client.callTool({
+            name: 'list_console_messages',
+            arguments: {pageId: 1},
+          });
+          assert.strictEqual(consoleResult.isError, undefined);
+          assert.deepStrictEqual(
+            (consoleResult.structuredContent as Record<string, unknown>)
+              ?.consoleMessages,
+            [],
+          );
+
+          const networkResult = await client.callTool({
+            name: 'list_network_requests',
+            arguments: {pageId: 1},
+          });
+          assert.strictEqual(networkResult.isError, undefined);
+          assert.deepStrictEqual(
+            (networkResult.structuredContent as Record<string, unknown>)
+              ?.networkRequests,
+            [],
+          );
+
+          const snapshotResult = await client.callTool({
+            name: 'take_snapshot',
+            arguments: {pageId: 1},
+          });
+          assert.strictEqual(snapshotResult.isError, undefined);
+          assert.ok(
+            (snapshotResult.structuredContent as Record<string, unknown>)
+              ?.snapshot,
+          );
+        },
+        ['--experimentalStructuredContent'],
+      );
+    });
+  });
 });

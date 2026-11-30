@@ -18,6 +18,11 @@ import {UncaughtError} from '../collectors/PageCollector.js';
 import * as DevTools from '../third_party/browser.js';
 import type {ConsoleMessage, Protocol} from '../third_party/browser.js';
 
+import type {
+  ConsoleMessageConcise,
+  ConsoleMessageDetailed,
+} from '../tools/outputSchemas.js';
+
 import type {IssueFormatter} from './IssueFormatter.js';
 import {formatRemoteObject} from './RemoteObjectFormatter.js';
 
@@ -34,23 +39,6 @@ export interface ConsoleFormatterOptions {
 }
 
 export type IgnoreCheck = (frame: FormattableFrame) => boolean;
-
-interface ConsoleMessageConcise {
-  type: string;
-  text: string;
-  argsCount: number;
-  id: number;
-  count?: number;
-  // pre-formatted stacktrace.
-  stackTrace?: string;
-}
-
-interface ConsoleMessageDetailed extends ConsoleMessageConcise {
-  // pre-formatted args.
-  args: string[];
-  // pre-formatted stacktrace.
-  stackTrace?: string;
-}
 
 function isSession(value: unknown): value is SessionLike {
   return (

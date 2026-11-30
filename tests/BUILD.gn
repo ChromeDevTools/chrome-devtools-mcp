@@ -94,6 +94,7 @@ ts_library("tests") {
     "tools/memory.test.ts",
     "tools/network.test.ts",
     "tools/network_override_measurements.test.ts",
+    "tools/outputSchemas.test.ts",
     "tools/pages.test.ts",
     "tools/performance.test.ts",
     "tools/pwa.test.ts",

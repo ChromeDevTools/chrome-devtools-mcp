@@ -247,6 +247,7 @@ ts_library("mcp_lib") {
     "tools/logpoints.ts",
     "tools/memory.ts",
     "tools/network.ts",
+    "tools/outputSchemas.ts",
     "tools/pages.ts",
     "tools/performance.ts",
     "tools/pwa.ts",

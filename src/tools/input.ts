@@ -13,6 +13,7 @@ import {raceWithSignal} from '../utils/raceWithSignal.js';
 import type {WaitForEventsResult} from '../utils/WaitForHelper.js';
 
 import {ToolCategory} from './categories.js';
+import {actionOutputSchema, typeTextOutputSchema} from './outputSchemas.js';
 import {
   definePageTool,
   zodTransform,
@@ -155,6 +156,7 @@ export const click: PageToolFactory = definePageTool(() => ({
     dblClick: dblClickSchema,
     includeSnapshot: includeSnapshotSchema,
   },
+  outputSchema: actionOutputSchema,
   blockedByDialog: true,
   concurrency: 'page',
   verifyFilesSchema: {},
@@ -214,6 +216,7 @@ export const clickAt: PageToolFactory = definePageTool(() => ({
     dblClick: dblClickSchema,
     includeSnapshot: includeSnapshotSchema,
   },
+  outputSchema: actionOutputSchema,
   blockedByDialog: true,
   concurrency: 'page',
   verifyFilesSchema: {},
@@ -259,6 +262,7 @@ export const hover: PageToolFactory = definePageTool(() => ({
       ),
     includeSnapshot: includeSnapshotSchema,
   },
+  outputSchema: actionOutputSchema,
   blockedByDialog: true,
   concurrency: 'page',
   verifyFilesSchema: {},
@@ -427,6 +431,7 @@ export const fill: PageToolFactory = definePageTool(() => ({
       ),
     includeSnapshot: includeSnapshotSchema,
   },
+  outputSchema: actionOutputSchema,
   blockedByDialog: true,
   concurrency: 'page',
   verifyFilesSchema: {},
@@ -460,6 +465,7 @@ export const typeText: PageToolFactory = definePageTool(() => ({
     text: zod.string().describe('The text to type'),
     submitKey: submitKeySchema,
   },
+  outputSchema: typeTextOutputSchema,
   blockedByDialog: true,
   concurrency: 'page',
   verifyFilesSchema: {},
@@ -494,6 +500,7 @@ export const drag: PageToolFactory = definePageTool(() => ({
     to_uid: zod.string().describe('The uid of the element to drop into'),
     includeSnapshot: includeSnapshotSchema,
   },
+  outputSchema: actionOutputSchema,
   blockedByDialog: true,
   concurrency: 'page',
   verifyFilesSchema: {},
@@ -548,6 +555,7 @@ export const fillForm: PageToolFactory = definePageTool(() => ({
       .describe('Elements from snapshot to fill out.'),
     includeSnapshot: includeSnapshotSchema,
   },
+  outputSchema: actionOutputSchema,
   blockedByDialog: true,
   concurrency: 'page',
   verifyFilesSchema: {},
@@ -670,6 +678,7 @@ export const pressKey: PageToolFactory = definePageTool(() => ({
       ),
     includeSnapshot: includeSnapshotSchema,
   },
+  outputSchema: actionOutputSchema,
   blockedByDialog: true,
   concurrency: 'page',
   verifyFilesSchema: {},

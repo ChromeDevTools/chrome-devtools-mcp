@@ -141,6 +141,12 @@ export interface BaseToolDefinition<Schema extends ToolSchema = ToolSchema> {
     conditions?: Array<keyof ParsedArguments>;
   };
   schema: Schema;
+  /**
+   * Lazy Zod shape describing the tool-specific `structuredContent` fields
+   * returned by this tool. Only evaluated when `--experimentalStructuredContent`
+   * is enabled so idle startup allocates zero schema objects.
+   */
+  outputSchema?: () => ToolSchema;
   blockedByDialog: boolean;
   /**
    * Which task queue the server holds while the tool runs. See
