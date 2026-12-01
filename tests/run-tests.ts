@@ -15,7 +15,15 @@ import {parseArgs, type ParseArgsOptionsConfig} from 'node:util';
 import {writeIsolatedScriptTestOutput} from '../third_party/devtools-frontend/test/conductor/resultsdb.js';
 import {shardFilter} from '../third_party/devtools-frontend/test/conductor/sharding.js';
 
+const TEST_ID_REGEX = /^(.*?\.[tj]s):(.*)$/;
 const GLOB_CHAR_REGEX = /[*?[\]{}]/;
+const REGEXP_SPECIAL_CHARS_REGEX = /[.+?^${}()|[\]\\]/g;
+
+export interface ParsedTestIdToken {
+  negated: boolean;
+  filePattern: string;
+  caseName?: string;
+}
 
 export interface ShardConfig {
   shardIndex: number;
@@ -25,6 +33,7 @@ export interface ShardConfig {
 export interface TestSelectionOptions {
   allTests: string[];
   userArgs: string[];
+  filterTokens: string[];
   shardConfig: ShardConfig;
   sourcePathPrefix: string;
   projectRoot: string;
@@ -35,6 +44,8 @@ export interface TestSelectionOptions {
 export interface TestSelectionResult {
   files: string[];
   matchedBeforeSharding: number;
+  namePatterns: string[];
+  skipPatterns: string[];
 }
 
 export function resolveProjectPaths(genDirectory: string): {
@@ -147,6 +158,87 @@ export function matchesTestPattern(
   );
 }
 
+export function parseFilterTokens(
+  filterArgs: string[],
+  filterFiles: string[],
+  callerCwd: string,
+): string[] {
+  const tokens: string[] = [];
+  for (const filterArg of filterArgs) {
+    for (const token of filterArg.split('::')) {
+      const trimmed = token.trim();
+      if (trimmed) {
+        tokens.push(trimmed);
+      }
+    }
+  }
+  for (const filterFile of filterFiles) {
+    const content = fs.readFileSync(
+      path.resolve(callerCwd, filterFile),
+      'utf8',
+    );
+    for (const rawLine of content.split(/\r?\n/)) {
+      const line = rawLine.split('#')[0].trim();
+      if (!line) {
+        continue;
+      }
+      for (const token of line.split('::')) {
+        const trimmed = token.trim();
+        if (trimmed) {
+          tokens.push(trimmed);
+        }
+      }
+    }
+  }
+  return tokens;
+}
+
+export function parseTestIdToken(token: string): ParsedTestIdToken {
+  const negated = token.startsWith('-');
+  const body = negated ? token.slice(1) : token;
+  const match = body.match(TEST_ID_REGEX);
+  if (match) {
+    const rawCase = match[2];
+    const caseName = rawCase === '' || rawCase === '*' ? undefined : rawCase;
+    return {
+      negated,
+      filePattern: match[1],
+      caseName,
+    };
+  }
+  return {
+    negated,
+    filePattern: body,
+  };
+}
+
+export function caseNameToPattern(caseName: string): string {
+  const cleaned = caseName.endsWith(':*') ? caseName.slice(0, -2) : caseName;
+  const alternatives = new Set<string>();
+  const addAlternative = (candidate: string): void => {
+    if (!candidate) {
+      return;
+    }
+    const escaped = candidate
+      .replace(REGEXP_SPECIAL_CHARS_REGEX, '\\$&')
+      .replaceAll('*', '.*');
+    alternatives.add(escaped);
+  };
+
+  addAlternative(cleaned);
+  let colonIdx = cleaned.indexOf(':');
+  while (colonIdx !== -1) {
+    addAlternative(cleaned.slice(colonIdx + 1));
+    colonIdx = cleaned.indexOf(':', colonIdx + 1);
+  }
+
+  const list = [...alternatives];
+  if (list.length === 1) {
+    return `^${list[0]}$`;
+  }
+  return `^(?:${list.join('|')})$`;
+}
+
 export function parseShardConfig(env: NodeJS.ProcessEnv): ShardConfig {
   const rawTotal = env['GTEST_TOTAL_SHARDS'];
   const rawIndex = env['GTEST_SHARD_INDEX'];
@@ -195,6 +287,12 @@ export function resolveTestSelection(
     relGenDir: options.relGenDir,
   };
 
+  const parsedFilters = options.filterTokens
+    .map(parseTestIdToken)
+    .filter(token => token.filePattern.length > 0);
+  const positiveFilters = parsedFilters.filter(token => !token.negated);
+  const negativeFilters = parsedFilters.filter(token => token.negated);
+
   let selected = [...options.allTests];
 
   if (options.userArgs.length > 0) {
@@ -205,6 +303,29 @@ export function resolveTestSelection(
       normalizedUserArgs.some(pattern =>
         matchesTestPattern(relToTests, pattern),
       ),
+    );
+  }
+
+  if (positiveFilters.length > 0) {
+    const normalizedPositiveFiles = positiveFilters.map(filter =>
+      normalizeTestPattern(filter.filePattern, normalizeOpts),
+    );
+    selected = selected.filter(relToTests =>
+      normalizedPositiveFiles.some(pattern =>
+        matchesTestPattern(relToTests, pattern),
+      ),
+    );
+  }
+
+  const fileLevelNegatives = negativeFilters
+    .filter(filter => filter.caseName === undefined)
+    .map(filter => normalizeTestPattern(filter.filePattern, normalizeOpts));
+  if (fileLevelNegatives.length > 0) {
+    selected = selected.filter(
+      relToTests =>
+        !fileLevelNegatives.some(pattern =>
+          matchesTestPattern(relToTests, pattern),
+        ),
     );
   }
 
@@ -224,10 +345,31 @@ export function resolveTestSelection(
     });
   }
 
+  const namePatterns: string[] = [];
+  if (
+    positiveFilters.length > 0 &&
+    positiveFilters.every(filter => filter.caseName !== undefined)
+  ) {
+    for (const filter of positiveFilters) {
+      if (filter.caseName !== undefined) {
+        namePatterns.push(caseNameToPattern(filter.caseName));
+      }
+    }
+  }
+
+  const skipPatterns: string[] = [];
+  for (const filter of negativeFilters) {
+    if (filter.caseName !== undefined) {
+      skipPatterns.push(caseNameToPattern(filter.caseName));
+    }
+  }
+
   const relGenTestsDir = `${options.relGenDir}/tests`;
   return {
     files: selected.map(relToTests => `${relGenTestsDir}/${relToTests}`),
     matchedBeforeSharding,
+    namePatterns,
+    skipPatterns,
   };
 }
 
@@ -283,6 +425,13 @@ function resolveDefaultChromePath(
   return undefined;
 }
 
+function extractStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value.filter((item): item is string => typeof item === 'string');
+}
+
 async function main(): Promise<void> {
   const callerCwd = process.cwd();
   const genTestsDir = import.meta.dirname;
@@ -299,6 +448,17 @@ async function main(): Promise<void> {
     },
     'isolated-script-test-output': {
       type: 'string',
+    },
+    'isolated-script-test-perf-output': {
+      type: 'string',
+    },
+    'isolated-script-test-filter': {
+      type: 'string',
+      multiple: true,
+    },
+    'isolated-script-test-filter-file': {
+      type: 'string',
+      multiple: true,
     },
   } satisfies ParseArgsOptionsConfig;
 
@@ -332,20 +492,31 @@ async function main(): Promise<void> {
 
   const relGenDir = path.relative(projectRoot, genDir).replaceAll('\\', '/');
   const allTests = loadTestManifest(path.join(genTestsDir, 'tests.txt'));
+  const filterTokens = parseFilterTokens(
+    extractStringArray(values['isolated-script-test-filter']),
+    extractStringArray(values['isolated-script-test-filter-file']),
+    callerCwd,
+  );
   const shardConfig = parseShardConfig(process.env);
 
-  const {files, matchedBeforeSharding} = resolveTestSelection({
-    allTests,
-    userArgs,
-    shardConfig,
-    sourcePathPrefix,
-    projectRoot,
-    genDir,
-    relGenDir,
-  });
+  const {files, matchedBeforeSharding, namePatterns, skipPatterns} =
+    resolveTestSelection({
+      allTests,
+      userArgs,
+      filterTokens,
+      shardConfig,
+      sourcePathPrefix,
+      projectRoot,
+      genDir,
+      relGenDir,
+    });
 
   if (files.length === 0) {
-    if (userArgs.length > 0 && matchedBeforeSharding === 0) {
+    if (
+      userArgs.length > 0 &&
+      filterTokens.length === 0 &&
+      matchedBeforeSharding === 0
+    ) {
       process.stderr.write(`No test files matched: ${userArgs.join(', ')}\n`);
       process.exit(1);
     }
@@ -355,6 +526,13 @@ async function main(): Promise<void> {
       });
     }
     process.exit(0);
+  }
+
+  for (const pattern of namePatterns) {
+    flags.push(`--test-name-pattern=${pattern}`);
+  }
+  for (const pattern of skipPatterns) {
+    flags.push(`--test-skip-pattern=${pattern}`);
   }
 
   // Node runs `availableParallelism() - 1` test files at a time by default, so
