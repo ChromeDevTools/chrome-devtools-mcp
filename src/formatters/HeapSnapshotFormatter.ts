@@ -33,6 +33,12 @@ export interface HeapSnapshotFormatOptions {
   maxNodeIds?: number;
 }
 
+export type HeapSnapshotSortBy =
+  | 'retainedSize'
+  | 'selfSize'
+  | 'id'
+  | 'name';
+
 /**
  * Renders a name for single-line output: the name is truncated to
  * `maxNameLength` and line breaks are always escaped.

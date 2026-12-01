@@ -400,6 +400,7 @@ export const getHeapSnapshotEdges: BrowserlessToolFactory =
         pageIdx: request.params.pageIdx,
         pageSize: request.params.pageSize,
         maxNameLength: request.params.maxNameLength,
+        sortBy: request.params.sortBy ?? 'retainedSize',
       });
     },
   }));
@@ -646,6 +647,7 @@ export const queryHeapSnapshotObjects: BrowserlessToolFactory =
         pageIdx: request.params.pageIdx,
         pageSize: request.params.pageSize,
         maxNameLength: request.params.maxNameLength,
+        sortBy: request.params.sortBy ?? 'retainedSize',
       });
     },
   }));

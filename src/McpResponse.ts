@@ -23,6 +23,7 @@ import {
   formatName,
   HeapSnapshotFormatter,
   type HeapSnapshotFormatOptions,
+  type HeapSnapshotSortBy,
   isEdgeLike,
   isNodeLike,
 } from './formatters/HeapSnapshotFormatter.js';
@@ -125,6 +126,7 @@ export class McpResponse implements Response {
     nativeContextSizes?: DevTools.HeapSnapshotModel.HeapSnapshotModel.NativeContextSizes;
     retainedByContextSummary?: DevTools.HeapSnapshotModel.HeapSnapshotModel.RetainedByContextSummary;
     nodes?: DevTools.HeapSnapshotModel.HeapSnapshotModel.ItemsRange;
+    sortBy?: HeapSnapshotSortBy;
     retainingPaths?: DevTools.HeapSnapshotModel.HeapSnapshotModel.RetainingPaths;
     dominators?: DevTools.HeapSnapshotModel.HeapSnapshotModel.DominatorChain;
     diff?: HeapSnapshotDiff;
@@ -444,12 +446,13 @@ export class McpResponse implements Response {
 
   setHeapSnapshotNodes(
     nodes: DevTools.HeapSnapshotModel.HeapSnapshotModel.ItemsRange,
-    options?: PaginationOptions & HeapSnapshotFormatOptions,
+    options?: PaginationOptions & HeapSnapshotFormatOptions & {sortBy?: HeapSnapshotSortBy},
   ): void {
     this.#heapSnapshotOptions = {
       ...this.#heapSnapshotOptions,
       include: true,
       nodes,
+      sortBy: options?.sortBy,
       pagination: options,
       formatOptions: options,
     };
@@ -1510,11 +1513,19 @@ Call ${handleDialog(this.#config.resolved).name} to handle it before continuing.
         const firstItem = nodes.items[0];
         if (firstItem) {
           if (isNodeLike(firstItem)) {
-            items = items
-              .filter(isNodeLike)
-              .sort((a, b) => b.retainedSize - a.retainedSize);
+            const sortBy = this.#heapSnapshotOptions.sortBy ?? 'retainedSize';
+            items = items.filter(isNodeLike).sort((a, b) => {
+              if (sortBy === 'selfSize') return b.selfSize - a.selfSize;
+              if (sortBy === 'id') return a.id - b.id;
+              return b.retainedSize - a.retainedSize;
+            });
           } else if (isEdgeLike(firstItem)) {
-            items = items.filter(isEdgeLike);
+            const sortBy = this.#heapSnapshotOptions.sortBy ?? 'retainedSize';
+            items = items.filter(isEdgeLike).sort((a, b) => {
+              if (sortBy === 'name') return a.name.localeCompare(b.name);
+              if (sortBy === 'selfSize') return b.node.selfSize - a.node.selfSize;
+              return b.node.retainedSize - a.node.retainedSize;
+            });
           }
         }
 

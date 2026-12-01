@@ -26,6 +26,7 @@ import type {
 import type {
   ContextFilterOptions,
   HeapSnapshotFormatOptions,
+  HeapSnapshotSortBy,
 } from '../formatters/HeapSnapshotFormatter.js';
 import {zod, type Flags, type RunnerResult} from '../third_party/index.js';
 import type {
@@ -254,7 +255,7 @@ export interface Response {
   ): void;
   setHeapSnapshotNodes(
     nodes: DevTools.HeapSnapshotModel.HeapSnapshotModel.ItemsRange,
-    options?: PaginationOptions & HeapSnapshotFormatOptions,
+    options?: PaginationOptions & HeapSnapshotFormatOptions & {sortBy?: HeapSnapshotSortBy},
   ): void;
   setHeapSnapshotDuplicateStrings(
     duplicateStrings: DuplicateStringGroup[],
