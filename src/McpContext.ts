@@ -138,6 +138,14 @@ const FEATURE_CONTROLLERS: readonly FeatureController[] = [
   },
 ];
 
+function getTargetSubtype(target: Target): string | undefined {
+  if ('subtype' in target && typeof target.subtype === 'function') {
+    const subtype: unknown = target.subtype();
+    return typeof subtype === 'string' ? subtype : undefined;
+  }
+  return undefined;
+}
+
 // Page ids are handed out from a process-wide counter so they stay unique
 // across all contexts, in particular across browser reconnects. An id issued
 // before a reconnect then fails to resolve instead of hitting an unrelated
@@ -1016,6 +1024,9 @@ export class McpContext implements Context, BrowserlessContext {
   }
 
   #isPageTarget(target: Target): boolean {
+    if (getTargetSubtype(target)) {
+      return false;
+    }
     const existingMcpPage =
       this.#mcpPages.get(target) ??
       (this.#selectedPage?.target === target ? this.#selectedPage : undefined);
