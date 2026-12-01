@@ -267,6 +267,128 @@ describe('browser', () => {
       sinon.assert.notCalled(pptrBrowser.close);
     });
 
+    describe('connect retries', () => {
+      const transient = (code = 'ECONNREFUSED') =>
+        Object.assign(new Error(`connect ${code} 127.0.0.1:9222`), {code});
+
+      it('retries a --browserUrl fetch failure and then succeeds', async () => {
+        const pptrBrowser = createMockPuppeteerBrowser();
+        const connectStub = sinon
+          .stub(puppeteer, 'connect')
+          .onFirstCall()
+          .rejects(
+            new TypeError('Failed to fetch browser webSocket URL', {
+              cause: new TypeError('fetch failed', {cause: transient()}),
+            }),
+          )
+          .onSecondCall()
+          .resolves(pptrBrowser);
+        const manager = new BrowserManager(
+          createMockServerConfig({browserUrl: 'http://127.0.0.1:9222'}),
+        );
+
+        assert.strictEqual(await manager.ensureBrowser(), pptrBrowser);
+        sinon.assert.calledTwice(connectStub);
+      });
+
+      it('retries a ws ErrorEvent wrapping an all-transient AggregateError', async () => {
+        const pptrBrowser = createMockPuppeteerBrowser();
+        const errorEvent = {
+          type: 'error',
+          message: '',
+          error: new AggregateError([transient(), transient('ECONNRESET')], ''),
+        };
+        const connectStub = sinon
+          .stub(puppeteer, 'connect')
+          .onFirstCall()
+          .rejects(errorEvent)
+          .onSecondCall()
+          .resolves(pptrBrowser);
+        const manager = new BrowserManager(
+          createMockServerConfig({wsEndpoint: 'ws://127.0.0.1:9222/devtools'}),
+        );
+
+        assert.strictEqual(await manager.ensureBrowser(), pptrBrowser);
+        sinon.assert.calledTwice(connectStub);
+      });
+
+      it('surfaces the last transient error after 3 attempts', async () => {
+        const connectStub = sinon
+          .stub(puppeteer, 'connect')
+          .rejects(transient());
+        const manager = new BrowserManager(
+          createMockServerConfig({browserUrl: 'http://127.0.0.1:9222'}),
+        );
+
+        await assert.rejects(manager.ensureBrowser(), (err: Error) => {
+          assert.match(String((err.cause as Error).message), /ECONNREFUSED/);
+          return true;
+        });
+        sinon.assert.calledThrice(connectStub);
+      });
+
+      for (const [name, error] of [
+        ['an invalid URL', new TypeError('Invalid URL')],
+        [
+          'a denied consent (403)',
+          new Error('Unexpected server response: 403'),
+        ],
+        [
+          'a permanent root cause under a transient wrapper',
+          new Error('WebSocket connection failed', {
+            cause: Object.assign(new Error('Permission denied'), {
+              code: 'EACCES',
+            }),
+          }),
+        ],
+        [
+          'a mixed AggregateError',
+          new AggregateError(
+            [transient(), new Error('Unexpected server response: 403')],
+            '',
+          ),
+        ],
+      ] as const) {
+        it(`does not retry ${name}`, async () => {
+          const connectStub = sinon.stub(puppeteer, 'connect').rejects(error);
+          const manager = new BrowserManager(
+            createMockServerConfig({browserUrl: 'http://127.0.0.1:9222'}),
+          );
+
+          await assert.rejects(manager.ensureBrowser());
+          sinon.assert.calledOnce(connectStub);
+        });
+      }
+
+      it('stops retrying when closed during backoff', async () => {
+        const connectStub = sinon.stub(puppeteer, 'connect');
+        const manager = new BrowserManager(
+          createMockServerConfig({browserUrl: 'http://127.0.0.1:9222'}),
+        );
+        connectStub.callsFake(async () => {
+          void manager.close();
+          throw transient();
+        });
+
+        await assert.rejects(manager.ensureBrowser());
+        sinon.assert.calledOnce(connectStub);
+      });
+
+      it('stops retrying when abandoned during backoff', async () => {
+        const connectStub = sinon.stub(puppeteer, 'connect');
+        const manager = new BrowserManager(
+          createMockServerConfig({browserUrl: 'http://127.0.0.1:9222'}),
+        );
+        connectStub.callsFake(async () => {
+          manager.abandonPendingAttempt();
+          throw transient();
+        });
+
+        await assert.rejects(manager.ensureBrowser());
+        sinon.assert.calledOnce(connectStub);
+      });
+    });
+
     it('enables WebSocket keep-alive and passes wsHeaders when connecting', async () => {
       const connectStub = sinon
         .stub(puppeteer, 'connect')
