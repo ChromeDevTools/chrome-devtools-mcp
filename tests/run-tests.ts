@@ -4,27 +4,56 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-// Note: can be converted to ts file once node 20 support is dropped.
-// Node 20 does not support --experimental-strip-types flag.
-
 import {spawn} from 'node:child_process';
 import fs from 'node:fs';
 import {glob, readFile} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
-import {parseArgs} from 'node:util';
+import {pathToFileURL} from 'node:url';
+import {parseArgs, type ParseArgsOptionsConfig} from 'node:util';
 
-const callerCwd = process.cwd();
-const projectRoot = path.resolve(import.meta.dirname, '..');
+const genTestsDir = import.meta.dirname;
+const genDir = path.resolve(genTestsDir, '..');
+
+function resolveProjectPaths(genDirectory: string): {
+  buildDir: string;
+  projectRoot: string;
+} {
+  const match = genDirectory.match(/^(.*)[\\/]gen(?:[\\/](.*))?$/);
+  if (!match) {
+    throw new Error(
+      `Expected compiled test runner inside a 'gen' directory, got: ${genDirectory}`,
+    );
+  }
+  const buildDir = match[1];
+  const relToCheckout = match[2] ?? '';
+
+  let current = path.dirname(buildDir);
+  while (true) {
+    const candidate = path.resolve(current, relToCheckout);
+    if (fs.existsSync(path.join(candidate, 'package.json'))) {
+      return {buildDir, projectRoot: candidate};
+    }
+    const parent = path.dirname(current);
+    if (parent === current) {
+      throw new Error(
+        `Could not locate project root for gen directory: ${genDirectory}`,
+      );
+    }
+    current = parent;
+  }
+}
+
+const {buildDir, projectRoot} = resolveProjectPaths(genDir);
 const devtoolsRoot = path.resolve(projectRoot, '..');
 
-function resolveDefaultChromePath(buildDir) {
+function resolveDefaultChromePath(targetBuildDir: string): string | undefined {
   if (!fs.existsSync(path.join(devtoolsRoot, 'front_end'))) {
     return undefined;
   }
   const platform = os.platform();
-  let cftRel;
+  let cftRel: string | undefined;
   if (platform === 'linux') {
     cftRel = path.join('chrome-linux', 'chrome-linux64', 'chrome');
   } else if (platform === 'darwin') {
@@ -53,13 +82,14 @@ function resolveDefaultChromePath(buildDir) {
     }
   }
 
-  const builtNames = {
+  const builtNames: Record<string, string> = {
     linux: 'chrome',
     darwin: path.join('Chromium.app', 'Contents', 'MacOS', 'Chromium'),
     win32: 'chrome.exe',
   };
-  if (platform in builtNames) {
-    const builtCandidate = path.join(buildDir, builtNames[platform]);
+  const builtName = builtNames[platform];
+  if (builtName) {
+    const builtCandidate = path.join(targetBuildDir, builtName);
     if (fs.existsSync(builtCandidate)) {
       return builtCandidate;
     }
@@ -72,10 +102,7 @@ const ownOptions = {
     type: 'boolean',
     default: false,
   },
-  'build-dir': {
-    type: 'string',
-  },
-};
+} satisfies ParseArgsOptionsConfig;
 
 const {
   values,
@@ -88,42 +115,23 @@ const {
   tokens: true,
 });
 
-const shouldRetry = values.retry;
-const defaultBuildDir = fs.existsSync(path.join(projectRoot, 'out', 'Default'))
-  ? path.join(projectRoot, 'out', 'Default')
-  : path.join(devtoolsRoot, 'out', 'Default');
-const buildDir = values['build-dir']
-  ? path.resolve(callerCwd, values['build-dir'])
-  : defaultBuildDir;
-
-const genCandidates = [
-  path.join(buildDir, 'gen', 'for_agents'),
-  path.join(
-    buildDir,
-    'gen',
-    'third_party',
-    'devtools-frontend',
-    'src',
-    'for_agents',
-  ),
-  path.join(buildDir, 'gen'),
-];
-const genDir =
-  genCandidates.find(candidate => fs.existsSync(candidate)) ??
-  path.join(buildDir, 'gen');
+const shouldRetry = values.retry === true;
 
 const flags = tokens
   .filter(token => token.kind === 'option' && !(token.name in ownOptions))
   .map(token =>
-    token.value !== undefined
+    token.kind === 'option' && token.value !== undefined
       ? `${token.rawName}=${token.value}`
-      : token.rawName,
-  );
+      : token.kind === 'option'
+        ? token.rawName
+        : '',
+  )
+  .filter(Boolean);
 
 const relGenDir = path.relative(projectRoot, genDir).replaceAll('\\', '/');
 const relGenTestsDir = `${relGenDir}/tests`;
 
-const files = [];
+const files: string[] = [];
 
 if (userArgs.length > 0) {
   for (const arg of userArgs) {
@@ -170,7 +178,7 @@ if (userArgs.length > 0) {
     console.warn('no files contain .only');
     process.exit(0);
   }
-} else if (files.length === 0) {
+} else {
   files.push(`${relGenTestsDir}/**/*.test.js`);
 }
 
@@ -186,16 +194,19 @@ if (!flags.some(flag => flag.startsWith('--test-concurrency'))) {
   flags.push(`--test-concurrency=${defaultConcurrency}`);
 }
 
-const nodeArgs = [
-  '--import',
-  `./${relGenTestsDir}/setup.js`,
-  '--no-warnings=ExperimentalWarning',
-  '--test-reporter',
+const reporter =
   (process.env['NODE_TEST_REPORTER'] ??
   process.env['CI'] ??
   process.env['LUCI_CONTEXT'])
     ? 'spec'
-    : 'dot',
+    : 'dot';
+
+const nodeArgs = [
+  '--import',
+  pathToFileURL(path.join(genTestsDir, 'setup.js')).href,
+  '--no-warnings=ExperimentalWarning',
+  '--test-reporter',
+  reporter,
   '--test-force-exit',
   '--test',
   '--test-timeout=120000',
@@ -207,9 +218,9 @@ const defaultChromeExecutable =
   process.env['PUPPETEER_EXECUTABLE_PATH'] ??
   resolveDefaultChromePath(buildDir);
 
-async function runTests(attempt) {
+async function runTests(attempt: number): Promise<number | null> {
   if (attempt > 1) {
-    console.log(`\nRun attempt ${attempt}...\n`);
+    process.stdout.write(`\nRun attempt ${attempt}...\n\n`);
   }
   return await new Promise(resolve => {
     const child = spawn(process.execPath, nodeArgs, {
@@ -237,7 +248,7 @@ async function runTests(attempt) {
 }
 
 const maxAttempts = shouldRetry ? 3 : 1;
-let exitCode = 1;
+let exitCode: number | null = 1;
 
 for (let i = 1; i <= maxAttempts; i++) {
   exitCode = await runTests(i);
