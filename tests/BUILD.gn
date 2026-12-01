@@ -71,6 +71,7 @@ ts_library("tests") {
     "resultsink-reporter.test.ts",
     "resultsink-reporter.ts",
     "roots.test.ts",
+    "run-tests.test.ts",
     "run-tests.ts",
     "server.ts",
     "setup.ts",
@@ -141,6 +142,16 @@ ts_library("tests") {
   ]
 }
 
+generated_file("test_inputs") {
+  testonly = true
+  outputs = [ "$target_gen_dir/tests.txt" ]
+  data = outputs
+  data_keys = [ "tests" ]
+  rebase = target_gen_dir
+
+  deps = [ ":tests" ]
+}
+
 node_script_test("run_chrome_devtools_mcp_tests") {
   script = "$target_gen_dir/run-tests.js"
   data = [
@@ -149,6 +160,7 @@ node_script_test("run_chrome_devtools_mcp_tests") {
     "//tests/",
   ]
   data_deps = [
+    ":test_inputs",
     ":tests",
     "//:devtools_deps",
     "//src:all",
