@@ -155,6 +155,73 @@ describe('chrome-devtools CLI', () => {
       );
     });
 
+    it('returns exit code 1 when the tool result has isError=true in md format', async () => {
+      const mocks = createCliMocks();
+      mocks.isDaemonRunning.returns(true);
+      const toolResult: CallToolResult = {
+        content: [{type: 'text', text: 'Element not found'}],
+        isError: true,
+      };
+      mocks.sendCommand.resolves({
+        success: true,
+        result: JSON.stringify(toolResult),
+        error: null,
+      });
+      mocks.handleResponse.resolves('Element not found');
+
+      const exitCode = await runCli(
+        ['fill', '1', '1_1', 'value', '--sessionId', SESSION_ID],
+        mocks.options,
+      );
+
+      assert.strictEqual(exitCode, 1);
+      sinon.assert.calledOnceWithExactly(
+        mocks.handleResponse,
+        toolResult,
+        'md',
+      );
+      sinon.assert.calledOnceWithExactly(mocks.consoleLog, 'Element not found');
+    });
+
+    it('returns exit code 1 when the tool result has isError=true in json format', async () => {
+      const mocks = createCliMocks();
+      mocks.isDaemonRunning.returns(true);
+      const toolResult: CallToolResult = {
+        content: [{type: 'text', text: 'Element not found'}],
+        isError: true,
+      };
+      mocks.sendCommand.resolves({
+        success: true,
+        result: JSON.stringify(toolResult),
+        error: null,
+      });
+      mocks.handleResponse.resolves(JSON.stringify(toolResult.content));
+
+      const exitCode = await runCli(
+        [
+          'fill',
+          '1',
+          '1_1',
+          'value',
+          '--output-format=json',
+          '--sessionId',
+          SESSION_ID,
+        ],
+        mocks.options,
+      );
+
+      assert.strictEqual(exitCode, 1);
+      sinon.assert.calledOnceWithExactly(
+        mocks.handleResponse,
+        toolResult,
+        'json',
+      );
+      sinon.assert.calledOnceWithExactly(
+        mocks.consoleLog,
+        JSON.stringify(toolResult.content),
+      );
+    });
+
     it('returns exit code 1 when executing a tool command rejects', async () => {
       const mocks = createCliMocks();
       mocks.isDaemonRunning.returns(true);
