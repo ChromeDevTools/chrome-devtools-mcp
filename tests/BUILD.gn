@@ -70,6 +70,8 @@ ts_library("tests") {
     "processors/HeapSnapshotManager.test.ts",
     "resultsdb.test.ts",
     "resultsdb.ts",
+    "resultsink-reporter.test.ts",
+    "resultsink-reporter.ts",
     "roots.test.ts",
     "run-tests.ts",
     "server.ts",
