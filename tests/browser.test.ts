@@ -8,6 +8,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {finished} from 'node:stream/promises';
 import {describe, it} from 'node:test';
 
 import sinon from 'sinon';
@@ -17,6 +18,7 @@ import {puppeteer, type Browser} from '../src/third_party/browser.js';
 import {flushLogs, saveLogsToFile} from '../src/utils/logger.js';
 
 import {
+  createMockChildProcess,
   createMockPuppeteerBrowser,
   createMockPuppeteerTarget,
   createMockServerConfig,
@@ -548,6 +550,57 @@ describe('browser', () => {
       const second = await manager.ensureBrowser();
       assert.strictEqual(second, pptrBrowser2);
       sinon.assert.calledTwice(launchStub);
+    });
+
+    it('keeps the log file open when a launched browser exits', async () => {
+      using dir = createTempDir('browser-log-file-');
+      const logPath = path.join(dir.path, 'browser.log');
+      const logFile = fs.createWriteStream(logPath);
+      const firstProcess = createMockChildProcess();
+      const secondProcess = createMockChildProcess();
+      const firstBrowser = createMockPuppeteerBrowser();
+      const secondBrowser = createMockPuppeteerBrowser();
+      firstBrowser.process.returns(firstProcess);
+      secondBrowser.process.returns(secondProcess);
+      sinon
+        .stub(puppeteer, 'launch')
+        .onFirstCall()
+        .resolves(firstBrowser)
+        .onSecondCall()
+        .resolves(secondBrowser);
+      const manager = new BrowserManager(
+        createMockServerConfig({headless: true, isolated: true}),
+        {logFile},
+      );
+
+      try {
+        await manager.ensureBrowser();
+        firstProcess.stdout.end('first stdout\n');
+        firstProcess.stderr.end('first stderr\n');
+        await Promise.all([
+          finished(firstProcess.stdout),
+          finished(firstProcess.stderr),
+        ]);
+        assert.strictEqual(logFile.writableEnded, false);
+
+        firstBrowser.emit('disconnected', undefined);
+        await manager.ensureBrowser();
+        secondProcess.stdout.end('second stdout\n');
+        secondProcess.stderr.end('second stderr\n');
+        await Promise.all([
+          finished(secondProcess.stdout),
+          finished(secondProcess.stderr),
+        ]);
+      } finally {
+        await manager.close();
+        logFile.end();
+        await finished(logFile);
+      }
+
+      assert.deepStrictEqual(
+        fs.readFileSync(logPath, 'utf8').split('\n').filter(Boolean).sort(),
+        ['first stderr', 'first stdout', 'second stderr', 'second stdout'],
+      );
     });
 
     it('waits for in-flight launch, closes browser, and rejects ensureBrowser() when close() is called mid-launch', async () => {
