@@ -2068,7 +2068,7 @@ describe('McpResponse heap snapshot formatting', () => {
     assert.notStrictEqual(mediumIndex, -1, 'MediumNode should be present');
     assert.ok(
       largeIndex < mediumIndex,
-      'LargeNode should precede MediumNode due to descending retainedSize sorting',
+      'LargeNode should precede MediumNode according to provider order',
     );
     assert.ok(
       !text.includes('SmallNode'),
