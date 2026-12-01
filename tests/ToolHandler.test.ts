@@ -3280,12 +3280,10 @@ describe('ToolHandler', () => {
     const mockContext = createMockMcpContext();
     mockContext.ensureBrowser.resolves(getMockBrowser());
     mockContext.getPageById.returns(createMockMcpPage());
-    sinon
-      .stub(McpResponse.prototype, 'handle')
-      .resolves({
-        content: [{type: 'text', text: 'Error'}],
-        structuredContent: {},
-      });
+    sinon.stub(McpResponse.prototype, 'handle').resolves({
+      content: [{type: 'text', text: 'Error'}],
+      structuredContent: {},
+    });
     const telemetry = sinon.createStubInstance(ClearcutLogger);
     sinon.stub(ClearcutLogger, 'get').returns(telemetry);
 
@@ -3325,12 +3323,10 @@ describe('ToolHandler', () => {
     }))(config.resolved);
 
     const mockContext = createMockMcpContext();
-    sinon
-      .stub(McpResponse.prototype, 'handle')
-      .resolves({
-        content: [{type: 'text', text: 'Error'}],
-        structuredContent: {},
-      });
+    sinon.stub(McpResponse.prototype, 'handle').resolves({
+      content: [{type: 'text', text: 'Error'}],
+      structuredContent: {},
+    });
     const telemetry = sinon.createStubInstance(ClearcutLogger);
     sinon.stub(ClearcutLogger, 'get').returns(telemetry);
 
