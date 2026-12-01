@@ -6,7 +6,6 @@
 
 import {spawn} from 'node:child_process';
 import fs from 'node:fs';
-import {glob, readFile} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
@@ -174,22 +173,6 @@ async function main(): Promise<void> {
         testPath = path.posix.join(relGenDir, testPath);
       }
       files.push(testPath);
-    }
-  } else if (flags.includes('--test-only')) {
-    for await (const tsFile of glob('tests/**/*.test.ts', {cwd: projectRoot})) {
-      const content = await readFile(path.join(projectRoot, tsFile), 'utf8');
-      if (content.includes('.only(')) {
-        files.push(
-          path.posix.join(
-            relGenDir,
-            tsFile.replaceAll('\\', '/').replace(/\.ts$/, '.js'),
-          ),
-        );
-      }
-    }
-    if (files.length === 0) {
-      console.warn('no files contain .only');
-      process.exit(0);
     }
   } else {
     files.push(`${relGenTestsDir}/**/*.test.js`);
