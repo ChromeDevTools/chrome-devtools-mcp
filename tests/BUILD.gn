@@ -68,6 +68,8 @@ ts_library("tests") {
     "network_blocking.test.ts",
     "network_overrides.test.ts",
     "processors/HeapSnapshotManager.test.ts",
+    "resultsink-reporter.test.ts",
+    "resultsink-reporter.ts",
     "roots.test.ts",
     "run-tests.ts",
     "server.ts",
@@ -135,6 +137,7 @@ ts_library("tests") {
     "//src:bin",
     "//src:mcp_lib",
     "//src:third_party",
+    "//third_party/devtools-frontend/test/conductor:core",
   ]
 }
 
