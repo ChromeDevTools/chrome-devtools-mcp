@@ -43,6 +43,22 @@ export function resolveProjectPaths(genDirectory: string): {
   }
 }
 
+export function loadTestManifest(testsTxtPath: string): string[] {
+  if (!fs.existsSync(testsTxtPath)) {
+    throw new Error(
+      `Missing GN test manifest at ${testsTxtPath}. Run 'npm run build' first.`,
+    );
+  }
+  const tests = new Set<string>();
+  for (const rawLine of fs.readFileSync(testsTxtPath, 'utf8').split(/\r?\n/)) {
+    const line = rawLine.trim().replaceAll('\\', '/');
+    if (line) {
+      tests.add(line);
+    }
+  }
+  return [...tests];
+}
+
 function resolveDefaultChromePath(
   devtoolsRoot: string,
   targetBuildDir: string,
@@ -142,6 +158,7 @@ async function main(): Promise<void> {
 
   const relGenDir = path.relative(projectRoot, genDir).replaceAll('\\', '/');
   const relGenTestsDir = `${relGenDir}/tests`;
+  const allTests = loadTestManifest(path.join(genTestsDir, 'tests.txt'));
 
   const files: string[] = [];
 
@@ -166,7 +183,7 @@ async function main(): Promise<void> {
         testPath = testPath.replace(/\.ts$/, '.js');
       }
       if (testPath === 'tests' || testPath === 'tests/') {
-        files.push(`${relGenTestsDir}/**/*.test.js`);
+        files.push(...allTests.map(rel => `${relGenTestsDir}/${rel}`));
         continue;
       }
       if (!testPath.startsWith(`${relGenDir}/`)) {
@@ -175,7 +192,7 @@ async function main(): Promise<void> {
       files.push(testPath);
     }
   } else {
-    files.push(`${relGenTestsDir}/**/*.test.js`);
+    files.push(...allTests.map(rel => `${relGenTestsDir}/${rel}`));
   }
 
   // Node runs `availableParallelism() - 1` test files at a time by default, so
