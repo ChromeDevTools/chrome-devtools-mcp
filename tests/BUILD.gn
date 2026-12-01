@@ -69,6 +69,7 @@ ts_library("tests") {
     "network_overrides.test.ts",
     "processors/HeapSnapshotManager.test.ts",
     "roots.test.ts",
+    "run-tests.ts",
     "server.ts",
     "setup.ts",
     "setupDevTools.ts",
@@ -138,11 +139,7 @@ ts_library("tests") {
 }
 
 node_script_test("run_chrome_devtools_mcp_tests") {
-  script = "//scripts/test.js"
-  args = [
-    "--build-dir",
-    "@WrappedPath(.)",
-  ]
+  script = "$target_gen_dir/run-tests.js"
   data = [
     "//node_modules/",
     "//package.json",
