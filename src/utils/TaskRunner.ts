@@ -79,10 +79,10 @@ export class TaskQueue {
 
 /**
  * Runs every task of the server from one ordered list. Each task names the
- * queue it runs on. A task starts when every earlier task on a related queue
- * has finished. Waiting tasks count, so a waiting task blocks later related
- * tasks and no task starves. `pause()` enters the list ahead of waiting tasks
- * and relates to every queue.
+ * queue it runs on. A task starts when every earlier task and every running
+ * task (at any list position) on a related queue has finished. Waiting tasks
+ * count, so a waiting task blocks later related tasks and no task starves.
+ * `pause()` enters the list ahead of waiting tasks and relates to every queue.
  */
 export class TaskRunner {
   readonly #hooks: QueueHooks = {
