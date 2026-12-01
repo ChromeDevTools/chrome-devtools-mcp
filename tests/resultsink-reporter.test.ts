@@ -1,0 +1,350 @@
+/**
+ * @license
+ * Copyright 2026 Google LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import assert from 'node:assert';
+import path from 'node:path';
+import {afterEach, beforeEach, describe, it} from 'node:test';
+import type {TestEvent} from 'node:test/reporters';
+
+import sinon from 'sinon';
+
+import type * as ResultsDb from '../third_party/devtools-frontend/test/conductor/resultsdb.js';
+
+import {
+  resultsinkReporter,
+  type ResultSinkAdapter,
+} from './resultsink-reporter.js';
+
+async function* toAsyncIterable(
+  events: TestEvent[],
+): AsyncGenerator<TestEvent> {
+  for (const event of events) {
+    yield event;
+  }
+}
+
+function createMockSink(available = true): {
+  sink: ResultSinkAdapter;
+  sent: ResultsDb.TestResult[];
+  flushStub: sinon.SinonStub;
+  isolatedOutputStub: sinon.SinonStub;
+} {
+  const sent: ResultsDb.TestResult[] = [];
+  const flushStub = sinon.stub().resolves();
+  const isolatedOutputStub = sinon.stub();
+  return {
+    sink: {
+      available: () => available,
+      sendTestResult: result => {
+        sent.push(result);
+      },
+      flushTestResults: flushStub,
+      writeIsolatedScriptTestOutput: isolatedOutputStub,
+    },
+    sent,
+    flushStub,
+    isolatedOutputStub,
+  };
+}
+
+async function drainReporter(
+  events: TestEvent[],
+  sink: ResultSinkAdapter,
+): Promise<string> {
+  let output = '';
+  for await (const chunk of resultsinkReporter(toAsyncIterable(events), sink)) {
+    output += chunk;
+  }
+  return output;
+}
+
+function createTestFailureError(
+  message: string,
+  cause: Error = new Error(message),
+  failureType?: string,
+): Error & {cause: Error; failureType?: string} {
+  return Object.assign(new Error(message), {
+    cause,
+    ...(failureType ? {failureType} : {}),
+  });
+}
+
+describe('resultsink-reporter', () => {
+  let savedIsolatedOutput: string | undefined;
+
+  beforeEach(() => {
+    savedIsolatedOutput = process.env['ISOLATED_SCRIPT_TEST_OUTPUT'];
+    delete process.env['ISOLATED_SCRIPT_TEST_OUTPUT'];
+  });
+
+  afterEach(() => {
+    if (savedIsolatedOutput === undefined) {
+      delete process.env['ISOLATED_SCRIPT_TEST_OUTPUT'];
+    } else {
+      process.env['ISOLATED_SCRIPT_TEST_OUTPUT'] = savedIsolatedOutput;
+    }
+  });
+
+  it('reports pass, fail, skip, and todo events and skips subtestsFailed suites', async () => {
+    const {sink, sent, flushStub} = createMockSink();
+    const testFile = path.join(
+      process.cwd(),
+      'out',
+      'Default',
+      'gen',
+      'tests',
+      'daemon',
+      'utils.test.js',
+    );
+    const failureError = createTestFailureError(
+      'outer error',
+      new Error('expected <foo> & "bar"'),
+    );
+
+    await drainReporter(
+      [
+        {
+          type: 'test:start',
+          data: {name: 'outer suite', nesting: 0, file: testFile},
+        },
+        {
+          type: 'test:start',
+          data: {name: 'passes', nesting: 1, file: testFile},
+        },
+        {
+          type: 'test:pass',
+          data: {
+            name: 'passes',
+            nesting: 1,
+            file: testFile,
+            testNumber: 1,
+            details: {duration_ms: 12.5},
+          },
+        },
+        {
+          type: 'test:start',
+          data: {name: 'fails: badly', nesting: 1, file: testFile},
+        },
+        {
+          type: 'test:fail',
+          data: {
+            name: 'fails: badly',
+            nesting: 1,
+            file: testFile,
+            testNumber: 2,
+            details: {duration_ms: 42, error: failureError},
+          },
+        },
+        {
+          type: 'test:start',
+          data: {name: 'skipped test', nesting: 1, file: testFile},
+        },
+        {
+          type: 'test:pass',
+          data: {
+            name: 'skipped test',
+            nesting: 1,
+            file: testFile,
+            testNumber: 3,
+            skip: true,
+            details: {duration_ms: 0},
+          },
+        },
+        {
+          type: 'test:start',
+          data: {name: 'todo test', nesting: 1, file: testFile},
+        },
+        {
+          type: 'test:pass',
+          data: {
+            name: 'todo test',
+            nesting: 1,
+            file: testFile,
+            testNumber: 4,
+            todo: 'not implemented',
+            details: {duration_ms: 0},
+          },
+        },
+        {
+          type: 'test:fail',
+          data: {
+            name: 'outer suite',
+            nesting: 0,
+            file: testFile,
+            testNumber: 1,
+            details: {
+              duration_ms: 55,
+              type: 'suite',
+              error: createTestFailureError(
+                '1 subtest failed',
+                new Error('1 subtest failed'),
+                'subtestsFailed',
+              ),
+            },
+          },
+        },
+      ],
+      sink,
+    );
+
+    sinon.assert.calledOnce(flushStub);
+    assert.strictEqual(sent.length, 4);
+    assert.strictEqual(
+      sent[0].testId,
+      'tests/daemon/utils.test.ts:outer suite:passes',
+    );
+    assert.deepStrictEqual(sent[0].testIdStructured, {
+      moduleName: 'devtools-frontend',
+      moduleScheme: 'mocha',
+      coarseName: 'tests/daemon/',
+      fineName: 'utils.test.ts',
+      caseNameComponents: ['outer suite', 'passes'],
+    });
+    assert.strictEqual(sent[0].status, 'PASS');
+    assert.strictEqual(sent[0].expected, true);
+    assert.strictEqual(sent[0].duration, '0.013s');
+
+    assert.strictEqual(sent[1].status, 'FAIL');
+    assert.strictEqual(sent[1].expected, false);
+    assert.deepStrictEqual(sent[1].testIdStructured?.caseNameComponents, [
+      'outer suite',
+      'fails: badly',
+    ]);
+    assert.ok(
+      sent[1].summaryHtml?.includes(
+        'expected &lt;foo&gt; &amp; &quot;bar&quot;',
+      ),
+    );
+    assert.strictEqual(sent[2].status, 'SKIP');
+    assert.strictEqual(sent[3].status, 'SKIP');
+  });
+
+  it('filters synthetic empty-file pass events on POSIX and Windows and strips out/gen prefixes', async () => {
+    const {sink, sent} = createMockSink();
+    const genForAgents = path.join(
+      process.cwd(),
+      'out',
+      'Release',
+      'gen',
+      'for_agents',
+    );
+
+    await drainReporter(
+      [
+        {
+          type: 'test:pass',
+          data: {
+            name: 'tests/empty.test.js',
+            nesting: 0,
+            file: path.join(genForAgents, 'tests', 'empty.test.js'),
+            testNumber: 1,
+            details: {duration_ms: 1},
+          },
+        },
+        {
+          type: 'test:pass',
+          data: {
+            name: 'tests/win-empty.test.js',
+            nesting: 0,
+            file: 'C:\\repo\\out\\Default\\gen\\tests\\win-empty.test.js',
+            testNumber: 2,
+            details: {duration_ms: 1},
+          },
+        },
+        {
+          type: 'test:pass',
+          data: {
+            name: 'works',
+            nesting: 0,
+            file: path.join(genForAgents, 'tests', 'real.test.js'),
+            testNumber: 3,
+            details: {duration_ms: 5},
+          },
+        },
+      ],
+      sink,
+    );
+
+    assert.strictEqual(sent.length, 1);
+    assert.strictEqual(sent[0].testIdStructured?.coarseName, 'tests/');
+    assert.strictEqual(sent[0].testIdStructured?.fineName, 'real.test.ts');
+  });
+
+  it('reports suite hook failures and file-level load failures and writes isolated output', async () => {
+    const {sink, sent, isolatedOutputStub} = createMockSink();
+    process.env['ISOLATED_SCRIPT_TEST_OUTPUT'] = '/tmp/out.json';
+
+    const hookFile = path.join(
+      process.cwd(),
+      'out',
+      'Default',
+      'gen',
+      'tests',
+      'hook.test.js',
+    );
+    const brokenFile = path.join(
+      process.cwd(),
+      'out',
+      'Default',
+      'gen',
+      'tests',
+      'broken.test.js',
+    );
+
+    await drainReporter(
+      [
+        {
+          type: 'test:start',
+          data: {
+            name: 'suite with failing before hook',
+            nesting: 0,
+            file: hookFile,
+          },
+        },
+        {
+          type: 'test:fail',
+          data: {
+            name: 'suite with failing before hook',
+            nesting: 0,
+            file: hookFile,
+            testNumber: 1,
+            details: {
+              duration_ms: 5,
+              type: 'suite',
+              error: createTestFailureError(
+                'before hook failed',
+                new Error('before hook failed'),
+                'hookFailed',
+              ),
+            },
+          },
+        },
+        {
+          type: 'test:fail',
+          data: {
+            name: 'tests/broken.test.js',
+            nesting: 0,
+            file: brokenFile,
+            testNumber: 1,
+            details: {
+              duration_ms: 2,
+              error: createTestFailureError('SyntaxError: unexpected token'),
+            },
+          },
+        },
+      ],
+      sink,
+    );
+
+    assert.strictEqual(sent.length, 2);
+    assert.strictEqual(sent[0].status, 'FAIL');
+    assert.strictEqual(sent[1].status, 'FAIL');
+    assert.strictEqual(sent[1].testIdStructured?.fineName, 'broken.test.ts');
+    sinon.assert.calledOnceWithExactly(isolatedOutputStub, '/tmp/out.json', {
+      numFailures: 2,
+    });
+  });
+});

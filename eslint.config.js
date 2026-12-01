@@ -672,6 +672,17 @@ export default defineConfig([
     },
   },
   {
+    name: 'DevTools ResultDB integration in test runner',
+    files: [
+      'tests/resultsink-reporter.ts',
+      'tests/resultsink-reporter.test.ts',
+      'tests/run-tests.ts',
+    ],
+    rules: {
+      'no-restricted-imports': 'off',
+    },
+  },
+  {
     name: 'Tests',
     files: ['**/*.test.ts'],
     rules: {
