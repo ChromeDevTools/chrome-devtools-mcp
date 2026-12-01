@@ -1126,26 +1126,42 @@ export class McpContext implements Context, BrowserlessContext {
     return this.#traceResults;
   }
 
+  async #waitForExtensionOperation<T>(
+    operation: Promise<T>,
+    operationName: 'installation' | 'uninstallation',
+  ): Promise<T> {
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    const timeoutPromise = new Promise<T>((_, reject) => {
+      timeoutId = setTimeout(
+        () =>
+          reject(
+            new Error(
+              `Timed out waiting for extension ${operationName}; the operation was not cancelled and may still complete. Call list_extensions before retrying.`,
+            ),
+          ),
+        30000,
+      );
+      timeoutId.unref();
+    });
+    try {
+      return await Promise.race([operation, timeoutPromise]);
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+
   async installExtension(extensionPath: string): Promise<string> {
-    const id = await Promise.race([
+    return await this.#waitForExtensionOperation(
       this.browser.installExtension(extensionPath),
-      new Promise<string>((_, rej) =>
-        setTimeout(() => rej(new Error('Timeout installing extension')), 30000),
-      ),
-    ]);
-    return id;
+      'installation',
+    );
   }
 
   async uninstallExtension(id: string): Promise<void> {
-    await Promise.race([
+    await this.#waitForExtensionOperation(
       this.browser.uninstallExtension(id),
-      new Promise<void>((_, rej) =>
-        setTimeout(
-          () => rej(new Error('Timeout uninstalling extension')),
-          30000,
-        ),
-      ),
-    ]);
+      'uninstallation',
+    );
   }
 
   async triggerExtensionAction(id: string): Promise<void> {
