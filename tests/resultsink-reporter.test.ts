@@ -5,6 +5,9 @@
  */
 
 import assert from 'node:assert';
+import {spawn} from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import {afterEach, beforeEach, describe, it} from 'node:test';
 import type {TestEvent} from 'node:test/reporters';
@@ -17,6 +20,15 @@ import {
   resultsinkReporter,
   type ResultSinkAdapter,
 } from './resultsink-reporter.js';
+import {createTempDir} from './utils.js';
+
+interface RecordedRequest {
+  url: string | undefined;
+  authorization: string | undefined;
+  body: {
+    testResults: ResultsDb.TestResult[];
+  };
+}
 
 async function* toAsyncIterable(
   events: TestEvent[],
@@ -70,6 +82,48 @@ function createTestFailureError(
     cause,
     ...(failureType ? {failureType} : {}),
   });
+}
+
+async function startMockResultSink(): Promise<{
+  port: number;
+  requests: RecordedRequest[];
+  close: () => Promise<void>;
+}> {
+  const requests: RecordedRequest[] = [];
+  const server = http.createServer((req, res) => {
+    let raw = '';
+    req.on('data', chunk => {
+      raw += String(chunk);
+    });
+    req.on('end', () => {
+      requests.push({
+        url: req.url,
+        authorization: req.headers.authorization,
+        body: JSON.parse(raw),
+      });
+      res.writeHead(200, {'Content-Type': 'application/json'});
+      res.end('{}');
+    });
+  });
+
+  await new Promise<void>(resolve => {
+    server.listen(0, '127.0.0.1', resolve);
+  });
+
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+
+  return {
+    port: address.port,
+    requests,
+    close: async () => {
+      await new Promise<void>(resolve => {
+        server.close(() => {
+          resolve();
+        });
+      });
+    },
+  };
 }
 
 describe('resultsink-reporter', () => {
@@ -346,5 +400,83 @@ describe('resultsink-reporter', () => {
     sinon.assert.calledOnceWithExactly(isolatedOutputStub, '/tmp/out.json', {
       numFailures: 2,
     });
+  });
+
+  it('integrates with run-tests.js and DevTools resultsdb.ts under LUCI_CONTEXT', async () => {
+    using dir = createTempDir('resultsink-e2e-');
+    const sink = await startMockResultSink();
+    try {
+      const luciContextPath = path.join(dir.path, 'luci_context.json');
+      const outputPath = path.join(dir.path, 'isolated-output.json');
+      fs.writeFileSync(
+        luciContextPath,
+        JSON.stringify({
+          result_sink: {
+            address: `127.0.0.1:${sink.port}`,
+            auth_token: 'e2e-token',
+          },
+        }),
+      );
+
+      const childEnv: NodeJS.ProcessEnv = {
+        ...process.env,
+        LUCI_CONTEXT: luciContextPath,
+      };
+      delete childEnv['NODE_TEST_CONTEXT'];
+
+      const {exitCode, stderr} = await new Promise<{
+        exitCode: number | null;
+        stderr: string;
+      }>((resolve, reject) => {
+        const child = spawn(
+          process.execPath,
+          [
+            path.join(import.meta.dirname, 'run-tests.js'),
+            `--isolated-script-test-output=${outputPath}`,
+            'tests/utils/bytes.test.ts',
+          ],
+          {
+            cwd: process.cwd(),
+            stdio: 'pipe',
+            env: childEnv,
+          },
+        );
+        let stderrText = '';
+        child.stdout.resume();
+        child.stderr.on('data', chunk => {
+          stderrText += String(chunk);
+        });
+        child.on('error', reject);
+        child.on('close', code => {
+          resolve({exitCode: code, stderr: stderrText});
+        });
+      });
+
+      assert.strictEqual(exitCode, 0, stderr);
+      assert.ok(sink.requests.length >= 1);
+      const allResults = sink.requests.flatMap(r => r.body.testResults);
+      assert.ok(allResults.length > 0);
+      assert.strictEqual(
+        sink.requests[0].authorization,
+        'ResultSink e2e-token',
+      );
+      for (const result of allResults) {
+        assert.strictEqual(result.status, 'PASS');
+        assert.strictEqual(result.expected, true);
+        assert.strictEqual(
+          result.testIdStructured?.moduleName,
+          'devtools-frontend',
+        );
+        assert.strictEqual(result.testIdStructured?.coarseName, 'tests/utils/');
+        assert.strictEqual(result.testIdStructured?.fineName, 'bytes.test.ts');
+      }
+
+      const isolated = JSON.parse(fs.readFileSync(outputPath, 'utf8'));
+      assert.strictEqual(isolated.version, 3);
+      assert.strictEqual(isolated.interrupted, false);
+      assert.strictEqual(isolated.num_failures_by_type.FAIL, 0);
+    } finally {
+      await sink.close();
+    }
   });
 });

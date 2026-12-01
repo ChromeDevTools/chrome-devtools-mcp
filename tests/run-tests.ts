@@ -13,6 +13,9 @@ import process from 'node:process';
 import {pathToFileURL} from 'node:url';
 import {parseArgs, type ParseArgsOptionsConfig} from 'node:util';
 
+import {writeIsolatedScriptTestOutput} from '../third_party/devtools-frontend/test/conductor/resultsdb.js';
+
+const callerCwd = process.cwd();
 const genTestsDir = import.meta.dirname;
 const genDir = path.resolve(genTestsDir, '..');
 
@@ -102,6 +105,9 @@ const ownOptions = {
     type: 'boolean',
     default: false,
   },
+  'isolated-script-test-output': {
+    type: 'string',
+  },
 } satisfies ParseArgsOptionsConfig;
 
 const {
@@ -116,6 +122,10 @@ const {
 });
 
 const shouldRetry = values.retry === true;
+const isolatedScriptTestOutput =
+  typeof values['isolated-script-test-output'] === 'string'
+    ? path.resolve(callerCwd, values['isolated-script-test-output'])
+    : undefined;
 
 const flags = tokens
   .filter(token => token.kind === 'option' && !(token.name in ownOptions))
@@ -194,10 +204,12 @@ if (!flags.some(flag => flag.startsWith('--test-concurrency'))) {
   flags.push(`--test-concurrency=${defaultConcurrency}`);
 }
 
-const reporter =
-  (process.env['NODE_TEST_REPORTER'] ??
-  process.env['CI'] ??
-  process.env['LUCI_CONTEXT'])
+const useResultSinkReporter = Boolean(
+  process.env['LUCI_CONTEXT'] || isolatedScriptTestOutput,
+);
+const reporter = useResultSinkReporter
+  ? pathToFileURL(path.join(genTestsDir, 'resultsink-reporter.js')).href
+  : (process.env['NODE_TEST_REPORTER'] ?? process.env['CI'])
     ? 'spec'
     : 'dot';
 
@@ -235,6 +247,9 @@ async function runTests(attempt: number): Promise<number | null> {
         CHROME_DEVTOOLS_MCP_CRASH_ON_UNCAUGHT: 'true',
         CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS: 'true',
         CHROME_DEVTOOLS_MCP_NO_CONFIG_DISCOVERY: 'true',
+        ...(isolatedScriptTestOutput
+          ? {ISOLATED_SCRIPT_TEST_OUTPUT: isolatedScriptTestOutput}
+          : {}),
         ...(process.env['RUNNER_DEBUG'] === '1'
           ? {NODE_DEBUG: 'puppeteer:*'}
           : {}),
@@ -251,10 +266,20 @@ const maxAttempts = shouldRetry ? 3 : 1;
 let exitCode: number | null = 1;
 
 for (let i = 1; i <= maxAttempts; i++) {
+  if (isolatedScriptTestOutput) {
+    fs.rmSync(isolatedScriptTestOutput, {force: true});
+  }
   exitCode = await runTests(i);
   if (exitCode === 0) {
     break;
   }
+}
+
+if (isolatedScriptTestOutput && !fs.existsSync(isolatedScriptTestOutput)) {
+  writeIsolatedScriptTestOutput(isolatedScriptTestOutput, {
+    numFailures: exitCode === 0 ? 0 : 1,
+    interrupted: exitCode !== 0,
+  });
 }
 
 process.exit(exitCode ?? 1);
