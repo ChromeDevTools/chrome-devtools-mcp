@@ -5,6 +5,7 @@
  */
 
 import assert from 'node:assert';
+import {spawn} from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -421,6 +422,84 @@ describe('resultsink-reporter', () => {
 
       const isolated = JSON.parse(fs.readFileSync(outputPath, 'utf8'));
       assert.strictEqual(isolated.num_failures_by_type.FAIL, 2);
+    } finally {
+      await sink.close();
+    }
+  });
+
+  it('integrates with run-tests.js under LUCI_CONTEXT and --isolated-script-test-output', async () => {
+    using dir = createTempDir('resultsink-e2e-');
+    const sink = await startMockResultSink();
+    try {
+      const luciContextPath = path.join(dir.path, 'luci_context.json');
+      const outputPath = path.join(dir.path, 'isolated-output.json');
+      fs.writeFileSync(
+        luciContextPath,
+        JSON.stringify({
+          result_sink: {
+            address: `127.0.0.1:${sink.port}`,
+            auth_token: 'e2e-token',
+          },
+        }),
+      );
+
+      const childEnv: NodeJS.ProcessEnv = {
+        ...process.env,
+        LUCI_CONTEXT: luciContextPath,
+      };
+      delete childEnv['NODE_TEST_CONTEXT'];
+
+      const {exitCode, stderr} = await new Promise<{
+        exitCode: number | null;
+        stderr: string;
+      }>((resolve, reject) => {
+        const child = spawn(
+          process.execPath,
+          [
+            path.join(import.meta.dirname, 'run-tests.js'),
+            `--isolated-script-test-output=${outputPath}`,
+            'tests/utils/bytes.test.ts',
+          ],
+          {
+            cwd: process.cwd(),
+            stdio: 'pipe',
+            env: childEnv,
+          },
+        );
+        let stderrText = '';
+        child.stdout.resume();
+        child.stderr.on('data', chunk => {
+          stderrText += String(chunk);
+        });
+        child.on('error', reject);
+        child.on('close', code => {
+          resolve({exitCode: code, stderr: stderrText});
+        });
+      });
+
+      assert.strictEqual(exitCode, 0, stderr);
+      assert.ok(sink.requests.length >= 1);
+      const allResults = sink.requests.flatMap(r => r.body.testResults);
+      assert.ok(allResults.length > 0);
+      assert.strictEqual(
+        sink.requests[0].authorization,
+        'ResultSink e2e-token',
+      );
+      for (const result of allResults) {
+        assert.strictEqual(result.status, 'PASS');
+        assert.strictEqual(result.expected, true);
+        assert.strictEqual(
+          result.testIdStructured.moduleName,
+          'chrome-devtools-mcp',
+        );
+        assert.strictEqual(result.testIdStructured.coarseName, 'tests/utils/');
+        assert.strictEqual(result.testIdStructured.fineName, 'bytes.test.ts');
+      }
+
+      const isolated = JSON.parse(fs.readFileSync(outputPath, 'utf8'));
+      assert.strictEqual(isolated.version, 3);
+      assert.strictEqual(isolated.interrupted, false);
+      assert.strictEqual(isolated.num_failures_by_type.FAIL, 0);
     } finally {
       await sink.close();
     }
