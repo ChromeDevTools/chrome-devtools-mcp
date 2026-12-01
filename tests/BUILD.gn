@@ -68,6 +68,8 @@ ts_library("tests") {
     "network_blocking.test.ts",
     "network_overrides.test.ts",
     "processors/HeapSnapshotManager.test.ts",
+    "resultsdb.test.ts",
+    "resultsdb.ts",
     "roots.test.ts",
     "run-tests.ts",
     "server.ts",
