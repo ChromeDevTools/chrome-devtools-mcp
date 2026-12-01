@@ -13,15 +13,28 @@ import {pathToFileURL} from 'node:url';
 import {parseArgs, type ParseArgsOptionsConfig} from 'node:util';
 
 import {writeIsolatedScriptTestOutput} from '../third_party/devtools-frontend/test/conductor/resultsdb.js';
+import {shardFilter} from '../third_party/devtools-frontend/test/conductor/sharding.js';
 
 const GLOB_CHAR_REGEX = /[*?[\]{}]/;
+
+export interface ShardConfig {
+  shardIndex: number;
+  totalShards: number;
+}
 
 export interface TestSelectionOptions {
   allTests: string[];
   userArgs: string[];
+  shardConfig: ShardConfig;
+  sourcePathPrefix: string;
   projectRoot: string;
   genDir: string;
   relGenDir: string;
+}
+
+export interface TestSelectionResult {
+  files: string[];
+  matchedBeforeSharding: number;
 }
 
 export function resolveProjectPaths(genDirectory: string): {
@@ -134,7 +147,48 @@ export function matchesTestPattern(
   );
 }
 
-export function resolveTestSelection(options: TestSelectionOptions): string[] {
+export function parseShardConfig(env: NodeJS.ProcessEnv): ShardConfig {
+  const rawTotal = env['GTEST_TOTAL_SHARDS'];
+  const rawIndex = env['GTEST_SHARD_INDEX'];
+  if (
+    (rawTotal === undefined || rawTotal === '') &&
+    (rawIndex === undefined || rawIndex === '')
+  ) {
+    return {shardIndex: 0, totalShards: 1};
+  }
+
+  const totalStr = rawTotal ?? '1';
+  if (!/^\d+$/.test(totalStr)) {
+    throw new Error(
+      `Invalid GTEST_TOTAL_SHARDS value '${totalStr}': expected a positive integer`,
+    );
+  }
+  const totalShards = Number.parseInt(totalStr, 10);
+  if (totalShards < 1) {
+    throw new Error(
+      `Invalid GTEST_TOTAL_SHARDS value '${totalStr}': expected >= 1`,
+    );
+  }
+
+  const indexStr = rawIndex ?? '0';
+  if (!/^\d+$/.test(indexStr)) {
+    throw new Error(
+      `Invalid GTEST_SHARD_INDEX value '${indexStr}': expected a non-negative integer`,
+    );
+  }
+  const shardIndex = Number.parseInt(indexStr, 10);
+  if (shardIndex >= totalShards) {
+    throw new Error(
+      `Invalid GTEST_SHARD_INDEX value '${indexStr}': must be < GTEST_TOTAL_SHARDS (${totalShards})`,
+    );
+  }
+
+  return {shardIndex, totalShards};
+}
+
+export function resolveTestSelection(
+  options: TestSelectionOptions,
+): TestSelectionResult {
   const normalizeOpts = {
     projectRoot: options.projectRoot,
     genDir: options.genDir,
@@ -154,8 +208,27 @@ export function resolveTestSelection(options: TestSelectionOptions): string[] {
     );
   }
 
+  const matchedBeforeSharding = selected.length;
+
+  if (options.shardConfig.totalShards > 1) {
+    selected = selected.filter(relToTests => {
+      const repoRelPath = `${options.sourcePathPrefix}tests/${relToTests}`;
+      return shardFilter(
+        {
+          shardCount: options.shardConfig.totalShards,
+          shardNumber: options.shardConfig.shardIndex + 1,
+          shardBias: 0,
+        },
+        repoRelPath,
+      );
+    });
+  }
+
   const relGenTestsDir = `${options.relGenDir}/tests`;
-  return selected.map(relToTests => `${relGenTestsDir}/${relToTests}`);
+  return {
+    files: selected.map(relToTests => `${relGenTestsDir}/${relToTests}`),
+    matchedBeforeSharding,
+  };
 }
 
 function resolveDefaultChromePath(
@@ -216,6 +289,8 @@ async function main(): Promise<void> {
   const genDir = path.resolve(genTestsDir, '..');
   const {buildDir, projectRoot} = resolveProjectPaths(genDir);
   const devtoolsRoot = path.resolve(projectRoot, '..');
+  const sourcePathPrefix =
+    path.basename(genDir) === 'for_agents' ? 'for_agents/' : '';
 
   const ownOptions = {
     retry: {
@@ -257,17 +332,20 @@ async function main(): Promise<void> {
 
   const relGenDir = path.relative(projectRoot, genDir).replaceAll('\\', '/');
   const allTests = loadTestManifest(path.join(genTestsDir, 'tests.txt'));
+  const shardConfig = parseShardConfig(process.env);
 
-  const files = resolveTestSelection({
+  const {files, matchedBeforeSharding} = resolveTestSelection({
     allTests,
     userArgs,
+    shardConfig,
+    sourcePathPrefix,
     projectRoot,
     genDir,
     relGenDir,
   });
 
   if (files.length === 0) {
-    if (userArgs.length > 0) {
+    if (userArgs.length > 0 && matchedBeforeSharding === 0) {
       process.stderr.write(`No test files matched: ${userArgs.join(', ')}\n`);
       process.exit(1);
     }
