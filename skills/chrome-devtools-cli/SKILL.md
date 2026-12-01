@@ -31,7 +31,6 @@ chrome-devtools click 1 "uid" # --dblClick true
 chrome-devtools fill 1 "uid" "text"
 chrome-devtools press_key 1 "Enter"
 chrome-devtools type_text 1 "hello" --submitKey "Enter"
-chrome-devtools wait_for 1 --text "Done"
 
 # Debugging & inspection
 chrome-devtools evaluate_script "() => document.title" --pageId 1

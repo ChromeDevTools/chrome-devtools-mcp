@@ -58,9 +58,11 @@ chrome-devtools hover 1 "id" # Hover over an element (--includeSnapshot true)
 chrome-devtools drag 1 "src" "dst" # Drag an element onto another element (--includeSnapshot true)
 chrome-devtools handle_dialog 1 accept # Handle a browser dialog (accept/dismiss --promptText "hi")
 chrome-devtools upload_file 1 "id" "file.txt" # Upload a file through an element (--includeSnapshot true)
+chrome-devtools navigate_page 1 --type "reload" --ignoreCache true # Reload page ignoring cache
 chrome-devtools navigate_page 1 --url "https://example.com" --timeout 5000 # Navigate with a timeout
 chrome-devtools navigate_page 1 --type "reload" --handleBeforeUnload "accept" # Handle before unload dialog
 chrome-devtools navigate_page 1 --type "back" --initScript "foo()" # Navigate back and run an init script
 chrome-devtools new_page "https://example.com" --background true --timeout 5000 # Create new page in background
 chrome-devtools new_page "https://example.com" --isolatedContext "ctx" # Create new page with isolated context
+chrome-devtools select_page 1 --bringToFront true # Select a page and bring it to front
 ```
