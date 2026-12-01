@@ -107,8 +107,13 @@ By default, `chrome-devtools-mcp` in WSL requires Chrome to be installed within 
 Possible workarounds include:
 
 - **Install Google Chrome in WSL:**
-  - `wget https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb`
-  - `sudo dpkg -i google-chrome-stable_current_amd64.deb`
+  - Debian/Ubuntu:
+    - `wget https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb`
+    - `sudo dpkg -i google-chrome-stable_current_amd64.deb`
+  - openSUSE:
+    - `wget https://dl.google.com/linux/direct/google-chrome-stable_current_x86_64.rpm`
+    - `sudo rpm --import https://dl.google.com/linux/linux_signing_key.pub`
+    - `sudo zypper install ./google-chrome-stable_current_x86_64.rpm`
 
 - **Use Mirrored networking:**
   1. Configure [Mirrored networking for WSL](https://learn.microsoft.com/en-us/windows/wsl/networking).
