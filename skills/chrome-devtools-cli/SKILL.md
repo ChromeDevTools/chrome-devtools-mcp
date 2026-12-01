@@ -47,6 +47,6 @@ chrome-devtools start --headless=false # also: status | stop
 ## References (Load on Demand)
 
 - [references/debugging-and-network.md](references/debugging-and-network.md): Network mocking, body exports, CSS styles, logpoints, Lighthouse, screencasts, extra input (`hover`, `drag`, `handle_dialog`, `upload_file`) and navigation flags.
-- [references/performance-and-memory.md](references/performance-and-memory.md): Performance traces/insights, heap snapshots, `--memoryDebugging=true`.
+- [references/performance-and-memory.md](references/performance-and-memory.md): Performance traces/insights, heap snapshots, and heap-snapshot memory analysis.
 - [references/emulation-extensions-and-pwa.md](references/emulation-extensions-and-pwa.md): Emulation, viewport resize, extensions, PWAs, experimental tools.
 - [references/installation.md](references/installation.md): One-time installation and troubleshooting.

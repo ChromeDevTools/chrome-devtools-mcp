@@ -18,9 +18,9 @@ chrome-devtools performance_stop_trace 1 --filePath "t.json.gz" # Stop trace and
 chrome-devtools take_heapsnapshot 1 "./snap.heapsnapshot" # Capture a memory heap snapshot
 ```
 
-### Memory Debugging (requires `--memoryDebugging=true`)
+### Memory Debugging
 
-Start the daemon with `chrome-devtools start --memoryDebugging=true` to enable offline heap snapshot inspection commands:
+Offline heap snapshot inspection commands:
 
 ```bash
 chrome-devtools get_heapsnapshot_summary "./snap.heapsnapshot" # Get snapshot summary stats

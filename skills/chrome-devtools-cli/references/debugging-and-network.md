@@ -4,8 +4,6 @@ Detailed flags and advanced commands for network inspection, mocking, console me
 
 ## Network Inspection & Mocking
 
-Network mocking commands require `--categoryNetworkMocks=true` at server startup. Changing this flag requires restarting the daemon (`chrome-devtools start --categoryNetworkMocks=true`).
-
 ```bash
 chrome-devtools get_network_request 1 # Get the currently selected network request for page 1
 chrome-devtools get_network_request 1 --reqid 1 --requestFilePath "req.md" # Get request by id and save to file
