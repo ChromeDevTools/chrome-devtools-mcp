@@ -14,6 +14,16 @@ import {parseArgs, type ParseArgsOptionsConfig} from 'node:util';
 
 import {writeIsolatedScriptTestOutput} from '../third_party/devtools-frontend/test/conductor/resultsdb.js';
 
+const GLOB_CHAR_REGEX = /[*?[\]{}]/;
+
+export interface TestSelectionOptions {
+  allTests: string[];
+  userArgs: string[];
+  projectRoot: string;
+  genDir: string;
+  relGenDir: string;
+}
+
 export function resolveProjectPaths(genDirectory: string): {
   buildDir: string;
   projectRoot: string;
@@ -57,6 +67,95 @@ export function loadTestManifest(testsTxtPath: string): string[] {
     }
   }
   return [...tests];
+}
+
+export function normalizeTestPattern(
+  rawPattern: string,
+  options: {projectRoot: string; genDir: string; relGenDir: string},
+): string {
+  let normalized = rawPattern.replaceAll('\\', '/');
+  if (path.isAbsolute(rawPattern)) {
+    const relToGen = path
+      .relative(options.genDir, rawPattern)
+      .replaceAll('\\', '/');
+    const relToProject = path
+      .relative(options.projectRoot, rawPattern)
+      .replaceAll('\\', '/');
+    if (!relToGen.startsWith('..')) {
+      normalized = relToGen;
+    } else if (!relToProject.startsWith('..')) {
+      normalized = relToProject;
+    }
+  }
+  while (normalized.startsWith('./')) {
+    normalized = normalized.slice(2);
+  }
+  if (normalized.startsWith('for_agents/')) {
+    normalized = normalized.slice('for_agents/'.length);
+  }
+  if (options.relGenDir && normalized.startsWith(`${options.relGenDir}/`)) {
+    normalized = normalized.slice(options.relGenDir.length + 1);
+  }
+  if (normalized.endsWith('.ts')) {
+    normalized = normalized.replace(/\.ts$/, '.js');
+  }
+  return normalized;
+}
+
+export function matchesTestPattern(
+  relToTests: string,
+  normalizedPattern: string,
+): boolean {
+  if (
+    normalizedPattern === 'tests' ||
+    normalizedPattern === 'tests/' ||
+    normalizedPattern === '*'
+  ) {
+    return true;
+  }
+  const projectRel = `tests/${relToTests}`;
+  if (GLOB_CHAR_REGEX.test(normalizedPattern)) {
+    return (
+      path.posix.matchesGlob(projectRel, normalizedPattern) ||
+      path.posix.matchesGlob(relToTests, normalizedPattern)
+    );
+  }
+  if (normalizedPattern.endsWith('/')) {
+    return (
+      projectRel.startsWith(normalizedPattern) ||
+      relToTests.startsWith(normalizedPattern)
+    );
+  }
+  return (
+    projectRel === normalizedPattern ||
+    relToTests === normalizedPattern ||
+    projectRel.startsWith(`${normalizedPattern}/`) ||
+    relToTests.startsWith(`${normalizedPattern}/`)
+  );
+}
+
+export function resolveTestSelection(options: TestSelectionOptions): string[] {
+  const normalizeOpts = {
+    projectRoot: options.projectRoot,
+    genDir: options.genDir,
+    relGenDir: options.relGenDir,
+  };
+
+  let selected = [...options.allTests];
+
+  if (options.userArgs.length > 0) {
+    const normalizedUserArgs = options.userArgs.map(arg =>
+      normalizeTestPattern(arg, normalizeOpts),
+    );
+    selected = selected.filter(relToTests =>
+      normalizedUserArgs.some(pattern =>
+        matchesTestPattern(relToTests, pattern),
+      ),
+    );
+  }
+
+  const relGenTestsDir = `${options.relGenDir}/tests`;
+  return selected.map(relToTests => `${relGenTestsDir}/${relToTests}`);
 }
 
 function resolveDefaultChromePath(
@@ -157,42 +256,27 @@ async function main(): Promise<void> {
     .filter(Boolean);
 
   const relGenDir = path.relative(projectRoot, genDir).replaceAll('\\', '/');
-  const relGenTestsDir = `${relGenDir}/tests`;
   const allTests = loadTestManifest(path.join(genTestsDir, 'tests.txt'));
 
-  const files: string[] = [];
+  const files = resolveTestSelection({
+    allTests,
+    userArgs,
+    projectRoot,
+    genDir,
+    relGenDir,
+  });
 
-  if (userArgs.length > 0) {
-    for (const arg of userArgs) {
-      let testPath = arg.replaceAll('\\', '/');
-      if (path.isAbsolute(arg)) {
-        const relToProject = path
-          .relative(projectRoot, arg)
-          .replaceAll('\\', '/');
-        const relToGen = path.relative(genDir, arg).replaceAll('\\', '/');
-        if (!relToGen.startsWith('..')) {
-          testPath = relToGen;
-        } else if (!relToProject.startsWith('..')) {
-          testPath = relToProject;
-        }
-      } else if (testPath.startsWith('for_agents/')) {
-        testPath = testPath.slice('for_agents/'.length);
-      }
-
-      if (testPath.endsWith('.ts')) {
-        testPath = testPath.replace(/\.ts$/, '.js');
-      }
-      if (testPath === 'tests' || testPath === 'tests/') {
-        files.push(...allTests.map(rel => `${relGenTestsDir}/${rel}`));
-        continue;
-      }
-      if (!testPath.startsWith(`${relGenDir}/`)) {
-        testPath = path.posix.join(relGenDir, testPath);
-      }
-      files.push(testPath);
+  if (files.length === 0) {
+    if (userArgs.length > 0) {
+      process.stderr.write(`No test files matched: ${userArgs.join(', ')}\n`);
+      process.exit(1);
     }
-  } else {
-    files.push(...allTests.map(rel => `${relGenTestsDir}/${rel}`));
+    if (isolatedScriptTestOutput) {
+      writeIsolatedScriptTestOutput(isolatedScriptTestOutput, {
+        numFailures: 0,
+      });
+    }
+    process.exit(0);
   }
 
   // Node runs `availableParallelism() - 1` test files at a time by default, so
