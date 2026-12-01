@@ -272,6 +272,9 @@ describe('browser', () => {
         Object.assign(new Error(`connect ${code} 127.0.0.1:9222`), {code});
 
       it('retries a --browserUrl fetch failure and then succeeds', async () => {
+        const clock = sinon.useFakeTimers({
+          toFake: ['setTimeout', 'clearTimeout'],
+        });
         const pptrBrowser = createMockPuppeteerBrowser();
         const connectStub = sinon
           .stub(puppeteer, 'connect')
@@ -287,11 +290,19 @@ describe('browser', () => {
           createMockServerConfig({browserUrl: 'http://127.0.0.1:9222'}),
         );
 
-        assert.strictEqual(await manager.ensureBrowser(), pptrBrowser);
+        const ensurePromise = manager.ensureBrowser();
+        await clock.tickAsync(249);
+        sinon.assert.calledOnce(connectStub);
+
+        await clock.tickAsync(1);
+        assert.strictEqual(await ensurePromise, pptrBrowser);
         sinon.assert.calledTwice(connectStub);
       });
 
       it('retries a ws ErrorEvent wrapping an all-transient AggregateError', async () => {
+        const clock = sinon.useFakeTimers({
+          toFake: ['setTimeout', 'clearTimeout'],
+        });
         const pptrBrowser = createMockPuppeteerBrowser();
         const errorEvent = {
           type: 'error',
@@ -308,11 +319,16 @@ describe('browser', () => {
           createMockServerConfig({wsEndpoint: 'ws://127.0.0.1:9222/devtools'}),
         );
 
-        assert.strictEqual(await manager.ensureBrowser(), pptrBrowser);
+        const ensurePromise = manager.ensureBrowser();
+        await clock.tickAsync(250);
+        assert.strictEqual(await ensurePromise, pptrBrowser);
         sinon.assert.calledTwice(connectStub);
       });
 
-      it('surfaces the last transient error after 3 attempts', async () => {
+      it('surfaces the last transient error after 3 attempts with exponential backoff', async () => {
+        const clock = sinon.useFakeTimers({
+          toFake: ['setTimeout', 'clearTimeout'],
+        });
         const connectStub = sinon
           .stub(puppeteer, 'connect')
           .rejects(transient());
@@ -320,10 +336,24 @@ describe('browser', () => {
           createMockServerConfig({browserUrl: 'http://127.0.0.1:9222'}),
         );
 
-        await assert.rejects(manager.ensureBrowser(), (err: Error) => {
-          assert.match(String((err.cause as Error).message), /ECONNREFUSED/);
+        const rejection = assert.rejects(manager.ensureBrowser(), err => {
+          assert.ok(err instanceof Error);
+          assert.ok(err.cause instanceof Error);
+          assert.match(err.cause.message, /ECONNREFUSED/);
           return true;
         });
+
+        await clock.tickAsync(249);
+        sinon.assert.calledOnce(connectStub);
+
+        await clock.tickAsync(1);
+        sinon.assert.calledTwice(connectStub);
+
+        await clock.tickAsync(499);
+        sinon.assert.calledTwice(connectStub);
+
+        await clock.tickAsync(1);
+        await rejection;
         sinon.assert.calledThrice(connectStub);
       });
 
@@ -361,30 +391,48 @@ describe('browser', () => {
       }
 
       it('stops retrying when closed during backoff', async () => {
-        const connectStub = sinon.stub(puppeteer, 'connect');
+        const clock = sinon.useFakeTimers({
+          toFake: ['setTimeout', 'clearTimeout'],
+        });
+        const connectStub = sinon
+          .stub(puppeteer, 'connect')
+          .rejects(transient());
         const manager = new BrowserManager(
           createMockServerConfig({browserUrl: 'http://127.0.0.1:9222'}),
         );
-        connectStub.callsFake(async () => {
-          void manager.close();
-          throw transient();
-        });
 
-        await assert.rejects(manager.ensureBrowser());
+        const rejection = assert.rejects(manager.ensureBrowser());
+        await clock.tickAsync(100);
+        sinon.assert.calledOnce(connectStub);
+        assert.strictEqual(clock.countTimers(), 1);
+
+        const closePromise = manager.close();
+        await clock.tickAsync(150);
+
+        await Promise.all([rejection, closePromise]);
         sinon.assert.calledOnce(connectStub);
       });
 
       it('stops retrying when abandoned during backoff', async () => {
-        const connectStub = sinon.stub(puppeteer, 'connect');
+        const clock = sinon.useFakeTimers({
+          toFake: ['setTimeout', 'clearTimeout'],
+        });
+        const connectStub = sinon
+          .stub(puppeteer, 'connect')
+          .rejects(transient());
         const manager = new BrowserManager(
           createMockServerConfig({browserUrl: 'http://127.0.0.1:9222'}),
         );
-        connectStub.callsFake(async () => {
-          manager.abandonPendingAttempt();
-          throw transient();
-        });
 
-        await assert.rejects(manager.ensureBrowser());
+        const rejection = assert.rejects(manager.ensureBrowser());
+        await clock.tickAsync(100);
+        sinon.assert.calledOnce(connectStub);
+        assert.strictEqual(clock.countTimers(), 1);
+
+        manager.abandonPendingAttempt();
+        await clock.tickAsync(150);
+
+        await rejection;
         sinon.assert.calledOnce(connectStub);
       });
     });
