@@ -11,10 +11,13 @@ import path from 'node:path';
 import {describe, it} from 'node:test';
 
 import {
+  caseNameToPattern,
   loadTestManifest,
   matchesTestPattern,
   normalizeTestPattern,
+  parseFilterTokens,
   parseShardConfig,
+  parseTestIdToken,
   resolveTestSelection,
 } from './run-tests.js';
 import {createTempDir} from './utils.js';
@@ -138,6 +141,106 @@ describe('run-tests', () => {
     });
   });
 
+  describe('parseFilterTokens and parseTestIdToken', () => {
+    it('parses ::-separated filter args and filter files', () => {
+      using dir = createTempDir('run-tests-filter-');
+      const filterFile = path.join(dir.path, 'filters.txt');
+      fs.writeFileSync(
+        filterFile,
+        [
+          '# comment line',
+          'tests/utils/id.test.ts # inline comment',
+          '',
+          'tests/cli.test.ts:: -tests/e2e/telemetry.test.ts',
+        ].join('\n'),
+      );
+
+      assert.deepStrictEqual(
+        parseFilterTokens(
+          [
+            'tests/utils/bytes.test.ts:parseByteSize:case1::tests/McpContext.test.ts',
+          ],
+          ['filters.txt'],
+          dir.path,
+        ),
+        [
+          'tests/utils/bytes.test.ts:parseByteSize:case1',
+          'tests/McpContext.test.ts',
+          'tests/utils/id.test.ts',
+          'tests/cli.test.ts',
+          '-tests/e2e/telemetry.test.ts',
+        ],
+      );
+    });
+
+    it('splits clean test IDs into file pattern and case name', () => {
+      assert.deepStrictEqual(
+        parseTestIdToken(
+          'for_agents/tests/utils/bytes.test.ts:parseByteSize:should parse bytes units',
+        ),
+        {
+          negated: false,
+          filePattern: 'for_agents/tests/utils/bytes.test.ts',
+          caseName: 'parseByteSize:should parse bytes units',
+        },
+      );
+      assert.deepStrictEqual(parseTestIdToken('tests/utils/bytes.test.ts:*'), {
+        negated: false,
+        filePattern: 'tests/utils/bytes.test.ts',
+        caseName: undefined,
+      });
+      assert.deepStrictEqual(parseTestIdToken('-tests/e2e/telemetry.test.ts'), {
+        negated: true,
+        filePattern: 'tests/e2e/telemetry.test.ts',
+      });
+      assert.deepStrictEqual(
+        parseTestIdToken('C:\\repo\\tests\\cli.test.ts:cli:parses ws://url'),
+        {
+          negated: false,
+          filePattern: 'C:\\repo\\tests\\cli.test.ts',
+          caseName: 'cli:parses ws://url',
+        },
+      );
+      assert.deepStrictEqual(
+        parseTestIdToken(
+          'tests/cli.test.ts:cli:loads config.ts: parses options',
+        ),
+        {
+          negated: false,
+          filePattern: 'tests/cli.test.ts',
+          caseName: 'cli:loads config.ts: parses options',
+        },
+      );
+    });
+  });
+
+  describe('caseNameToPattern', () => {
+    it('matches nested case names including colons in test titles', () => {
+      const pattern = new RegExp(
+        caseNameToPattern(
+          'McpContext:keeps pages with chrome://newtab/ and chrome://inspect',
+        ),
+      );
+      assert.strictEqual(
+        pattern.test('keeps pages with chrome://newtab/ and chrome://inspect'),
+        true,
+      );
+      assert.strictEqual(pattern.test('other test'), false);
+    });
+
+    it('escapes regex metacharacters and converts trailing :* to suite match', () => {
+      const suitePattern = new RegExp(caseNameToPattern('parseByteSize:*'));
+      assert.strictEqual(suitePattern.test('parseByteSize'), true);
+      assert.strictEqual(suitePattern.test('byteSizeRangeSchema'), false);
+
+      const specialPattern = new RegExp(
+        caseNameToPattern('suite:handles (a+b) [1]'),
+      );
+      assert.strictEqual(specialPattern.test('handles (a+b) [1]'), true);
+      assert.strictEqual(specialPattern.test('handles aaab 1'), false);
+    });
+  });
+
   describe('parseShardConfig', () => {
     it('defaults to a single shard when unset', () => {
       assert.deepStrictEqual(parseShardConfig({}), {
@@ -176,42 +279,22 @@ describe('run-tests', () => {
   });
 
   describe('resolveTestSelection', () => {
-    it('applies CLI globs against the test manifest', () => {
-      assert.deepStrictEqual(
-        resolveTestSelection({
-          allTests: SAMPLE_TESTS,
-          userArgs: ['tests/utils/*.test.ts'],
-          shardConfig: {shardIndex: 0, totalShards: 1},
-          sourcePathPrefix: '',
-          projectRoot: PROJECT_ROOT,
-          genDir: GEN_DIR,
-          relGenDir: REL_GEN_DIR,
-        }),
-        {
-          files: [
-            'out/Default/gen/tests/utils/bytes.test.js',
-            'out/Default/gen/tests/utils/id.test.js',
-          ],
-          matchedBeforeSharding: 2,
-        },
-      );
-    });
-
     it('partitions tests completely and disjointly across shards', () => {
       const totalShards = 3;
       const seen = new Map<string, number>();
 
       for (let shardIndex = 0; shardIndex < totalShards; shardIndex++) {
-        const {files} = resolveTestSelection({
+        const result = resolveTestSelection({
           allTests: SAMPLE_TESTS,
           userArgs: [],
+          filterTokens: [],
           shardConfig: {shardIndex, totalShards},
           sourcePathPrefix: 'for_agents/',
           projectRoot: PROJECT_ROOT,
           genDir: GEN_DIR,
           relGenDir: REL_GEN_DIR,
         });
-        for (const file of files) {
+        for (const file of result.files) {
           assert.strictEqual(
             seen.has(file),
             false,
@@ -222,6 +305,77 @@ describe('run-tests', () => {
       }
 
       assert.strictEqual(seen.size, SAMPLE_TESTS.length);
+    });
+
+    it('applies CLI globs, positive/negative filters, and case patterns', () => {
+      const result = resolveTestSelection({
+        allTests: SAMPLE_TESTS,
+        userArgs: ['tests/utils/*.test.ts'],
+        filterTokens: [
+          'for_agents/tests/utils/bytes.test.ts:parseByteSize:should parse bytes units',
+          '-tests/utils/bytes.test.ts:parseByteSize:should throw for invalid inputs',
+        ],
+        shardConfig: {shardIndex: 0, totalShards: 1},
+        sourcePathPrefix: '',
+        projectRoot: PROJECT_ROOT,
+        genDir: GEN_DIR,
+        relGenDir: REL_GEN_DIR,
+      });
+
+      assert.deepStrictEqual(result.files, [
+        'out/Default/gen/tests/utils/bytes.test.js',
+      ]);
+      assert.strictEqual(result.namePatterns.length, 1);
+      assert.strictEqual(
+        new RegExp(result.namePatterns[0]).test('should parse bytes units'),
+        true,
+      );
+      assert.strictEqual(result.skipPatterns.length, 1);
+      assert.strictEqual(
+        new RegExp(result.skipPatterns[0]).test(
+          'should throw for invalid inputs',
+        ),
+        true,
+      );
+    });
+
+    it('omits namePatterns when mixing file-only and case-level filters', () => {
+      const result = resolveTestSelection({
+        allTests: SAMPLE_TESTS,
+        userArgs: [],
+        filterTokens: [
+          'tests/utils/id.test.ts',
+          'tests/utils/bytes.test.ts:parseByteSize:should parse bytes units',
+        ],
+        shardConfig: {shardIndex: 0, totalShards: 1},
+        sourcePathPrefix: '',
+        projectRoot: PROJECT_ROOT,
+        genDir: GEN_DIR,
+        relGenDir: REL_GEN_DIR,
+      });
+
+      assert.deepStrictEqual(result.files, [
+        'out/Default/gen/tests/utils/bytes.test.js',
+        'out/Default/gen/tests/utils/id.test.js',
+      ]);
+      assert.deepStrictEqual(result.namePatterns, []);
+    });
+
+    it('excludes files matching file-level negative filters', () => {
+      const result = resolveTestSelection({
+        allTests: SAMPLE_TESTS,
+        userArgs: ['tests/utils/*.test.ts'],
+        filterTokens: ['-tests/utils/id.test.ts'],
+        shardConfig: {shardIndex: 0, totalShards: 1},
+        sourcePathPrefix: '',
+        projectRoot: PROJECT_ROOT,
+        genDir: GEN_DIR,
+        relGenDir: REL_GEN_DIR,
+      });
+
+      assert.deepStrictEqual(result.files, [
+        'out/Default/gen/tests/utils/bytes.test.js',
+      ]);
     });
   });
 
@@ -274,13 +428,40 @@ describe('run-tests', () => {
       assert.ok(stderr.includes('No test files matched'));
     });
 
+    it('runs a single test via --isolated-script-test-filter and writes output', async () => {
+      using dir = createTempDir('run-tests-e2e-filter-');
+      const outputPath = path.join(dir.path, 'output.json');
+
+      const {exitCode, stdout, stderr} = await runRunner([
+        `--isolated-script-test-output=${outputPath}`,
+        '--isolated-script-test-filter=tests/utils/bytes.test.ts:parseByteSize:should parse bytes units',
+      ]);
+
+      assert.strictEqual(exitCode, 0, stderr);
+      assert.ok(
+        stdout.includes('should parse bytes units'),
+        `Expected filtered test in output:\n${stdout}`,
+      );
+      assert.strictEqual(
+        stdout.includes('should parse kilobytes units'),
+        false,
+        `Unexpected unfiltered test in output:\n${stdout}`,
+      );
+      const isolated = JSON.parse(fs.readFileSync(outputPath, 'utf8'));
+      assert.strictEqual(isolated.version, 3);
+      assert.strictEqual(isolated.interrupted, false);
+      assert.strictEqual(isolated.num_failures_by_type.FAIL, 0);
+    });
+
     it('exits 0 and writes valid output when a shard has zero matching tests', async () => {
       using dir = createTempDir('run-tests-e2e-empty-shard-');
       const outputPath = path.join(dir.path, 'output.json');
 
+      // Find a shard out of 2 that does not contain utils/bytes.test.js.
       const shard0 = resolveTestSelection({
         allTests: ['utils/bytes.test.js'],
         userArgs: [],
+        filterTokens: [],
         shardConfig: {shardIndex: 0, totalShards: 2},
         sourcePathPrefix: '',
         projectRoot: PROJECT_ROOT,
