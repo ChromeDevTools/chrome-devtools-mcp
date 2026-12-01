@@ -79,10 +79,10 @@ export class TaskQueue {
 
 /**
  * Runs every task of the server from one ordered list. Each task names the
- * queue it runs on. A task starts when every earlier task on a related queue
- * has finished. Waiting tasks count, so a waiting task blocks later related
- * tasks and no task starves. `pause()` enters the list ahead of waiting tasks
- * and relates to every queue.
+ * queue it runs on. A task starts when every earlier task and every running
+ * task (at any list position) on a related queue has finished. Waiting tasks
+ * count, so a waiting task blocks later related tasks and no task starves.
+ * `pause()` enters the list ahead of waiting tasks and relates to every queue.
  */
 export class TaskRunner {
   readonly #hooks: QueueHooks = {
@@ -182,9 +182,11 @@ export class TaskRunner {
       if (entry.running) {
         continue;
       }
-      const blocked = this.#entries
-        .slice(0, index)
-        .some(earlier => earlier.queue.isRelatedTo(entry.queue));
+      const blocked = this.#entries.some(
+        (other, otherIndex) =>
+          (otherIndex < index || other.running) &&
+          other.queue.isRelatedTo(entry.queue),
+      );
       if (!blocked) {
         entry.running = true;
         entry.resolve();
