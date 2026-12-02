@@ -24,6 +24,9 @@
 
 import './setupDevTools.js';
 
+import {ChildProcess} from 'node:child_process';
+import {PassThrough} from 'node:stream';
+
 import sinon from 'sinon';
 
 import type {ParsedArguments} from '../src/config/mcp-options.js';
@@ -1155,6 +1158,18 @@ export function createMockExtension(
   sinon.stub(extension, 'version').get(() => options.version ?? '1.0.0');
   sinon.stub(extension, 'enabled').get(() => options.enabled ?? true);
   return extension as unknown as Extension;
+}
+
+export type MockChildProcess = sinon.SinonStubbedInstance<ChildProcess> & {
+  stdout: PassThrough;
+  stderr: PassThrough;
+};
+
+export function createMockChildProcess(): MockChildProcess {
+  return Object.assign(sinon.createStubInstance(ChildProcess), {
+    stdout: new PassThrough(),
+    stderr: new PassThrough(),
+  });
 }
 
 export function createMockHeapSnapshotStats(): DevTools.HeapSnapshotModel.HeapSnapshotModel.Statistics {

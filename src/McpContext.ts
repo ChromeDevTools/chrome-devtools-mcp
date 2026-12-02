@@ -1176,10 +1176,11 @@ export class McpContext implements Context, BrowserlessContext {
   }
 
   async installExtension(extensionPath: string): Promise<string> {
-    return await raceExtensionOperation(
+    const extension = await raceExtensionOperation(
       this.browser.installExtension(extensionPath),
       'install',
     );
+    return extension.id;
   }
 
   async uninstallExtension(id: string): Promise<void> {
