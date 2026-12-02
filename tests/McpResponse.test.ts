@@ -2678,4 +2678,38 @@ describe('McpResponse heap snapshot formatting', () => {
       );
     });
   });
+
+  describe('structuredContent empty array defaults', () => {
+    it('sets networkRequests to [] when no network requests exist', async () => {
+      const response = new McpResponse(createMockServerConfig());
+      const page = createMockMcpPage();
+      page.getNetworkRequests.returns([]);
+      response.setPage(page);
+      response.setIncludeNetworkRequests(true);
+
+      const context = createMockMcpContext({selectedPage: page});
+      const {structuredContent} = await response.handle(context);
+
+      assert.deepStrictEqual(
+        Reflect.get(structuredContent, 'networkRequests'),
+        [],
+      );
+    });
+
+    it('sets consoleMessages to [] when no console messages exist', async () => {
+      const response = new McpResponse(createMockServerConfig());
+      const page = createMockMcpPage();
+      page.getConsoleData.returns([]);
+      response.setPage(page);
+      response.setIncludeConsoleData(true);
+
+      const context = createMockMcpContext({selectedPage: page});
+      const {structuredContent} = await response.handle(context);
+
+      assert.deepStrictEqual(
+        Reflect.get(structuredContent, 'consoleMessages'),
+        [],
+      );
+    });
+  });
 });

@@ -225,6 +225,8 @@ ts_library("mcp_lib") {
     "processors/ChunkedTraceParser.ts",
     "processors/HeapSnapshotManager.ts",
     "processors/PerformanceTrace.ts",
+    "sdk/generated-types.ts",
+    "sdk/index.ts",
     "telemetry/ClearcutLogger.ts",
     "telemetry/WatchdogClient.ts",
     "telemetry/errors.ts",

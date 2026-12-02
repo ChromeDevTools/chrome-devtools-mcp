@@ -73,6 +73,7 @@ ts_library("tests") {
     "roots.test.ts",
     "run-tests.test.ts",
     "run-tests.ts",
+    "sdk.test.ts",
     "server.ts",
     "setup.ts",
     "setupDevTools.ts",

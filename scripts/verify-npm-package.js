@@ -20,6 +20,9 @@ function verifyPackageContents() {
     // Check some important files.
     const requiredPaths = [
       'out/Default/gen/src/index.js',
+      'out/Default/gen/src/sdk/index.js',
+      'out/Default/gen/src/sdk/index.d.ts',
+      'out/Default/gen/src/sdk/generated-types.d.ts',
       'out/Default/gen/src/bin/chrome-devtools-mcp.js',
       'out/Default/gen/src/bin/chrome-devtools.js',
       'out/Default/gen/src/third_party/index.js',
@@ -40,6 +43,10 @@ function verifyPackageContents() {
         process.exit(1);
       }
     }
+    const allowedDtsFiles = new Set([
+      'out/Default/gen/src/sdk/index.d.ts',
+      'out/Default/gen/src/sdk/generated-types.d.ts',
+    ]);
     const forbiddenSuffixes = [
       '.d.ts',
       '.js.map',
@@ -51,6 +58,9 @@ function verifyPackageContents() {
       '.d',
     ];
     for (const file of files) {
+      if (allowedDtsFiles.has(file)) {
+        continue;
+      }
       if (forbiddenSuffixes.some(suffix => file.endsWith(suffix))) {
         console.error(
           `Assertion Failed: build artifact "${file}" should not be in tarball.`,

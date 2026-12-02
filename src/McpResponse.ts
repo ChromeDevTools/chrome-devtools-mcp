@@ -1806,6 +1806,7 @@ Call ${handleDialog(this.#config.resolved).name} to handle it before continuing.
           );
         }
       } else {
+        structuredContent.networkRequests = [];
         response.push('No requests found.');
       }
     }
@@ -1840,6 +1841,7 @@ Call ${handleDialog(this.#config.resolved).name} to handle it before continuing.
           );
         }
       } else {
+        structuredContent.consoleMessages = [];
         response.push('<no console messages found>');
       }
     }
