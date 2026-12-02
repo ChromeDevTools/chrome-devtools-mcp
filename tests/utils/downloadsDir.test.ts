@@ -9,30 +9,27 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {describe, it} from 'node:test';
 
-import {
-  downloadBehaviorFor,
-  prepareDownloadsDir,
-} from '../../src/utils/downloadsDir.js';
+import {downloadBehaviorFor} from '../../src/utils/downloadsDir.js';
 import {createTempDir, createTempFile} from '../utils.js';
 
 describe('downloadsDir', () => {
   it('creates a missing nested directory', () => {
     using dir = createTempDir('downloads-dir-');
     const nested = path.join(dir.path, 'a', 'b');
-    prepareDownloadsDir(nested);
+    downloadBehaviorFor(nested);
     assert.ok(fs.statSync(nested).isDirectory());
   });
 
   it('accepts an existing directory', () => {
     using dir = createTempDir('downloads-dir-');
-    prepareDownloadsDir(dir.path);
+    downloadBehaviorFor(dir.path);
     assert.ok(fs.statSync(dir.path).isDirectory());
   });
 
   it('refuses a path that is a file with the error code', () => {
     using file = createTempFile('not a dir', 'not-a-dir.txt');
     assert.throws(
-      () => prepareDownloadsDir(file.path),
+      () => downloadBehaviorFor(file.path),
       /Invalid downloadsDir .*\. Could not create the directory \(EEXIST\)\./,
     );
   });
@@ -42,9 +39,10 @@ describe('downloadsDir', () => {
   });
 
   it('returns an allow download behavior for downloadsDir', () => {
-    assert.deepStrictEqual(downloadBehaviorFor('/tmp/downloads'), {
+    using dir = createTempDir('downloads-dir-');
+    assert.deepStrictEqual(downloadBehaviorFor(dir.path), {
       policy: 'allow',
-      downloadPath: '/tmp/downloads',
+      downloadPath: dir.path,
     });
   });
 });

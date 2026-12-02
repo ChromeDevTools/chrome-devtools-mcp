@@ -9,8 +9,10 @@ import fs from 'node:fs';
 import type {DownloadBehavior} from '../third_party/browser.js';
 
 /**
- * Returns the Puppeteer download behavior for `--downloadsDir`, or
- * `undefined` to keep Chrome's default behavior.
+ * Returns the Puppeteer download behavior for `--downloadsDir`, creating the
+ * directory if it is missing, or `undefined` to keep Chrome's default
+ * behavior. Throws if the path cannot be created as a directory, for example
+ * because a file exists at the path.
  */
 export function downloadBehaviorFor(
   downloadsDir: string | undefined,
@@ -18,14 +20,6 @@ export function downloadBehaviorFor(
   if (!downloadsDir) {
     return undefined;
   }
-  return {policy: 'allow', downloadPath: downloadsDir};
-}
-
-/**
- * Creates `downloadsDir` if it is missing. Throws if the path cannot be
- * created as a directory, for example because a file exists at the path.
- */
-export function prepareDownloadsDir(downloadsDir: string): void {
   try {
     fs.mkdirSync(downloadsDir, {recursive: true});
   } catch (err) {
@@ -36,4 +30,5 @@ export function prepareDownloadsDir(downloadsDir: string): void {
       {cause: err},
     );
   }
+  return {policy: 'allow', downloadPath: downloadsDir};
 }

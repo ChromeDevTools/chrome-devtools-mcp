@@ -14,7 +14,6 @@ import type {
   Browser,
   ChromeReleaseChannel,
   ConnectOptions,
-  DownloadBehavior,
   LaunchOptions,
   PuppeteerNode,
 } from './third_party/browser.js';
@@ -25,10 +24,7 @@ import {
   puppeteerLogger,
   redactConnectOptionsForLogging,
 } from './utils/logger.js';
-import {
-  downloadBehaviorFor,
-  prepareDownloadsDir,
-} from './utils/downloadsDir.js';
+import {downloadBehaviorFor} from './utils/downloadsDir.js';
 import {isAllowedUrl} from './utils/url.js';
 
 /**
@@ -307,24 +303,17 @@ export class BrowserManager {
   }
 
   async #initBrowser(isAborted: () => boolean): Promise<Browser> {
-    const {downloadsDir} = this.#config.resolved;
-    if (downloadsDir) {
-      prepareDownloadsDir(downloadsDir);
-    }
-    const downloadBehavior = downloadBehaviorFor(downloadsDir);
     if (
       this.#config.resolved.browserUrl ||
       this.#config.resolved.wsEndpoint ||
       this.#config.resolved.autoConnect
     ) {
-      return await this.#connect(isAborted, downloadBehavior);
+      return await this.#connect(isAborted);
     }
-    return await this.#launch(downloadBehavior);
+    return await this.#launch();
   }
 
-  async #launch(
-    downloadBehavior: DownloadBehavior | undefined,
-  ): Promise<Browser> {
+  async #launch(): Promise<Browser> {
     const {
       channel,
       executablePath,
@@ -339,7 +328,9 @@ export class BrowserManager {
       allowedUrlPattern: allowlist,
       ignoreDefaultChromeArg,
       proxyServer,
+      downloadsDir,
     } = this.#config.resolved;
+    const downloadBehavior = downloadBehaviorFor(downloadsDir);
 
     const profileDirName =
       channel && channel !== 'stable'
@@ -464,10 +455,7 @@ export class BrowserManager {
     }
   }
 
-  async #connect(
-    isAborted: () => boolean,
-    downloadBehavior: DownloadBehavior | undefined,
-  ): Promise<Browser> {
+  async #connect(isAborted: () => boolean): Promise<Browser> {
     const {
       browserUrl: browserURL,
       wsEndpoint,
@@ -477,7 +465,9 @@ export class BrowserManager {
       blockedUrlPattern: blocklist,
       allowedUrlPattern: allowlist,
       categoryExtensions: enableExtensions,
+      downloadsDir,
     } = this.#config.resolved;
+    const downloadBehavior = downloadBehaviorFor(downloadsDir);
     // Important: only pass channel, if autoConnect is true.
     const channel = isAutoConnect ? this.#config.resolved.channel : undefined;
 
