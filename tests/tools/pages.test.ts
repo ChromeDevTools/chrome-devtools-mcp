@@ -20,6 +20,7 @@ import {
   handleDialog,
   getTabId,
 } from '../../src/tools/pages.js';
+import {McpResponse} from '../../src/McpResponse.js';
 import type {Dialog} from '../../src/third_party/browser.js';
 import {zod} from '../../src/third_party/index.js';
 import {
@@ -27,6 +28,7 @@ import {
   createMockDialog,
   createMockMcpPage,
   createMockParsedArguments,
+  createMockServerConfig,
 } from '../mocks.js';
 import {
   assertNoServiceWorkerReported,
@@ -244,9 +246,10 @@ describe('pages', () => {
       sinon.assert.calledOnceWithExactly(
         page.pptrPage.goto,
         'https://example.com',
-        {
+        sinon.match({
           timeout: undefined,
-        },
+          signal: sinon.match.instanceOf(AbortSignal),
+        }),
       );
       sinon.assert.calledOnceWithExactly(response.setIncludePages, true);
       sinon.assert.calledOnceWithExactly(
@@ -1164,7 +1167,10 @@ describe('pages', () => {
         sinon.assert.calledOnceWithExactly(
           gotoSpy,
           'data:text/html,<html></html>',
-          {timeout: 12345},
+          sinon.match({
+            timeout: 12345,
+            signal: sinon.match.instanceOf(AbortSignal),
+          }),
         );
         assert.strictEqual(
           waitForEventsSpy.firstCall.args[1]?.timeout,
@@ -1782,6 +1788,92 @@ describe('pages', () => {
   });
 
   describe('dialogs', () => {
+    const dialogNavigation = {
+      url: 'data:text/html,<title>Test</title><script>alert("during load")</script>',
+      timeout: 60_000,
+    };
+
+    function assertInterruptedLoad(text: string): void {
+      assert.match(text, /# Open dialog\nalert: during load/);
+      assert.doesNotMatch(
+        text,
+        /Unable to navigate|Successfully navigated|Navigation timeout/,
+      );
+    }
+
+    it(
+      'new_page reports the dialog before the navigation timeout',
+      {timeout: 30_000},
+      async () => {
+        await withMcpContext(
+          async (_response, context, args) => {
+            const response = new McpResponse(createMockServerConfig(args));
+            await newPage(args).handler(
+              {params: dialogNavigation},
+              response,
+              context,
+            );
+
+            const dialog = context.getSelectedMcpPage().getDialog();
+            assert.ok(dialog);
+            try {
+              const {content} = await response.handle(context);
+              assertInterruptedLoad(getTextContent(content[0]));
+            } finally {
+              await dialog.accept();
+            }
+          },
+          {},
+          {categoryExperimentalThirdParty: true},
+        );
+      },
+    );
+
+    it(
+      'navigate_page preserves the load dialog after accepting beforeunload',
+      {timeout: 30_000},
+      async () => {
+        await withMcpContext(
+          async (response, context, args) => {
+            const page = context.getSelectedMcpPage();
+            await page.pptrPage.setContent(
+              '<script>onbeforeunload = event => event.preventDefault()</script>',
+            );
+            await page.pptrPage.mouse.click(10, 10);
+            await navigatePage(args).handler(
+              {
+                params: {
+                  ...dialogNavigation,
+                  initScript: 'window.dialogLoadProbe = true',
+                },
+                page,
+              },
+              response,
+              context,
+            );
+
+            const dialog = page.getDialog();
+            assert.ok(dialog);
+            try {
+              const {content} = await response.handle(context);
+              const text = getTextContent(content[0]);
+              assertInterruptedLoad(text);
+              assert.match(text, /Accepted a beforeunload dialog/);
+            } finally {
+              await dialog.accept();
+            }
+            await page.pptrPage.goto('data:text/html,<title>Control</title>');
+            assert.strictEqual(
+              await page.pptrPage.evaluate(() => 'dialogLoadProbe' in window),
+              false,
+            );
+          },
+          {},
+          {categoryExperimentalThirdParty: true},
+        );
+      },
+    );
+
     it('can accept dialogs', async () => {
       await withMcpContext(async (response, context, args) => {
         const page = context.getSelectedMcpPage().pptrPage;

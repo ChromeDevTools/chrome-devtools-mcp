@@ -105,6 +105,10 @@ export const closePage: ToolFactory = defineTool(() => ({
   },
 }));
 
+function isNavigationInterrupted(error: unknown, signal: AbortSignal): boolean {
+  return signal.aborted && error === signal.reason;
+}
+
 export const newPage: ToolFactory = defineTool((args: ParsedArguments) => {
   return {
     name: 'new_page',
@@ -164,10 +168,17 @@ export const newPage: ToolFactory = defineTool((args: ParsedArguments) => {
 
       try {
         await page.waitForEventsAfterAction(
-          async () => {
-            await page.pptrPage.goto(request.params.url, {
-              timeout: request.params.timeout,
-            });
+          async signal => {
+            try {
+              await page.pptrPage.goto(request.params.url, {
+                timeout: request.params.timeout,
+                signal,
+              });
+            } catch (error) {
+              if (!isNavigationInterrupted(error, signal)) {
+                throw error;
+              }
+            }
           },
           {timeout: request.params.timeout},
         );
@@ -195,7 +206,9 @@ export const newPage: ToolFactory = defineTool((args: ParsedArguments) => {
       }
 
       response.setIncludePages(true);
-      response.setListThirdPartyDeveloperTools();
+      if (!page.getDialog()) {
+        response.setListThirdPartyDeveloperTools();
+      }
     },
   };
 });
@@ -244,10 +257,6 @@ export const navigatePage: PageToolFactory = definePageTool(
       verifyFilesSchema: {},
       handler: async (request, response) => {
         const page = request.page;
-        const options = {
-          timeout: request.params.timeout,
-        };
-
         if (!request.params.type && !request.params.url) {
           throw new Error('Either URL or a type is required.');
         }
@@ -275,7 +284,17 @@ export const navigatePage: PageToolFactory = definePageTool(
         try {
           const action = request.params.handleBeforeUnload ?? 'accept';
           const result = await page.waitForEventsAfterAction(
-            async () => {
+            async signal => {
+              const options = {timeout: request.params.timeout, signal};
+              const reportNavigationError = (
+                error: Error,
+                message: string,
+              ): void => {
+                if (!isNavigationInterrupted(error, signal)) {
+                  response.appendResponseLine(`${message}: ${error.message}.`);
+                }
+              };
+
               switch (request.params.type) {
                 case 'url':
                   if (!request.params.url) {
@@ -289,8 +308,9 @@ export const navigatePage: PageToolFactory = definePageTool(
                       `Successfully navigated to ${request.params.url}.`,
                     );
                   } catch (error) {
-                    response.appendResponseLine(
-                      `Unable to navigate in the selected page: ${error.message}.`,
+                    reportNavigationError(
+                      error,
+                      'Unable to navigate in the selected page',
                     );
                   }
                   break;
@@ -301,8 +321,9 @@ export const navigatePage: PageToolFactory = definePageTool(
                       `Successfully navigated back to ${page.pptrPage.url()}.`,
                     );
                   } catch (error) {
-                    response.appendResponseLine(
-                      `Unable to navigate back in the selected page: ${error.message}.`,
+                    reportNavigationError(
+                      error,
+                      'Unable to navigate back in the selected page',
                     );
                   }
                   break;
@@ -313,8 +334,9 @@ export const navigatePage: PageToolFactory = definePageTool(
                       `Successfully navigated forward to ${page.pptrPage.url()}.`,
                     );
                   } catch (error) {
-                    response.appendResponseLine(
-                      `Unable to navigate forward in the selected page: ${error.message}.`,
+                    reportNavigationError(
+                      error,
+                      'Unable to navigate forward in the selected page',
                     );
                   }
                   break;
@@ -328,8 +350,9 @@ export const navigatePage: PageToolFactory = definePageTool(
                       `Successfully reloaded the page.`,
                     );
                   } catch (error) {
-                    response.appendResponseLine(
-                      `Unable to reload the selected page: ${error.message}.`,
+                    reportNavigationError(
+                      error,
+                      'Unable to reload the selected page',
                     );
                   }
                   break;
@@ -344,20 +367,26 @@ export const navigatePage: PageToolFactory = definePageTool(
             response.appendResponseLine(
               `${action === 'dismiss' ? 'Dismissed' : 'Accepted'} a beforeunload dialog.`,
             );
-            page.clearDialog();
           }
         } finally {
           if (initScriptId) {
-            await page.pptrPage
+            const removal = page.pptrPage
               .removeScriptToEvaluateOnNewDocument(initScriptId)
               .catch(error => {
                 logger?.(`Failed to remove init script`, error);
               });
+            // Dispatch removal before returning. Its acknowledgment may wait
+            // until the caller can dismiss the dialog.
+            if (!page.getDialog()) {
+              await removal;
+            }
           }
         }
 
         response.setIncludePages(true);
-        response.setListThirdPartyDeveloperTools();
+        if (!page.getDialog()) {
+          response.setListThirdPartyDeveloperTools();
+        }
         response.setListWebMcpTools();
       },
     };
