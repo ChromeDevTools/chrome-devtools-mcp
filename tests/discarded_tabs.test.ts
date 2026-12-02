@@ -31,7 +31,9 @@ const TAB_DISCARD_EXTENSION_PATH = path.resolve(
 describe('discarded tabs', () => {
   const server = serverHooks();
 
-  it('does not reload discarded tabs when connecting via MCP', async () => {
+  // TODO: Enable once Puppeteer pins a Chrome build with unloaded-tab CDP
+  // support (crrev.com/c/8757231 and crrev.com/c/8774568).
+  it.skip('does not reload discarded tabs when connecting via MCP', async () => {
     const tabCount = 4;
     const expectedDiscarded = tabCount - 1;
     const requestedPaths: string[] = [];
