@@ -10,6 +10,22 @@ export function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
+export async function withTimeout<T>(
+  promise: Promise<T>,
+  options: {timeout: number; message: string},
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return await Promise.race([
+    promise,
+    new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(new Error(options.message)),
+        options.timeout,
+      );
+    }),
+  ]).finally(() => clearTimeout(timer));
+}
+
 export function formatBytes(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(2)} MiB`;
 }
