@@ -18,14 +18,10 @@ import {
   requiresHiddenFlag,
 } from '../out/Default/gen/src/tools/tools.js';
 
-const OUTPUT_PATH = path.join(
-  import.meta.dirname,
-  '../src/sdk/generated-types.ts',
-);
+const OUTPUT_PATH = path.join(import.meta.dirname, '../src/sdk/tools.d.ts');
 
 interface JsonSchema {
   type?: string | string[];
-  description?: string;
   properties?: Record<string, JsonSchema>;
   required?: string[];
   items?: JsonSchema | JsonSchema[];
@@ -37,27 +33,29 @@ interface JsonSchema {
   allOf?: JsonSchema[];
 }
 
-const TOOL_RESULT_TYPES: Record<string, string> = {
-  list_pages: 'PagesToolResult',
-  select_page: 'PagesToolResult',
-  new_page: 'PagesToolResult',
-  close_page: 'PagesToolResult',
-  navigate_page: 'NavigatePageToolResult',
-  resize_page: 'PagesToolResult',
-  handle_dialog: 'PagesToolResult',
-  list_network_requests: 'ListNetworkRequestsToolResult',
-  get_network_request: 'GetNetworkRequestToolResult',
-  list_console_messages: 'ListConsoleMessagesToolResult',
-  get_console_message: 'GetConsoleMessageToolResult',
-  take_snapshot: 'TakeSnapshotToolResult',
-  list_extensions: 'ListExtensionsToolResult',
-  performance_start_trace: 'PerformanceTraceToolResult',
-  performance_stop_trace: 'PerformanceTraceToolResult',
-  performance_analyze_insight: 'PerformanceInsightToolResult',
-  lighthouse_audit: 'LighthouseToolResult',
+const PAGES_RESULT = 'ToolResultBase & {pages?: PageSummary[]}';
+const TOOL_RESULTS: Record<string, string> = {
+  list_pages: PAGES_RESULT,
+  select_page: PAGES_RESULT,
+  new_page: PAGES_RESULT,
+  close_page: PAGES_RESULT,
+  resize_page: PAGES_RESULT,
+  handle_dialog: PAGES_RESULT,
+  navigate_page:
+    'ToolResultBase & {pages?: PageSummary[]; navigatedToUrl?: string; sameDocument?: boolean}',
+  list_network_requests:
+    'ToolResultBase & {networkRequests: NetworkRequestSummary[]; pagination?: PaginationInfo}',
+  get_network_request:
+    'ToolResultBase & {networkRequest?: NetworkRequestDetail}',
+  list_console_messages:
+    'ToolResultBase & {consoleMessages: ConsoleMessageSummary[]; pagination?: PaginationInfo}',
+  get_console_message:
+    'ToolResultBase & {consoleMessage?: ConsoleMessageDetail}',
+  take_snapshot:
+    'ToolResultBase & {snapshot?: SnapshotNode; snapshotFilePath?: string}',
 };
 
-const SIMPLE_ARRAY_TYPES = new Set([
+const SIMPLE_TYPES = new Set([
   'string',
   'number',
   'boolean',
@@ -65,90 +63,57 @@ const SIMPLE_ARRAY_TYPES = new Set([
   'null',
 ]);
 
-function toPascalCase(name: string): string {
-  return name
-    .split('_')
-    .filter(Boolean)
-    .map(part => part[0].toUpperCase() + part.slice(1))
-    .join('');
-}
-
-function escapeJsDoc(text: string): string {
-  return text.replace(/\*\//g, '*\\/').replace(/\s+/g, ' ').trim();
-}
-
-function formatPropertyKey(key: string): string {
+function formatKey(key: string): string {
   return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(key) ? key : JSON.stringify(key);
 }
 
-function jsonSchemaToTs(schema: JsonSchema, indent = 0): string {
+function toTs(schema: JsonSchema): string {
   if (schema.const !== undefined) {
     return JSON.stringify(schema.const);
   }
-  if (Array.isArray(schema.enum) && schema.enum.length > 0) {
-    return schema.enum.map(value => JSON.stringify(value)).join(' | ');
+  if (schema.enum?.length) {
+    return schema.enum.map(v => JSON.stringify(v)).join(' | ');
   }
-  if (Array.isArray(schema.anyOf) && schema.anyOf.length > 0) {
-    return schema.anyOf.map(sub => jsonSchemaToTs(sub, indent)).join(' | ');
+  if (schema.anyOf?.length) {
+    return schema.anyOf.map(toTs).join(' | ');
   }
-  if (Array.isArray(schema.oneOf) && schema.oneOf.length > 0) {
-    return schema.oneOf.map(sub => jsonSchemaToTs(sub, indent)).join(' | ');
+  if (schema.oneOf?.length) {
+    return schema.oneOf.map(toTs).join(' | ');
   }
-  if (Array.isArray(schema.allOf) && schema.allOf.length > 0) {
-    return schema.allOf.map(sub => jsonSchemaToTs(sub, indent)).join(' & ');
+  if (schema.allOf?.length) {
+    return schema.allOf.map(toTs).join(' & ');
   }
   if (Array.isArray(schema.type)) {
-    return schema.type
-      .map(typeName => jsonSchemaToTs({...schema, type: typeName}, indent))
-      .join(' | ');
+    return schema.type.map(type => toTs({...schema, type})).join(' | ');
   }
-
   switch (schema.type) {
     case 'string':
-      return 'string';
+    case 'boolean':
+    case 'null':
+      return schema.type;
     case 'number':
     case 'integer':
       return 'number';
-    case 'boolean':
-      return 'boolean';
-    case 'null':
-      return 'null';
     case 'array': {
       if (Array.isArray(schema.items)) {
-        const tuple = schema.items
-          .map(item => jsonSchemaToTs(item, indent))
-          .join(', ');
-        return `[${tuple}]`;
+        return `[${schema.items.map(toTs).join(', ')}]`;
       }
-      const itemType = schema.items
-        ? jsonSchemaToTs(schema.items, indent)
-        : 'unknown';
-      if (SIMPLE_ARRAY_TYPES.has(itemType)) {
-        return `${itemType}[]`;
-      }
-      return `Array<${itemType}>`;
+      const item = schema.items ? toTs(schema.items) : 'unknown';
+      return SIMPLE_TYPES.has(item) ? `${item}[]` : `Array<${item}>`;
     }
     case 'object': {
-      const properties = schema.properties ?? {};
-      const entries = Object.entries(properties);
+      const entries = Object.entries(schema.properties ?? {});
       if (entries.length === 0) {
-        if (
-          schema.additionalProperties &&
+        return schema.additionalProperties &&
           typeof schema.additionalProperties === 'object'
-        ) {
-          return `Record<string, ${jsonSchemaToTs(schema.additionalProperties, indent)}>`;
-        }
-        return 'Record<string, unknown>';
+          ? `Record<string, ${toTs(schema.additionalProperties)}>`
+          : 'Record<string, unknown>';
       }
       const required = new Set(schema.required ?? []);
-      const pad = ' '.repeat(indent + 2);
-      const closePad = ' '.repeat(indent);
-      const lines = entries.map(([key, prop]) => {
-        const optional = required.has(key) ? '' : '?';
-        const propType = jsonSchemaToTs(prop, indent + 2);
-        return `${pad}${formatPropertyKey(key)}${optional}: ${propType};`;
-      });
-      return `{\n${lines.join('\n')}\n${closePad}}`;
+      const fields = entries.map(
+        ([k, v]) => `${formatKey(k)}${required.has(k) ? '' : '?'}: ${toTs(v)}`,
+      );
+      return `{${fields.join('; ')}}`;
     }
     default:
       return 'unknown';
@@ -156,7 +121,7 @@ function jsonSchemaToTs(schema: JsonSchema, indent = 0): string {
 }
 
 function generateSdkTypes(): void {
-  const sdkDefaults = ServerConfig.applyDefaults(
+  const defaults = ServerConfig.applyDefaults(
     {
       pageIdRouting: true,
       categoryEmulation: true,
@@ -172,62 +137,29 @@ function generateSdkTypes(): void {
     {suppressUsageStatisticsNotice: true},
   );
 
-  const tools = createTools(sdkDefaults)
+  const tools = createTools(defaults)
     .filter(tool => !isSlimTool(tool) && !requiresHiddenFlag(tool))
     .sort((a, b) => a.name.localeCompare(b.name));
 
-  const argInterfaces: string[] = [];
-  const methodLines: string[] = [];
-  const factoryLines: string[] = [];
-
+  const methods: string[] = [];
   for (const tool of tools) {
-    const inputSchema = zod.toJSONSchema(zod.object(tool.schema), {
+    const schema = zod.toJSONSchema(zod.object(tool.schema), {
       io: 'input',
       unrepresentable: 'any',
     }) as JsonSchema;
-    const properties = inputSchema.properties ?? {};
-    const required = new Set(inputSchema.required ?? []);
+    const required = new Set(schema.required ?? []);
     if (isPageScopedTool(tool)) {
-      // The SDK supplies the active pageId automatically when omitted.
       required.delete('pageId');
     }
-
-    const argsInterfaceName = `${toPascalCase(tool.name)}Args`;
-    const propEntries = Object.entries(properties);
-    const hasRequiredArgs = propEntries.some(([key]) => required.has(key));
-
-    if (propEntries.length === 0) {
-      argInterfaces.push(
-        `export type ${argsInterfaceName} = Record<string, never>;`,
-      );
-    } else {
-      const propLines: string[] = [];
-      for (const [key, prop] of propEntries) {
-        if (prop.description) {
-          propLines.push(`  /** ${escapeJsDoc(prop.description)} */`);
-        }
-        const optional = required.has(key) ? '' : '?';
-        const tsType = jsonSchemaToTs(prop, 2);
-        propLines.push(`  ${formatPropertyKey(key)}${optional}: ${tsType};`);
-      }
-      argInterfaces.push(
-        `export interface ${argsInterfaceName} {\n${propLines.join('\n')}\n}`,
-      );
-    }
-
-    const resultType = TOOL_RESULT_TYPES[tool.name] ?? 'ToolResultBase';
-    const argsParam =
-      propEntries.length === 0
-        ? `args?: ${argsInterfaceName}`
-        : hasRequiredArgs
-          ? `args: ${argsInterfaceName}`
-          : `args?: ${argsInterfaceName}`;
-
-    methodLines.push(`  /** ${escapeJsDoc(tool.description)} */`);
-    methodLines.push(`  ${tool.name}(${argsParam}): Promise<${resultType}>;`);
-    factoryLines.push(
-      `    ${tool.name}: args => invoke<${resultType}>('${tool.name}', args),`,
-    );
+    const entries = Object.entries(schema.properties ?? {});
+    const hasRequired = entries.some(([k]) => required.has(k));
+    const argsType =
+      entries.length === 0
+        ? 'Record<string, never>'
+        : toTs({...schema, required: [...required]});
+    const param = `args${hasRequired ? '' : '?'}: ${argsType}`;
+    const result = TOOL_RESULTS[tool.name] ?? 'ToolResultBase';
+    methods.push(`  ${tool.name}(${param}): Promise<${result}>;`);
   }
 
   const content = `/**
@@ -239,173 +171,28 @@ function generateSdkTypes(): void {
 /* eslint-disable @typescript-eslint/naming-convention */
 
 /**
- * @fileoverview
- * WARNING: This file is auto-generated by 'npm run sdk:generate'.
- * Do not edit this file manually.
+ * @file Auto-generated by 'npm run sdk:generate'. Do not edit manually.
  */
 
-export interface ToolResultBase {
-  text: string;
-  message?: string;
-  reconnected?: boolean;
-  errorMessage?: string;
-  [key: string]: unknown;
-}
-
-export interface PageSummary {
-  id: number;
-  url: string;
-  title: string;
-  selected: boolean;
-  isolatedContext?: string;
-  webauthn?: string;
-}
-
-export interface PaginationInfo {
-  currentPage: number;
-  totalPages: number;
-  hasNextPage: boolean;
-  hasPreviousPage: boolean;
-  startIndex: number;
-  endIndex: number;
-  invalidPage: boolean;
-}
-
-export interface NetworkRequestSummary {
-  requestId?: number | string;
-  method: string;
-  url: string;
-  status: string;
-  selectedInDevToolsUI?: boolean;
-}
-
-export interface NetworkRequestDetail extends NetworkRequestSummary {
-  requestHeaders: Record<string, string>;
-  requestBody?: string;
-  requestBodyFilePath?: string;
-  responseHeaders?: Record<string, string>;
-  responseBody?: string;
-  responseBodyFilePath?: string;
-  failure?: string;
-  redirectChain?: NetworkRequestSummary[];
-}
-
-export interface ConsoleMessageSummary {
-  type: string;
-  text?: string;
-  title?: string;
-  argsCount?: number;
-  id: number;
-  count?: number;
-  stackTrace?: string;
-}
-
-export interface ConsoleMessageDetail extends ConsoleMessageSummary {
-  args?: string[];
-  description?: string;
-  links?: Array<{
-    link: string;
-    linkTitle: string;
-  }>;
-  affectedResources?: Array<{
-    uid?: string;
-    data?: unknown;
-    request?: string | number;
-  }>;
-}
-
-export interface SnapshotNode {
-  id?: string;
-  role?: string;
-  name?: string;
-  children?: SnapshotNode[];
-  [key: string]: unknown;
-}
-
-export interface ExtensionSummary {
-  id: string;
-  name: string;
-  version: string;
-  enabled: boolean;
-  path: string;
-}
-
-export interface PagesToolResult extends ToolResultBase {
-  pages?: PageSummary[];
-}
-
-export interface NavigatePageToolResult extends PagesToolResult {
-  navigatedToUrl?: string;
-  sameDocument?: boolean;
-}
-
-export interface ListNetworkRequestsToolResult extends ToolResultBase {
-  networkRequests: NetworkRequestSummary[];
-  pagination?: PaginationInfo;
-}
-
-export interface GetNetworkRequestToolResult extends ToolResultBase {
-  networkRequest?: NetworkRequestDetail;
-}
-
-export interface ListConsoleMessagesToolResult extends ToolResultBase {
-  consoleMessages: ConsoleMessageSummary[];
-  pagination?: PaginationInfo;
-}
-
-export interface GetConsoleMessageToolResult extends ToolResultBase {
-  consoleMessage?: ConsoleMessageDetail;
-}
-
-export interface TakeSnapshotToolResult extends ToolResultBase {
-  snapshot?: SnapshotNode;
-  snapshotFilePath?: string;
-}
-
-export interface ListExtensionsToolResult extends ToolResultBase {
-  extensions?: ExtensionSummary[];
-}
-
-export interface PerformanceTraceToolResult extends ToolResultBase {
-  traceSummary?: string;
-  traceInsights?: Array<{
-    insightName: string;
-    insightKey?: string;
-  }>;
-}
-
-export interface PerformanceInsightToolResult extends ToolResultBase {
-  traceInsight?: string;
-  error?: string;
-}
-
-export interface LighthouseToolResult extends ToolResultBase {
-  lighthouseResult?: Record<string, unknown>;
-}
-
-${argInterfaces.join('\n\n')}
+import type {
+  ConsoleMessageDetail,
+  ConsoleMessageSummary,
+  NetworkRequestDetail,
+  NetworkRequestSummary,
+  PageSummary,
+  PaginationInfo,
+  SnapshotNode,
+  ToolResultBase,
+} from './index.js';
 
 export interface DevToolsSdkTools {
-${methodLines.join('\n')}
-}
-
-export type ToolInvoker = <T extends ToolResultBase = ToolResultBase>(
-  name: string,
-  args?: object,
-) => Promise<T>;
-
-export function createToolMethods(invoke: ToolInvoker): DevToolsSdkTools {
-  return {
-${factoryLines.join('\n')}
-  };
+${methods.join('\n')}
 }
 `;
 
   fs.mkdirSync(path.dirname(OUTPUT_PATH), {recursive: true});
   fs.writeFileSync(OUTPUT_PATH, content);
-  console.log(
-    `Generated SDK types for ${tools.length} tools at ${path.relative(process.cwd(), OUTPUT_PATH)}`,
-  );
+  console.log(`Generated ${tools.length} SDK tool types at src/sdk/tools.d.ts`);
 }
 
 generateSdkTypes();

@@ -22,7 +22,7 @@ function verifyPackageContents() {
       'out/Default/gen/src/index.js',
       'out/Default/gen/src/sdk/index.js',
       'out/Default/gen/src/sdk/index.d.ts',
-      'out/Default/gen/src/sdk/generated-types.d.ts',
+      'out/Default/gen/src/sdk/tools.d.ts',
       'out/Default/gen/src/bin/chrome-devtools-mcp.js',
       'out/Default/gen/src/bin/chrome-devtools.js',
       'out/Default/gen/src/third_party/index.js',
@@ -45,7 +45,7 @@ function verifyPackageContents() {
     }
     const allowedDtsFiles = new Set([
       'out/Default/gen/src/sdk/index.d.ts',
-      'out/Default/gen/src/sdk/generated-types.d.ts',
+      'out/Default/gen/src/sdk/tools.d.ts',
     ]);
     const forbiddenSuffixes = [
       '.d.ts',

@@ -54,7 +54,7 @@
     "!**/*.js.map",
     "!**/*.d.ts",
     "out/Default/gen/src/sdk/index.d.ts",
-    "out/Default/gen/src/sdk/generated-types.d.ts",
+    "out/Default/gen/src/sdk/tools.d.ts",
     "!**/*-tsconfig*.json",
     "!**/*.meta.json",
     "!**/*.stamp",
