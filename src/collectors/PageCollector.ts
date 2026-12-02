@@ -257,7 +257,7 @@ export class PageCollector<T> {
     filter: (item: WithSymbolId<T>) => boolean,
   ): WithSymbolId<T> | undefined {
     for (const navigation of this.storage) {
-      const item = navigation.find(filter);
+      const item = navigation.findLast(filter);
       if (item) {
         return item;
       }
@@ -475,7 +475,7 @@ class PageEventSubscriber {
 export class NetworkCollector extends PageCollector<HTTPRequest> {
   static readonly MAX_REQUESTS_PER_NAVIGATION = 1_000;
 
-  /** The navigation request that started the latest navigation, if any. */
+  /** The final request of the latest navigation, if any. */
   #navigationRequest?: HTTPRequest;
 
   constructor(
@@ -505,22 +505,28 @@ export class NetworkCollector extends PageCollector<HTTPRequest> {
   override splitAfterNavigation(): void {
     const requests = this.storage[0];
 
-    // A navigation without a request, such as a back/forward cache restore or
-    // about:blank, must not claim the request of the previous navigation.
-    const lastRequestIdx = requests.findLastIndex(request => {
+    // A requestless navigation must not reclaim the previous navigation's
+    // final request or any of its earlier redirect hops.
+    const previousRequestIdx = this.#navigationRequest
+      ? requests.indexOf(this.#navigationRequest)
+      : -1;
+    const lastRequestIdx = requests.findLastIndex((request, index) => {
       return (
-        request !== this.#navigationRequest &&
+        index > previousRequestIdx &&
         request.frame() === this.pptrPage.mainFrame() &&
         request.isNavigationRequest()
       );
     });
 
-    // Keep all requests since the last navigation request including that
-    // navigation request itself.
-    // Keep the reference
     if (lastRequestIdx !== -1) {
       this.#navigationRequest = requests[lastRequestIdx];
-      const fromCurrentNavigation = requests.splice(lastRequestIdx);
+      const redirectChain = this.#navigationRequest.redirectChain();
+      const firstRedirectIdx = redirectChain.length
+        ? requests.findIndex(request => redirectChain.includes(request))
+        : -1;
+      const fromCurrentNavigation = requests.splice(
+        firstRedirectIdx === -1 ? lastRequestIdx : firstRedirectIdx,
+      );
       this.storage.unshift(fromCurrentNavigation);
     } else {
       this.#navigationRequest = undefined;

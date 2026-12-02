@@ -30,6 +30,7 @@ import {
   createMockCdpJSHandle,
   createMockConsoleMessage as createMockPuppeteerConsoleMessage,
   createMockElementHandle,
+  createMockHTTPRequest,
   createMockPuppeteerPage,
   type MockPuppeteerPage,
 } from '../mocks.js';
@@ -383,24 +384,70 @@ describe('NetworkCollector', () => {
     assert.strictEqual(collector.getData().length, 2);
   });
 
-  it('lists no requests after a navigation without a request', () => {
+  it('keeps redirect hops in order with only one navigation saved', () => {
     const pptrPage = createMockPuppeteerPage();
     const mainFrame = pptrPage.mainFrame();
-    const navRequest = getMockRequest({
+    const collector = new NetworkCollector(pptrPage, {maxNavigationSaved: 1});
+    const navigation = {
       navigationRequest: true,
-      frame: mainFrame,
+      frame: pptrPage.mainFrameStub,
+    };
+    const previous = createMockHTTPRequest(navigation);
+    const firstHop = createMockHTTPRequest(navigation);
+    const secondHop = createMockHTTPRequest(navigation);
+    const finalRequest = createMockHTTPRequest({
+      ...navigation,
+      redirectChain: [firstHop, secondHop],
+    });
+    firstHop.id = secondHop.id = finalRequest.id = 'document';
+
+    pptrPage.emit('request', previous);
+    pptrPage.emit('framenavigated', mainFrame);
+    pptrPage.emit('request', firstHop);
+    pptrPage.emit('request', secondHop);
+    pptrPage.emit('request', finalRequest);
+    pptrPage.emit('framenavigated', mainFrame);
+
+    assert.deepStrictEqual(collector.getData(), [
+      firstHop,
+      secondHop,
+      finalRequest,
+    ]);
+    assert.strictEqual(collector.getById(2), firstHop);
+    assert.strictEqual(collector.getById(3), secondHop);
+    assert.strictEqual(
+      collector.find(request => 'id' in request && request.id === 'document'),
+      finalRequest,
+    );
+    collector.dispose();
+  });
+
+  it('does not reclaim redirects on a requestless navigation', () => {
+    const pptrPage = createMockPuppeteerPage();
+    const mainFrame = pptrPage.mainFrame();
+    const redirect = createMockHTTPRequest({
+      navigationRequest: true,
+      frame: pptrPage.mainFrameStub,
+    });
+    const navRequest = createMockHTTPRequest({
+      navigationRequest: true,
+      frame: pptrPage.mainFrameStub,
+      redirectChain: [redirect],
     });
     const request = getMockRequest();
-    const collector = new NetworkCollector(pptrPage);
+    const collector = new NetworkCollector(pptrPage, {maxNavigationSaved: 2});
 
+    pptrPage.emit('request', redirect);
     pptrPage.emit('request', navRequest);
     pptrPage.emit('framenavigated', mainFrame);
     pptrPage.emit('request', request);
     // A back/forward cache restore or about:blank commits without a request.
     pptrPage.emit('framenavigated', mainFrame);
 
-    assert.deepStrictEqual(collector.getData(), []);
-    assert.deepStrictEqual(collector.getData(true), [navRequest, request]);
+    assert.deepStrictEqual(
+      {current: collector.getData(), preserved: collector.getData(true)},
+      {current: [], preserved: [redirect, navRequest, request]},
+    );
     collector.dispose();
   });
 
@@ -517,6 +564,7 @@ describe('NetworkCollector', () => {
       url: 'http://example.com/redirected',
       navigationRequest: true,
       frame: mainFrame,
+      redirectChain: [redirectNavigation],
     });
     const redirectedResource = getMockRequest({
       url: 'http://example.com/redirected-resource',
@@ -544,7 +592,6 @@ describe('NetworkCollector', () => {
 
     assert.deepEqual(collector.getData(true), [
       subframeResource,
-      redirectNavigation,
       redirectedNavigation,
       redirectedResource,
       finalNavigation,
@@ -553,7 +600,7 @@ describe('NetworkCollector', () => {
     ]);
     assert.strictEqual(collector.getData().length, 3);
     assert.strictEqual(collector.getData()[0], finalNavigation);
-    assert.deepEqual(collector.navigationSizes, [3, 2, 2]);
+    assert.deepEqual(collector.navigationSizes, [3, 2, 1]);
   });
 });
 

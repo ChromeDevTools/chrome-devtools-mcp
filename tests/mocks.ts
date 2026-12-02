@@ -91,6 +91,7 @@ export type MockPuppeteerPage = sinon.SinonStubbedInstance<Page> & {
   tracing: sinon.SinonStubbedInstance<Tracing>;
   mouse: sinon.SinonStubbedInstance<Mouse>;
   accessibility: sinon.SinonStubbedInstance<Accessibility>;
+  mainFrameStub: sinon.SinonStubbedInstance<CdpFrame>;
   cdpSession: {
     on: sinon.SinonStub;
     off: sinon.SinonStub;
@@ -263,6 +264,9 @@ export function createMockHTTPRequest(
     method?: string;
     headers?: Record<string, string>;
     resourceType?: ResourceType;
+    navigationRequest?: boolean;
+    frame?: ReturnType<CdpHTTPRequest['frame']>;
+    redirectChain?: CdpHTTPRequest[];
   } = {},
 ): sinon.SinonStubbedInstance<CdpHTTPRequest> {
   const request = sinon.createStubInstance(CdpHTTPRequest);
@@ -270,6 +274,9 @@ export function createMockHTTPRequest(
   request.method.returns(options.method ?? 'GET');
   request.resourceType.returns(options.resourceType ?? 'script');
   request.headers.returns(options.headers ?? {});
+  request.isNavigationRequest.returns(options.navigationRequest ?? false);
+  request.frame.returns(options.frame ?? null);
+  request.redirectChain.returns(options.redirectChain ?? []);
   request.continue.resolves();
   request.respond.resolves();
   request.abort.resolves();
@@ -350,6 +357,7 @@ export function createMockPuppeteerPage(): MockPuppeteerPage {
     tracing,
     mouse,
     accessibility,
+    mainFrameStub,
     cdpSession,
   });
 }
