@@ -1134,6 +1134,10 @@
       {
         "name": "max_name_length",
         "argType": "number"
+      },
+      {
+        "name": "max_node_ids",
+        "argType": "number"
       }
     ]
   },
@@ -1331,6 +1335,10 @@
       {
         "name": "timeout",
         "argType": "number"
+      },
+      {
+        "name": "include_transmitted",
+        "argType": "boolean"
       }
     ]
   },

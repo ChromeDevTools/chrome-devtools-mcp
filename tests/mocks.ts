@@ -257,14 +257,16 @@ export function createMockCDPSession(
 export function createMockHTTPRequest(
   options: {
     url?: string;
+    method?: string;
+    headers?: Record<string, string>;
     resourceType?: ResourceType;
   } = {},
 ): sinon.SinonStubbedInstance<CdpHTTPRequest> {
   const request = sinon.createStubInstance(CdpHTTPRequest);
   request.url.returns(options.url ?? 'https://example.com/app.js');
-  request.method.returns('GET');
+  request.method.returns(options.method ?? 'GET');
   request.resourceType.returns(options.resourceType ?? 'script');
-  request.headers.returns({});
+  request.headers.returns(options.headers ?? {});
   request.continue.resolves();
   request.respond.resolves();
   request.abort.resolves();
@@ -363,7 +365,7 @@ export function createMockWebMCPTool(options: {
   return tool;
 }
 
-export class MockTarget extends Target {
+export abstract class MockTarget extends Target {
   override asPage(): Promise<Page> {
     throw new Error('Not implemented');
   }
@@ -396,6 +398,7 @@ export function createMockPuppeteerTarget(
     url?: string;
     title?: string;
     type?: TargetType;
+    subtype?: string;
   } = {},
 ): sinon.SinonStubbedInstance<MockTarget> {
   const target = sinon.createStubInstance(MockTarget);
@@ -404,6 +407,9 @@ export function createMockPuppeteerTarget(
   target.page.resolves(page);
   target.asPage.resolves(page);
   target.type.returns(options.type ?? TargetType.PAGE);
+  if (options.subtype !== undefined) {
+    Object.assign(target, {subtype: () => options.subtype});
+  }
   target.url.returns(options.url ?? 'https://example.com');
   target._getTargetInfo.returns({
     targetId: '<mock-target-id>',
@@ -412,6 +418,7 @@ export function createMockPuppeteerTarget(
     url: options.url ?? 'https://example.com',
     attached: true,
     canAccessOpener: false,
+    ...(options.subtype ? {subtype: options.subtype} : {}),
   });
   return target;
 }

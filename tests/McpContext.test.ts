@@ -763,6 +763,50 @@ describe('McpContext', () => {
     });
   });
 
+  it('ignores prerender page targets and tab targets in createPagesSnapshot', async () => {
+    const regularTarget = createMockPuppeteerTarget({
+      url: 'https://example.com/',
+    });
+    const prerenderTarget = createMockPuppeteerTarget({
+      url: 'https://example.com/prerendered',
+      subtype: 'prerender',
+    });
+    const tabTarget = createMockPuppeteerTarget({
+      url: 'https://example.com/',
+    });
+    // TODO: Use TargetType.TAB once Puppeteer exposes it publicly.
+    Object.assign(tabTarget, {type: () => 'tab'});
+    const context = await createMockContext({
+      targets: [tabTarget, prerenderTarget, regularTarget],
+    });
+
+    const pages = context.getPages();
+    assert.strictEqual(pages.length, 1);
+    assert.strictEqual(pages[0].target, regularTarget);
+    assert.ok(context.isPageSelected(pages[0]));
+  });
+
+  it('ignores prerender page targets on targetcreated', async () => {
+    const browser = createMockPuppeteerBrowser();
+    const regularTarget = createMockPuppeteerTarget({
+      url: 'https://example.com/',
+    });
+    const context = await createMockContext({
+      browser,
+      targets: [regularTarget],
+    });
+    const prerenderTarget = createMockPuppeteerTarget({
+      url: 'https://example.com/prerendered',
+      subtype: 'prerender',
+    });
+
+    browser.emit('targetcreated', prerenderTarget);
+
+    const pages = context.getPages();
+    assert.strictEqual(pages.length, 1);
+    assert.strictEqual(pages[0].target, regularTarget);
+  });
+
   it('does not operate on a closed and already-disposed selected page in onConfigChanged or release methods', async () => {
     const browser = createMockPuppeteerBrowser();
     const pptrPage = createMockPuppeteerPage();
@@ -2172,6 +2216,71 @@ describe('McpContext', () => {
       context.releaseDevToolsComments();
 
       sinon.assert.calledOnceWithExactly(disposeCommentBridgeSpy);
+    });
+  });
+
+  describe('onBrowserClosed', () => {
+    it('disposes browser state and surfaces a reconnect notice on the next connection', async () => {
+      const browser1 = createMockPuppeteerBrowser();
+      browser1.targets.returns([createPageTarget().target]);
+      const browser2 = createMockPuppeteerBrowser();
+      browser2.targets.returns([createPageTarget().target]);
+      const getBrowser = sinon
+        .stub<[], Promise<Browser>>()
+        .onFirstCall()
+        .resolves(browser1)
+        .onSecondCall()
+        .resolves(browser2);
+      const taskRunner = new TaskRunner();
+      const context = McpContext.create(
+        undefined,
+        {
+          config: createMockServerConfig(),
+          heapSnapshotManager: new HeapSnapshotManager(taskRunner),
+          taskRunner,
+          getBrowser,
+        },
+        Locator,
+      );
+
+      await context.ensureBrowser();
+      assert.strictEqual(context.consumeReconnectNotice(), false);
+      const [firstPage] = context.getPages();
+      assert.ok(firstPage);
+      const disposeSpy = sinon.spy(firstPage, 'dispose');
+
+      context.onBrowserClosed();
+
+      sinon.assert.calledOnceWithExactly(disposeSpy);
+      assert.deepStrictEqual(context.getPages(), []);
+      assert.throws(() => context.browser, /Not connected to a browser/);
+
+      await context.ensureBrowser();
+      assert.strictEqual(context.consumeReconnectNotice(), true);
+      context.dispose();
+    });
+
+    it('is a no-op before a browser connects', async () => {
+      const browser = createMockPuppeteerBrowser();
+      browser.targets.returns([createPageTarget().target]);
+      const getBrowser = sinon.stub<[], Promise<Browser>>().resolves(browser);
+      const taskRunner = new TaskRunner();
+      const context = McpContext.create(
+        undefined,
+        {
+          config: createMockServerConfig(),
+          heapSnapshotManager: new HeapSnapshotManager(taskRunner),
+          taskRunner,
+          getBrowser,
+        },
+        Locator,
+      );
+
+      context.onBrowserClosed();
+      await context.ensureBrowser();
+
+      assert.strictEqual(context.consumeReconnectNotice(), false);
+      context.dispose();
     });
   });
 

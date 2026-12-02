@@ -564,8 +564,9 @@ export class ToolHandler {
       };
       if (response.error) {
         result.isError = true;
+      } else {
+        success = true;
       }
-      success = true;
       if (this.#config.resolved.experimentalStructuredContent) {
         result.structuredContent = structuredContent as Record<string, unknown>;
       }

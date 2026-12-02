@@ -169,6 +169,46 @@ describe('McpResponse', () => {
     });
   });
 
+  it('reports a same-document navigation by the attached action', async () => {
+    const response = new McpResponse(createMockServerConfig());
+    response.attachWaitForResult({
+      navigatedToUrl: 'https://example.com/#top',
+      sameDocument: true,
+    });
+
+    const result = await response.handle(createMockMcpContext());
+
+    assert.ok(
+      getTextContent(result.content[0]).includes(
+        'Page navigated to https://example.com/#top within the same document.',
+      ),
+    );
+    assert.deepStrictEqual(result.structuredContent, {
+      navigatedToUrl: 'https://example.com/#top',
+      sameDocument: true,
+    });
+  });
+
+  it('reports a page load by the attached action', async () => {
+    const response = new McpResponse(createMockServerConfig());
+    response.attachWaitForResult({
+      navigatedToUrl: 'https://example.com/next',
+      sameDocument: false,
+    });
+
+    const result = await response.handle(createMockMcpContext());
+
+    assert.ok(
+      getTextContent(result.content[0]).includes(
+        'Page navigated to https://example.com/next.',
+      ),
+    );
+    assert.deepStrictEqual(result.structuredContent, {
+      navigatedToUrl: 'https://example.com/next',
+      sameDocument: false,
+    });
+  });
+
   it('list pages', async t => {
     await withMcpContext(async (response, context) => {
       response.setIncludePages(true);
@@ -2025,13 +2065,8 @@ describe('McpResponse heap snapshot formatting', () => {
     );
   });
 
-  it('sorts nodes descending by retainedSize and formats pagination summaries', async () => {
+  it('preserves provider order and formats pagination summaries', async () => {
     const response = new McpResponse(createMockServerConfig());
-    const nodeSmall = createMockHeapSnapshotNode({
-      id: 1,
-      name: 'SmallNode',
-      retainedSize: 100,
-    });
     const nodeLarge = createMockHeapSnapshotNode({
       id: 2,
       name: 'LargeNode',
@@ -2042,12 +2077,17 @@ describe('McpResponse heap snapshot formatting', () => {
       name: 'MediumNode',
       retainedSize: 200,
     });
+    const nodeSmall = createMockHeapSnapshotNode({
+      id: 1,
+      name: 'SmallNode',
+      retainedSize: 100,
+    });
 
     const itemsRange =
       new DevTools.HeapSnapshotModel.HeapSnapshotModel.ItemsRange(0, 3, 3, [
-        nodeSmall,
         nodeLarge,
         nodeMedium,
+        nodeSmall,
       ]);
 
     response.setHeapSnapshotNodes(itemsRange, {
@@ -2068,11 +2108,59 @@ describe('McpResponse heap snapshot formatting', () => {
     assert.notStrictEqual(mediumIndex, -1, 'MediumNode should be present');
     assert.ok(
       largeIndex < mediumIndex,
-      'LargeNode should precede MediumNode due to descending retainedSize sorting',
+      'LargeNode should precede MediumNode according to provider order',
     );
     assert.ok(
       !text.includes('SmallNode'),
       'SmallNode should be on page 1, not page 0',
+    );
+  });
+
+  it('preserves provider order in structured content and formatted text', async () => {
+    const response = new McpResponse(createMockServerConfig());
+    const nodes = [
+      createMockHeapSnapshotNode({
+        id: 1,
+        name: 'Id1',
+        selfSize: 10,
+        retainedSize: 900,
+      }),
+      createMockHeapSnapshotNode({
+        id: 2,
+        name: 'Id2',
+        selfSize: 900,
+        retainedSize: 100,
+      }),
+      createMockHeapSnapshotNode({
+        id: 3,
+        name: 'Id3',
+        selfSize: 100,
+        retainedSize: 500,
+      }),
+    ];
+    response.setHeapSnapshotNodes(
+      new DevTools.HeapSnapshotModel.HeapSnapshotModel.ItemsRange(
+        0,
+        3,
+        3,
+        nodes,
+      ),
+    );
+
+    const {content, structuredContent} = await response.handle(
+      createMockMcpContext(),
+    );
+
+    assert.deepStrictEqual(
+      Reflect.get(structuredContent, 'heapSnapshotNodes'),
+      nodes,
+    );
+    const text = getTextContent(content[0]);
+    const positions = nodes.map(node => text.indexOf(node.name));
+    assert.ok(positions.every(position => position >= 0));
+    assert.deepStrictEqual(
+      positions,
+      [...positions].sort((a, b) => a - b),
     );
   });
 
@@ -2280,6 +2368,50 @@ describe('McpResponse heap snapshot formatting', () => {
     );
     const toonDetailedText = getTextContent(toonDetailedResult.content[0]);
     assert.ok(toonDetailedText.includes('Test...'));
+  });
+
+  describe('duplicate string node IDs', () => {
+    const nodes = Array.from({length: 2000}, (_, i) => ({
+      id: i + 1,
+      selfSize: 1,
+      retainedSize: 1,
+      distance: 1,
+    }));
+    const group = {
+      value: 'duplicate',
+      count: nodes.length,
+      totalSelfSize: 2000,
+      totalRetainedSize: 2000,
+      nodes,
+    };
+
+    it('limits node IDs per group by default', async () => {
+      const response = new McpResponse(createMockServerConfig());
+      response.setHeapSnapshotDuplicateStrings([group]);
+      const result = await response.handle(createMockMcpContext());
+      const text = getTextContent(result.content[0]);
+      assert.ok(text.includes('"duplicate",2000,'));
+      assert.ok(text.includes('(+1990 omitted)'));
+      assert.ok(!text.includes('@2000'));
+      assert.deepStrictEqual(
+        Reflect.get(result.structuredContent, 'heapSnapshotDuplicateStrings'),
+        [{...group, nodes: nodes.slice(0, 10), omittedNodeIds: 1990}],
+      );
+    });
+
+    it('returns all node IDs when the limit covers the group', async () => {
+      const response = new McpResponse(createMockServerConfig());
+      response.setHeapSnapshotDuplicateStrings([group], {maxNodeIds: 2000});
+      const result = await response.handle(createMockMcpContext());
+      const text = getTextContent(result.content[0]);
+      assert.ok(text.includes('"duplicate",2000,'));
+      assert.ok(text.includes('@2000'));
+      assert.ok(!text.includes('omitted'));
+      assert.deepStrictEqual(
+        Reflect.get(result.structuredContent, 'heapSnapshotDuplicateStrings'),
+        [{...group, omittedNodeIds: 0}],
+      );
+    });
   });
 
   it('formats duplicate strings with pagination and object details', async () => {
