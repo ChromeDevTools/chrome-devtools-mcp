@@ -773,9 +773,8 @@ describe('McpContext', () => {
     });
     const tabTarget = createMockPuppeteerTarget({
       url: 'https://example.com/',
+      type: TargetType.TAB,
     });
-    // TODO: Use TargetType.TAB once Puppeteer exposes it publicly.
-    Object.assign(tabTarget, {type: () => 'tab'});
     const context = await createMockContext({
       targets: [tabTarget, prerenderTarget, regularTarget],
     });

@@ -21,13 +21,7 @@ import {serverHooks} from '../server.js';
 import {getTextContent, withMcpContext} from '../utils.js';
 
 function isPrimaryPageTarget(target: Target, url: string): boolean {
-  if (target.type() !== 'page' || target.url() !== url) {
-    return false;
-  }
-  if ('subtype' in target && typeof target.subtype === 'function') {
-    return !target.subtype();
-  }
-  return true;
+  return target.type() === 'page' && !target.subtype() && target.url() === url;
 }
 
 // The `PWA` CDP domain is only available over a pipe connection, which
