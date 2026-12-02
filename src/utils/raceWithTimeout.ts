@@ -27,6 +27,10 @@ export async function raceWithTimeout<T>(
   },
 ): Promise<T> {
   const {timeoutMs, error, signal, onTimeout} = options;
+  if (signal?.aborted) {
+    // raceWithSignal rejects at once and still observes a late rejection.
+    return await raceWithSignal(promise, signal);
+  }
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(error), timeoutMs);

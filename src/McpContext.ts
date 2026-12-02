@@ -145,10 +145,8 @@ const FEATURE_CONTROLLERS: readonly FeatureController[] = [
 // page of the reconnected browser.
 let nextPageId = 1;
 
-// Chrome's Extensions domain has no cancel command: once
-// `Extensions.loadUnpacked` or `Extensions.uninstall` is sent, the browser
-// finishes the work whether or not this server keeps waiting. The deadline
-// below therefore bounds only our wait, and the message it produces says so.
+// Chrome cannot cancel an extension install or uninstall, so this bounds only
+// how long we wait.
 const EXTENSION_OPERATION_TIMEOUT_MS = 30_000;
 
 function extensionTimeoutError(
@@ -172,8 +170,8 @@ function extensionTimeoutError(
   );
 }
 
-// The loser keeps running: Chrome has no cancel command for either operation,
-// so the deadline bounds only our wait (see utils/raceWithTimeout.ts).
+// The operation keeps running after the deadline because Chrome has no cancel
+// command for it.
 function raceExtensionOperation<T>(
   operation: Promise<T>,
   action: 'install' | 'uninstall',
