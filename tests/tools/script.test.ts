@@ -21,7 +21,9 @@ import {WaitForHelper} from '../../src/utils/WaitForHelper.js';
 import {
   createHandlerMocks,
   createMockElementHandle,
+  createMockMcpWorker,
   createMockParsedArguments,
+  createMockWebWorker,
 } from '../mocks.js';
 import {serverHooks} from '../server.js';
 import {
@@ -99,61 +101,6 @@ describe('script', () => {
         const lineEvaluation = response.responseLines.at(2);
         assert.ok(lineEvaluation);
         assert.strictEqual(JSON.parse(lineEvaluation), '');
-      });
-    });
-    it(
-      'rejects a pending evaluation when the request is cancelled',
-      {
-        timeout: 10_000,
-      },
-      async () => {
-        await withMcpContext(async (response, context, args) => {
-          const page = context.getSelectedMcpPage().pptrPage;
-          const controller = new AbortController();
-          const evaluation = evaluateScript(args).handler(
-            {
-              params: {
-                function: String(() => {
-                  document.title = 'pending';
-                  return new Promise(() => {});
-                }),
-              },
-              signal: controller.signal,
-            },
-            response,
-            context,
-          );
-          await page.waitForFunction(() => document.title === 'pending', {
-            timeout: 5_000,
-          });
-          controller.abort();
-          await assert.rejects(evaluation, {name: 'AbortError'});
-        });
-      },
-    );
-    it('does not start an evaluation for an already cancelled request', async () => {
-      await withMcpContext(async (response, context, args) => {
-        const controller = new AbortController();
-        controller.abort();
-        await assert.rejects(
-          evaluateScript(args).handler(
-            {
-              params: {
-                function: String(() => {
-                  document.title = 'started';
-                }),
-              },
-              signal: controller.signal,
-            },
-            response,
-            context,
-          ),
-          {name: 'AbortError'},
-        );
-        assert.strictEqual(
-          await context.getSelectedMcpPage().pptrPage.title(),
-          '',
-        );
       });
     });
     it('does not execute multi-statement source in function mode', async () => {
@@ -275,9 +222,84 @@ describe('script', () => {
 
       sinon.assert.calledOnce(page.waitForEventsAfterAction);
     });
-    for (const format of ['function', 'script'] satisfies Array<
-      'function' | 'script'
-    >) {
+    it(
+      'rejects a pending evaluation when the request is cancelled',
+      {timeout: 5_000},
+      async () => {
+        const {page, response, context, args} = createHandlerMocks();
+        const controller = new AbortController();
+        const {promise: started, resolve} = Promise.withResolvers<void>();
+        page.pptrPage.evaluate.callsFake(() => {
+          resolve();
+          return new Promise<never>(() => {});
+        });
+
+        const evaluation = evaluateScript(args).handler(
+          {params: {function: String(() => 1)}, signal: controller.signal},
+          response,
+          context,
+        );
+        await started;
+        controller.abort();
+
+        await assert.rejects(evaluation, {name: 'AbortError'});
+      },
+    );
+    it(
+      'rejects a pending service worker evaluation when the request is cancelled',
+      {timeout: 5_000},
+      async () => {
+        const {context, response} = createHandlerMocks();
+        const worker = createMockWebWorker();
+        worker.evaluateHandle.resolves(createMockElementHandle().handle);
+        const {promise: started, resolve} = Promise.withResolvers<void>();
+        worker.evaluate.callsFake(() => {
+          resolve();
+          return new Promise<never>(() => {});
+        });
+        context.getWorkerById.returns(createMockMcpWorker({worker}));
+        const controller = new AbortController();
+
+        const evaluation = evaluateScript(
+          createMockParsedArguments({categoryExtensions: true}),
+        ).handler(
+          {
+            params: {function: String(() => 1), serviceWorkerId: 'sw-1'},
+            signal: controller.signal,
+          },
+          response,
+          context,
+        );
+        await started;
+        controller.abort();
+
+        await assert.rejects(evaluation, {name: 'AbortError'});
+      },
+    );
+    it('does not start an evaluation for an already cancelled request', async () => {
+      const {page, response, context, args} = createHandlerMocks();
+      const controller = new AbortController();
+      controller.abort();
+
+      await assert.rejects(
+        evaluateScript(args).handler(
+          {params: {function: String(() => 1)}, signal: controller.signal},
+          response,
+          context,
+        ),
+        {name: 'AbortError'},
+      );
+
+      sinon.assert.notCalled(page.pptrPage.evaluateHandle);
+    });
+    for (const {format, source, evaluated} of [
+      {format: 'function', source: '() => 1', evaluated: '(\n() => 1\n)'},
+      {format: 'script', source: '1 + 1', evaluated: '1 + 1'},
+    ] satisfies Array<{
+      format: 'function' | 'script';
+      source: string;
+      evaluated: string;
+    }>) {
       it(`skips the second ${format} CDP call on abort`, async () => {
         const {page, response, context, args} = createHandlerMocks();
         const controller = new AbortController();
@@ -292,10 +314,7 @@ describe('script', () => {
 
         await assert.rejects(
           evaluateScript(args).handler(
-            {
-              params: {function: String(() => 1), format},
-              signal: controller.signal,
-            },
+            {params: {function: source, format}, signal: controller.signal},
             response,
             context,
           ),
@@ -303,7 +322,10 @@ describe('script', () => {
         );
         await disposed;
 
-        sinon.assert.calledOnce(page.pptrPage.evaluateHandle);
+        sinon.assert.calledOnceWithExactly(
+          page.pptrPage.evaluateHandle,
+          evaluated,
+        );
         sinon.assert.notCalled(page.pptrPage.evaluate);
       });
     }
@@ -772,71 +794,6 @@ describe('script', () => {
       );
     });
 
-    it(
-      'rejects a pending service worker evaluation when the request is cancelled',
-      {
-        timeout: 20_000,
-      },
-      async () => {
-        await withMcpContext(
-          async (response, context, args) => {
-            await installExtension(args).handler(
-              {params: {path: EXTENSION_PATH}},
-              response,
-              context,
-            );
-            const extensionId = extractExtensionId(response);
-            const swTarget = await context.browser.waitForTarget(
-              t =>
-                t.type() === 'service_worker' && t.url().includes(extensionId),
-            );
-            context.createWorkersSnapshot();
-            const sw = context.getWorkers().find(s => s.target === swTarget);
-            assert.ok(sw);
-            await context.triggerExtensionAction(extensionId);
-
-            const controller = new AbortController();
-            const evaluation = evaluateScript(args).handler(
-              {
-                params: {
-                  function: String(() => {
-                    Object.assign(globalThis, {pending: true});
-                    return new Promise(() => {});
-                  }),
-                  serviceWorkerId: sw.id,
-                },
-                signal: controller.signal,
-              },
-              response,
-              context,
-            );
-            const started = async (): Promise<boolean> => {
-              response.resetResponseLineForTesting();
-              await evaluateScript(args).handler(
-                {
-                  params: {
-                    function: String(() => 'pending' in globalThis),
-                    serviceWorkerId: sw.id,
-                  },
-                },
-                response,
-                context,
-              );
-              return response.responseLines.at(2) === 'true';
-            };
-            for (let i = 0; i < 50 && !(await started()); i++) {
-              await new Promise(resolve => setTimeout(resolve, 100));
-            }
-            assert.ok(await started());
-            controller.abort();
-            await assert.rejects(evaluation, {name: 'AbortError'});
-            await context.uninstallExtension(extensionId);
-          },
-          {},
-          {categoryExtensions: true},
-        );
-      },
-    );
     it('throws error when both pageId and serviceWorkerId are provided', async () => {
       const {page, context, response} = createHandlerMocks();
       await assert.rejects(
