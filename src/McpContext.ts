@@ -164,9 +164,8 @@ function extensionTimeoutError(
   if (action === 'install') {
     return new Error(
       `Timed out after ${timeoutMs}ms waiting for Chrome to install the ` +
-        `extension. Chrome cannot cancel an in-flight install, so it is ` +
-        `still running and may still complete. Check list_extensions before ` +
-        `retrying: an existing entry does not prove this install finished.`,
+        `extension. Chrome cannot cancel an in-flight install, so it may ` +
+        `still complete. Check list_extensions before retrying.`,
     );
   }
   return new Error(

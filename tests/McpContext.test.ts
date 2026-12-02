@@ -39,6 +39,7 @@ import {stableIdSymbol} from '../src/utils/id.js';
 
 import type {ServerConfig} from '../src/config/ServerConfig.js';
 import {
+  createMockExtension,
   createMockHTTPRequest,
   createMockMcpWorker,
   createMockPuppeteerBrowser,
@@ -2287,7 +2288,7 @@ describe('McpContext', () => {
   describe('extension operation deadline', () => {
     it('leaves no deadline timer pending after an install completes', async () => {
       const browser = createMockPuppeteerBrowser();
-      browser.installExtension.resolves('abcdef');
+      browser.installExtension.resolves(createMockExtension({id: 'abcdef'}));
       const context = await createMockContext({browser});
       const clock = sinon.useFakeTimers({
         toFake: ['setTimeout', 'clearTimeout'],
