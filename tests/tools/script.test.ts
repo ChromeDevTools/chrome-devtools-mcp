@@ -18,7 +18,11 @@ import {zod} from '../../src/third_party/index.js';
 import {installExtension} from '../../src/tools/extensions.js';
 import {evaluateScript} from '../../src/tools/script.js';
 import {WaitForHelper} from '../../src/utils/WaitForHelper.js';
-import {createHandlerMocks, createMockParsedArguments} from '../mocks.js';
+import {
+  createHandlerMocks,
+  createMockElementHandle,
+  createMockParsedArguments,
+} from '../mocks.js';
 import {serverHooks} from '../server.js';
 import {
   assertNoServiceWorkerReported,
@@ -271,6 +275,38 @@ describe('script', () => {
 
       sinon.assert.calledOnce(page.waitForEventsAfterAction);
     });
+    for (const format of ['function', 'script'] satisfies Array<
+      'function' | 'script'
+    >) {
+      it(`skips the second ${format} CDP call on abort`, async () => {
+        const {page, response, context, args} = createHandlerMocks();
+        const controller = new AbortController();
+        const {handle} = createMockElementHandle();
+        const disposed = new Promise<void>(resolve => {
+          handle.dispose.callsFake(async () => resolve());
+        });
+        page.pptrPage.evaluateHandle.callsFake(async () => {
+          controller.abort();
+          return handle;
+        });
+
+        await assert.rejects(
+          evaluateScript(args).handler(
+            {
+              params: {function: String(() => 1), format},
+              signal: controller.signal,
+            },
+            response,
+            context,
+          ),
+          {name: 'AbortError'},
+        );
+        await disposed;
+
+        sinon.assert.calledOnce(page.pptrPage.evaluateHandle);
+        sinon.assert.notCalled(page.pptrPage.evaluate);
+      });
+    }
     it('loads function source from a local file', async () => {
       const {page, response, context, args} = createHandlerMocks();
       const sourcePath = path.join(os.tmpdir(), 'function.js');

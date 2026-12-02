@@ -253,6 +253,7 @@ const evaluate = async (
   source: string,
   format: 'function' | 'script',
   args: Array<JSHandle<unknown>>,
+  signal: AbortSignal | undefined,
 ): Promise<string | undefined> => {
   if (format === 'function') {
     const functionSource = source.trimEnd().replace(/;$/, '');
@@ -260,6 +261,7 @@ const evaluate = async (
       [],
       () => (...args: unknown[]) => unknown
     >(`(\n${functionSource}\n)`);
+    signal?.throwIfAborted();
     // Normalize non-Error values inside the page callback (serialized by Puppeteer) so CDP preserves the message.
     return await evaluatable.evaluate(
       async (fn, ...args) => {
@@ -292,6 +294,7 @@ const evaluate = async (
     );
   }
   using value = await evaluatable.evaluateHandle(source);
+  signal?.throwIfAborted();
   return await evaluatable.evaluate(value => JSON.stringify(value), value);
 };
 
@@ -305,7 +308,7 @@ const performEvaluation = async (
 ): Promise<void> => {
   const {signal} = options;
   signal?.throwIfAborted();
-  const evaluation = evaluate(evaluatable, source, format, args);
+  const evaluation = evaluate(evaluatable, source, format, args, signal);
   // The page may never settle the evaluation, so stop waiting on cancellation.
   const result = signal
     ? await raceWithSignal(evaluation, signal)
