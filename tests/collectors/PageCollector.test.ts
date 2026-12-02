@@ -17,9 +17,7 @@ import {
 } from '../../src/collectors/PageCollector.js';
 import {
   DevTools,
-  FrameEvent,
   type ConsoleMessage,
-  type Frame,
   type HTTPRequest,
   createRemoteException,
   type Protocol,
@@ -59,7 +57,7 @@ describe('PageCollector', () => {
     );
     const errors: Error[] = [];
     for (let navigation = 0; navigation < 6; navigation++) {
-      pptrPage.emit('framenavigated', pptrPage.mainFrame());
+      pptrPage.emit('framenavigatednewdocument', pptrPage.mainFrame());
       for (let resource = 0; resource < 3; resource++) {
         const error = new Error(`${navigation}-${resource}`);
         pptrPage.emit('pageerror', error);
@@ -106,7 +104,7 @@ describe('PageCollector', () => {
     page.emit('request', request);
 
     assert.strictEqual(collector.getData()[0], request);
-    page.emit('framenavigated', mainFrame);
+    page.emit('framenavigatednewdocument', mainFrame);
 
     assert.strictEqual(collector.getData().length, 0);
   });
@@ -128,15 +126,14 @@ describe('PageCollector', () => {
 
     assert.strictEqual(collector.getData()[0], request);
 
-    // Simulate a same-document (SPA) navigation: Puppeteer emits
-    // `FrameNavigatedWithinDocument` right before `framenavigated`.
-    mainFrame.emit(FrameEvent.FrameNavigatedWithinDocument, undefined);
-    page.emit('framenavigated', mainFrame);
+    // Puppeteer reports a same-document (SPA) navigation separately, so it
+    // must not rotate the retained history.
+    page.emit('framenavigatedsamedocument', mainFrame);
 
     assert.strictEqual(collector.getData()[0], request);
   });
 
-  it('cleans up after a cross-document navigation following a same-document one', async () => {
+  it('cleans up after a new document navigation following a same-document one', async () => {
     const browser = getMockBrowser();
     const page = (await browser.pages())[0];
     const mainFrame = page.mainFrame();
@@ -152,18 +149,18 @@ describe('PageCollector', () => {
     page.emit('request', request);
 
     // Same-document navigation: history is kept.
-    mainFrame.emit(FrameEvent.FrameNavigatedWithinDocument, undefined);
-    page.emit('framenavigated', mainFrame);
+    page.emit('framenavigatedsamedocument', mainFrame);
     assert.strictEqual(collector.getData()[0], request);
 
     // A real cross-document navigation must still rotate the history.
-    page.emit('framenavigated', mainFrame);
+    page.emit('framenavigatednewdocument', mainFrame);
     assert.strictEqual(collector.getData().length, 0);
   });
 
   it('does not clean up after sub frame navigation', async () => {
     const browser = getMockBrowser();
     const page = (await browser.pages())[0];
+    const subFrame = createMockPuppeteerPage().mainFrame();
     const request = getMockRequest();
     const collector = new PageCollector(page, collect => {
       return {
@@ -174,7 +171,7 @@ describe('PageCollector', () => {
     });
 
     page.emit('request', request);
-    page.emit('framenavigated', {} as Frame);
+    page.emit('framenavigatednewdocument', subFrame);
 
     assert.strictEqual(collector.getData().length, 1);
   });
@@ -195,7 +192,7 @@ describe('PageCollector', () => {
     page.emit('request', request);
 
     assert.strictEqual(collector.getData()[0], request);
-    page.emit('framenavigated', mainFrame);
+    page.emit('framenavigatednewdocument', mainFrame);
 
     assert.strictEqual(collector.getData().length, 0);
 
@@ -241,7 +238,7 @@ describe('NetworkCollector', () => {
         frame: pptrPage.mainFrame(),
       });
       pptrPage.emit('request', request);
-      pptrPage.emit('framenavigated', pptrPage.mainFrame());
+      pptrPage.emit('framenavigatednewdocument', pptrPage.mainFrame());
       for (let resource = 0; resource < 3; resource++) {
         const request = getMockRequest();
         pptrPage.emit('request', request);
@@ -335,7 +332,7 @@ describe('NetworkCollector', () => {
 
     assert.strictEqual(collector.getData()[0], request);
     assert.strictEqual(collector.getData()[1], navRequest);
-    page.emit('framenavigated', mainFrame);
+    page.emit('framenavigatednewdocument', mainFrame);
 
     assert.strictEqual(collector.getData().length, 1);
     assert.strictEqual(collector.getData()[0], navRequest);
@@ -366,7 +363,7 @@ describe('NetworkCollector', () => {
     page.emit('request', navRequest);
     assert.strictEqual(collector.getData()[0], navRequest);
 
-    page.emit('framenavigated', mainFrame);
+    page.emit('framenavigatednewdocument', mainFrame);
     assert.strictEqual(collector.getData().length, 1);
     assert.strictEqual(collector.getData()[0], navRequest);
 
@@ -375,7 +372,7 @@ describe('NetworkCollector', () => {
     assert.strictEqual(collector.getData()[0], navRequest);
     assert.strictEqual(collector.getData()[1], navRequest2);
 
-    page.emit('framenavigated', mainFrame);
+    page.emit('framenavigatednewdocument', mainFrame);
     assert.strictEqual(collector.getData().length, 1);
     assert.strictEqual(collector.getData()[0], navRequest2);
 
@@ -394,10 +391,10 @@ describe('NetworkCollector', () => {
     const collector = new NetworkCollector(pptrPage);
 
     pptrPage.emit('request', navRequest);
-    pptrPage.emit('framenavigated', mainFrame);
+    pptrPage.emit('framenavigatednewdocument', mainFrame);
     pptrPage.emit('request', request);
     // A back/forward cache restore or about:blank commits without a request.
-    pptrPage.emit('framenavigated', mainFrame);
+    pptrPage.emit('framenavigatednewdocument', mainFrame);
 
     assert.deepStrictEqual(collector.getData(), []);
     assert.deepStrictEqual(collector.getData(true), [navRequest, request]);
@@ -423,13 +420,13 @@ describe('NetworkCollector', () => {
     page.emit('request', navRequest);
     assert.strictEqual(collector.getData(true).length, 1);
 
-    page.emit('framenavigated', mainFrame);
+    page.emit('framenavigatednewdocument', mainFrame);
     assert.strictEqual(collector.getData(true).length, 1);
 
     page.emit('request', navRequest2);
     assert.strictEqual(collector.getData(true).length, 2);
 
-    page.emit('framenavigated', mainFrame);
+    page.emit('framenavigatednewdocument', mainFrame);
     assert.strictEqual(collector.getData(true).length, 2);
 
     page.emit('request', request);
@@ -450,7 +447,7 @@ describe('NetworkCollector', () => {
         frame: mainFrame,
       });
       page.emit('request', req);
-      page.emit('framenavigated', mainFrame);
+      page.emit('framenavigatednewdocument', mainFrame);
     }
 
     // We expect 3 arrays in navigations (current + 2 saved)
@@ -471,7 +468,7 @@ describe('NetworkCollector', () => {
         frame: mainFrame,
       });
       page.emit('request', req);
-      page.emit('framenavigated', mainFrame);
+      page.emit('framenavigatednewdocument', mainFrame);
     }
 
     assert.strictEqual(collector.getData(true).length, 5);
@@ -503,9 +500,12 @@ describe('NetworkCollector', () => {
       url: 'http://example.com/subframe-resource',
     });
     page.emit('request', firstNavigation);
-    page.emit('framenavigated', mainFrame);
+    page.emit('framenavigatednewdocument', mainFrame);
     page.emit('request', firstResource);
-    page.emit('framenavigated', {} as Frame);
+    page.emit(
+      'framenavigatednewdocument',
+      createMockPuppeteerPage().mainFrame(),
+    );
     page.emit('request', subframeResource);
 
     const redirectNavigation = getMockRequest({
@@ -523,7 +523,7 @@ describe('NetworkCollector', () => {
     });
     page.emit('request', redirectNavigation);
     page.emit('request', redirectedNavigation);
-    page.emit('framenavigated', mainFrame);
+    page.emit('framenavigatednewdocument', mainFrame);
     page.emit('request', redirectedResource);
 
     const finalNavigation = getMockRequest({
@@ -538,7 +538,7 @@ describe('NetworkCollector', () => {
       url: 'http://example.com/final-resource-2',
     });
     page.emit('request', finalNavigation);
-    page.emit('framenavigated', mainFrame);
+    page.emit('framenavigatednewdocument', mainFrame);
     page.emit('request', finalResource1);
     page.emit('request', finalResource2);
 
@@ -589,7 +589,7 @@ describe('ConsoleCollector', () => {
       );
       const errors: Error[] = [];
       for (let navigation = 0; navigation < 6; navigation++) {
-        pptrPage.emit('framenavigated', pptrPage.mainFrame());
+        pptrPage.emit('framenavigatednewdocument', pptrPage.mainFrame());
         for (let resource = 0; resource < 3; resource++) {
           const error = new Error(`${navigation}-${resource}`);
           pptrPage.emit('pageerror', error);

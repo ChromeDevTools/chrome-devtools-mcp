@@ -444,7 +444,7 @@ describe('McpPage', () => {
           });
           requests.push(request);
           pptrPage.emit('request', request);
-          pptrPage.emit('framenavigated', pptrPage.mainFrame());
+          pptrPage.emit('framenavigatednewdocument', pptrPage.mainFrame());
           const error = new UncaughtError(
             {
               exceptionId: navigation,
@@ -702,7 +702,7 @@ describe('McpPage', () => {
       const {mcpPage, pptrPage} = await createMcpPage();
       const error = createUncaughtError(1);
       pptrPage.emit('uncaughtError', error);
-      pptrPage.emit('framenavigated', pptrPage.mainFrame());
+      pptrPage.emit('framenavigatednewdocument', pptrPage.mainFrame());
 
       const id = mcpPage.getLatestConsoleMessageId();
 
@@ -716,7 +716,7 @@ describe('McpPage', () => {
       const id = mcpPage.getLatestConsoleMessageId();
       const beforeNavigation = createUncaughtError(2);
       pptrPage.emit('uncaughtError', beforeNavigation);
-      pptrPage.emit('framenavigated', pptrPage.mainFrame());
+      pptrPage.emit('framenavigatednewdocument', pptrPage.mainFrame());
       const afterNavigation = createUncaughtError(3);
       pptrPage.emit('uncaughtError', afterNavigation);
 
