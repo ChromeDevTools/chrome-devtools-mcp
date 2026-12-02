@@ -50,6 +50,16 @@ rm -rf ~/.npm/_npx # NOTE: this might remove other installed npx executables.
 npm cache clean --force
 ```
 
+### `Protocol error (Target.getBrowserContexts): Not allowed`
+
+A page WebSocket accepts the connection, but it cannot run browser-wide commands
+such as the one used by `list_pages`. Pass the **browser** WebSocket URL to
+`--wsEndpoint`. For local Chrome, copy `webSocketDebuggerUrl` from
+`http://127.0.0.1:9222/json/version` (replace `9222` with your debugging port).
+The URLs in `/json/list` are for individual targets. For hosted Chrome, use the
+browser endpoint supplied by the provider and keep credentials out of logs. Run
+`list_pages` again to confirm the connection.
+
 ### `Target closed` error
 
 This indicates that the browser could not be started. Make sure that no Chrome
