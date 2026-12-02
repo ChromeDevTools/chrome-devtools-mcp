@@ -54,6 +54,7 @@ const ROOTS_REQUEST_TIMEOUT = 5_000;
 export interface McpServerOptions {
   browserManager: BrowserManager;
   logFile?: fs.WriteStream;
+  autoInitNewPages?: boolean;
 }
 
 interface ToolEntry {
@@ -65,6 +66,7 @@ export class McpServer {
   readonly server: SdkMcpServer;
   #config: ServerConfig;
   #browserManager: BrowserManager;
+  #autoInitNewPages: boolean;
   #context?: McpContext;
   #contextPromise?: Promise<McpContext>;
   #closed = false;
@@ -92,6 +94,7 @@ export class McpServer {
   private constructor(config: ServerConfig, options: McpServerOptions) {
     this.#config = config;
     this.#browserManager = options.browserManager;
+    this.#autoInitNewPages = options.autoInitNewPages ?? false;
     const serverArgs = this.#config.resolved;
     if (serverArgs.idleTimeout !== undefined) {
       this.#idleTimer = new IdleTimer({
@@ -397,6 +400,7 @@ export class McpServer {
           heapSnapshotManager: this.#heapSnapshotManager,
           taskRunner: this.#taskRunner,
           getBrowser: () => this.#browserManager.ensureBrowser(),
+          autoInitNewPages: this.#autoInitNewPages,
         });
         if (this.#closed) {
           try {

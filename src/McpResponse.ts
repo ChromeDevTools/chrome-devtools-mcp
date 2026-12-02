@@ -1259,6 +1259,8 @@ Call ${handleDialog(this.#config.resolved).name} to handle it before continuing.
         }
         response.push(...parts);
         structuredContent.pages = structuredPages;
+      } else {
+        structuredContent.pages = [];
       }
 
       if (this.#includeExtensionPages) {

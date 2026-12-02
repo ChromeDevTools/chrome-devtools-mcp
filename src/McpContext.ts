@@ -81,6 +81,10 @@ export interface McpContextOptions {
   // Returns the browser to use. Called by ensureBrowser(), so the browser
   // connection is only established once a tool needs it.
   getBrowser: () => Promise<Browser>;
+  // Automatically initialize collectors (network/console) on newly created page
+  // targets without changing focus. Used by the programmatic SDK when attaching
+  // to an externally driven browser (e.g. Playwright/Puppeteer).
+  autoInitNewPages?: boolean;
 }
 
 interface OptionGate {
@@ -458,7 +462,12 @@ export class McpContext implements Context, BrowserlessContext {
       if (!this.#isPageTarget(target)) {
         return;
       }
-      this.#createMcpPage(target);
+      const mcpPage = this.#createMcpPage(target);
+      if (this.#options.autoInitNewPages) {
+        void mcpPage.init({emulateFocus: false}).catch(err => {
+          this.logger?.('Error auto-initializing new page', err);
+        });
+      }
     } catch (err) {
       this.logger?.('Error handling targetcreated', err);
     }

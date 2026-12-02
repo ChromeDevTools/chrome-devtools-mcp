@@ -187,12 +187,14 @@ describe('chrome-devtools-mcp/sdk', () => {
           content: [{type: 'text', text: '## Network requests'}],
           structuredContent: {networkRequests: []},
         });
-      sinon.stub(McpServer, 'from').resolves(mockServer);
+      const fromStub = sinon.stub(McpServer, 'from').resolves(mockServer);
 
       const cd4a = await attachDevTools({
         browserUrl: 'http://127.0.0.1:9222',
       });
 
+      sinon.assert.calledOnce(fromStub);
+      assert.strictEqual(fromStub.firstCall.args[1].autoInitNewPages, true);
       sinon.assert.calledWithExactly(
         mockServer.callTool.firstCall,
         'list_pages',
@@ -263,6 +265,171 @@ describe('chrome-devtools-mcp/sdk', () => {
       }
 
       sinon.assert.calledOnce(mockServer.close);
+    });
+
+    it('auto-supplies pageId for evaluate_script and parses JSON result', async () => {
+      const mockServer = sinon.createStubInstance(McpServer);
+      mockServer.close.resolves();
+      mockServer.callTool.withArgs('list_pages', {}).resolves({
+        content: [{type: 'text', text: '## Pages'}],
+        structuredContent: {
+          pages: [
+            {id: 4, url: 'https://example.com', title: '', selected: true},
+          ],
+        },
+      });
+      mockServer.callTool
+        .withArgs('evaluate_script', {
+          pageId: 4,
+          function: '() => ({ok: true, n: 42})',
+        })
+        .resolves({
+          content: [
+            {
+              type: 'text',
+              text: 'Script ran on page and returned:\n```json\n{"ok":true,"n":42}\n```',
+            },
+          ],
+          structuredContent: {
+            message:
+              'Script ran on page and returned:\n```json\n{"ok":true,"n":42}\n```',
+          },
+        });
+      mockServer.callTool
+        .withArgs('evaluate_script', {
+          serviceWorkerId: 'sw-1',
+          function: '() => undefined',
+        })
+        .resolves({
+          content: [
+            {
+              type: 'text',
+              text: 'Script ran on page and returned:\n```json\nundefined\n```',
+            },
+          ],
+          structuredContent: {},
+        });
+      sinon.stub(McpServer, 'from').resolves(mockServer);
+
+      const cd4a = await attachDevTools();
+      const res = await cd4a.evaluate_script({
+        function: '() => ({ok: true, n: 42})',
+      });
+      assert.deepStrictEqual(res.result, {ok: true, n: 42});
+
+      const swRes = await cd4a.evaluate_script({
+        serviceWorkerId: 'sw-1',
+        function: '() => undefined',
+      });
+      assert.strictEqual(swRes.result, undefined);
+      sinon.assert.calledWithExactly(
+        mockServer.callTool.thirdCall,
+        'evaluate_script',
+        {serviceWorkerId: 'sw-1', function: '() => undefined'},
+      );
+      await cd4a.close();
+    });
+
+    it('returns image content blocks from take_screenshot when filePath is omitted', async () => {
+      const mockServer = sinon.createStubInstance(McpServer);
+      mockServer.close.resolves();
+      mockServer.callTool.withArgs('take_screenshot', {}).resolves({
+        content: [
+          {
+            type: 'text',
+            text: "Took a screenshot of the current page's viewport.",
+          },
+          {type: 'image', data: 'iVBORw0KGgo=', mimeType: 'image/png'},
+        ],
+        structuredContent: {},
+      });
+      sinon.stub(McpServer, 'from').resolves(mockServer);
+
+      const cd4a = await attachDevTools({pageIdRouting: false});
+      const res = await cd4a.take_screenshot();
+      assert.deepStrictEqual(res.images, [
+        {data: 'iVBORw0KGgo=', mimeType: 'image/png'},
+      ]);
+      await cd4a.close();
+    });
+
+    it('returns pages: [] on empty list_pages and throws an actionable error when no page is open', async () => {
+      const mockServer = sinon.createStubInstance(McpServer);
+      mockServer.close.resolves();
+      mockServer.callTool.withArgs('list_pages', {}).resolves({
+        content: [{type: 'text', text: ''}],
+        structuredContent: {},
+      });
+      sinon.stub(McpServer, 'from').resolves(mockServer);
+
+      const cd4a = await attachDevTools({
+        browserUrl: 'http://127.0.0.1:9222',
+      });
+      const listed = await cd4a.list_pages();
+      assert.deepStrictEqual(listed.pages, []);
+
+      await assert.rejects(
+        () => cd4a.navigate_page({url: 'https://example.com'}),
+        /No open page found for navigate_page/,
+      );
+      await cd4a.close();
+    });
+
+    it('refreshes selectedPageId and retries once when a previously selected tab closes', async () => {
+      const mockServer = sinon.createStubInstance(McpServer);
+      mockServer.close.resolves();
+      mockServer.callTool
+        .withArgs('list_pages', {})
+        .onFirstCall()
+        .resolves({
+          content: [{type: 'text', text: '## Pages'}],
+          structuredContent: {
+            pages: [{id: 1, url: 'https://a.test', title: 'A', selected: true}],
+          },
+        })
+        .onSecondCall()
+        .resolves({
+          content: [{type: 'text', text: '## Pages'}],
+          structuredContent: {
+            pages: [{id: 2, url: 'https://b.test', title: 'B', selected: true}],
+          },
+        });
+      mockServer.callTool.withArgs('select_page', {pageId: 1}).resolves({
+        content: [{type: 'text', text: '## Pages'}],
+        structuredContent: {
+          pages: [{id: 1, url: 'https://a.test', title: 'A', selected: true}],
+        },
+      });
+      mockServer.callTool
+        .withArgs('list_network_requests', {pageId: 1})
+        .resolves({
+          isError: true,
+          content: [{type: 'text', text: 'Error: No page found'}],
+        });
+      mockServer.callTool
+        .withArgs('list_network_requests', {pageId: 2})
+        .resolves({
+          content: [{type: 'text', text: '## Network requests'}],
+          structuredContent: {
+            networkRequests: [
+              {
+                requestId: 1,
+                method: 'GET',
+                url: 'https://b.test',
+                status: '200',
+              },
+            ],
+          },
+        });
+      sinon.stub(McpServer, 'from').resolves(mockServer);
+
+      const cd4a = await attachDevTools({
+        browserUrl: 'http://127.0.0.1:9222',
+      });
+      const res = await cd4a.list_network_requests();
+      assert.strictEqual(res.networkRequests.length, 1);
+      assert.strictEqual(res.networkRequests[0].url, 'https://b.test');
+      await cd4a.close();
     });
   });
 });

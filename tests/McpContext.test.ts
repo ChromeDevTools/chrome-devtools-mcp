@@ -807,6 +807,30 @@ describe('McpContext', () => {
     assert.strictEqual(pages[0].target, regularTarget);
   });
 
+  it('auto-initializes newly created page targets when autoInitNewPages is enabled', async () => {
+    const browser = createMockPuppeteerBrowser();
+    browser.targets.returns([]);
+    const context = await createConnectedMcpContext(
+      browser,
+      {
+        config: createMockServerConfig(),
+        heapSnapshotManager: new HeapSnapshotManager(new TaskRunner()),
+        autoInitNewPages: true,
+      },
+      Locator,
+    );
+    const initSpy = sinon.spy(McpPage.prototype, 'init');
+    const newTarget = createMockPuppeteerTarget({
+      url: 'https://example.com/new',
+    });
+
+    browser.emit('targetcreated', newTarget);
+    await new Promise(resolve => setImmediate(resolve));
+
+    sinon.assert.calledOnceWithExactly(initSpy, {emulateFocus: false});
+    context.dispose();
+  });
+
   it('does not operate on a closed and already-disposed selected page in onConfigChanged or release methods', async () => {
     const browser = createMockPuppeteerBrowser();
     const pptrPage = createMockPuppeteerPage();

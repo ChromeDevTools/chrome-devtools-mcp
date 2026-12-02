@@ -113,19 +113,34 @@ chrome-devtools stop
 
 See the [CLI guide][cli] for all commands and options.
 
+## Programmatic SDK (Prototype)
+
+You can also import the typed Node.js/TypeScript client at `chrome-devtools-mcp/sdk` to inspect a standalone browser or attach alongside Playwright/Puppeteer in-process (without spawning an MCP stdio server):
+
+```js
+import {attachDevTools, findUid} from 'chrome-devtools-mcp/sdk';
+
+await using cd4a = await attachDevTools({browserUrl: 'http://127.0.0.1:9222'});
+const {networkRequests} = await cd4a.list_network_requests();
+const {consoleMessages} = await cd4a.list_console_messages();
+const snap = await cd4a.take_snapshot();
+const btnUid = findUid(snap, {role: 'button', name: 'Pay now'});
+```
+
 ## Skills
 
 The package includes [skills](./skills) that teach your agent how to use Chrome DevTools:
 
-| Skill                                                     | Use it to                                       |
-| --------------------------------------------------------- | ----------------------------------------------- |
-| [`chrome-devtools`](./skills/chrome-devtools)             | Debug and automate pages with the MCP tools.    |
-| [`chrome-devtools-cli`](./skills/chrome-devtools-cli)     | Run the CLI and write shell scripts with it.    |
-| [`a11y-debugging`](./skills/a11y-debugging)               | Audit and fix accessibility issues.             |
-| [`cookie-debugging`](./skills/cookie-debugging)           | Debug cookies, sessions, and authentication.    |
-| [`debug-optimize-lcp`](./skills/debug-optimize-lcp)       | Debug and improve Largest Contentful Paint.     |
-| [`memory-leak-debugging`](./skills/memory-leak-debugging) | Find and fix memory leaks.                      |
-| [`troubleshooting`](./skills/troubleshooting)             | Fix connection problems between MCP and Chrome. |
+| Skill                                                     | Use it to                                                         |
+| --------------------------------------------------------- | ----------------------------------------------------------------- |
+| [`chrome-devtools`](./skills/chrome-devtools)             | Debug and automate pages with the MCP tools.                      |
+| [`chrome-devtools-cli`](./skills/chrome-devtools-cli)     | Run the CLI and write shell scripts with it.                      |
+| [`chrome-devtools-sdk`](./skills/chrome-devtools-sdk)     | Write Node.js/TypeScript scripts using `chrome-devtools-mcp/sdk`. |
+| [`a11y-debugging`](./skills/a11y-debugging)               | Audit and fix accessibility issues.                               |
+| [`cookie-debugging`](./skills/cookie-debugging)           | Debug cookies, sessions, and authentication.                      |
+| [`debug-optimize-lcp`](./skills/debug-optimize-lcp)       | Debug and improve Largest Contentful Paint.                       |
+| [`memory-leak-debugging`](./skills/memory-leak-debugging) | Find and fix memory leaks.                                        |
+| [`troubleshooting`](./skills/troubleshooting)             | Fix connection problems between MCP and Chrome.                   |
 
 ### Install skills as a plugin
 

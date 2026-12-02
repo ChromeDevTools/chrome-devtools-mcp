@@ -2711,5 +2711,16 @@ describe('McpResponse heap snapshot formatting', () => {
         [],
       );
     });
+
+    it('sets pages to [] when no regular pages exist', async () => {
+      const response = new McpResponse(createMockServerConfig());
+      response.setIncludePages(true);
+
+      const context = createMockMcpContext();
+      context.getPages.returns([]);
+      const {structuredContent} = await response.handle(context);
+
+      assert.deepStrictEqual(Reflect.get(structuredContent, 'pages'), []);
+    });
   });
 });

@@ -13,6 +13,8 @@
 import type {
   ConsoleMessageDetail,
   ConsoleMessageSummary,
+  ImageData,
+  MatchedCssStyles,
   NetworkRequestDetail,
   NetworkRequestSummary,
   PageSummary,
@@ -22,6 +24,7 @@ import type {
 } from './index.js';
 
 export interface DevToolsSdkTools {
+  /** Loads and caches a memory heapsnapshot to identify and rank closure contexts holding dead captured fields—variables no remaining live closure can read. Scopes are ranked globally by the retained size of these dead values to provide a prioritizing heuristic, rather than an exact measure of reclaimable bytes. */
   analyze_heapsnapshot_contexts(args: {
     filePath: string;
     retainedSize?: string;
@@ -30,12 +33,14 @@ export interface DevToolsSdkTools {
     pageIdx?: number;
     pageSize?: number;
   }): Promise<ToolResultBase>;
+  /** Clicks on the provided element */
   click(args: {
     pageId?: number;
     uid: string;
     dblClick?: boolean;
     includeSnapshot?: boolean;
   }): Promise<ToolResultBase>;
+  /** Clicks at the provided coordinates */
   click_at(args: {
     pageId?: number;
     x: number;
@@ -43,10 +48,13 @@ export interface DevToolsSdkTools {
     dblClick?: boolean;
     includeSnapshot?: boolean;
   }): Promise<ToolResultBase>;
+  /** Closes a previously loaded and cached memory heapsnapshot, freeing its memory. */
   close_heapsnapshot(args: {filePath: string}): Promise<ToolResultBase>;
+  /** Closes the page by its index. The last open page cannot be closed. */
   close_page(args: {
     pageId: number;
   }): Promise<ToolResultBase & {pages?: PageSummary[]}>;
+  /** Loads and caches two memory heapsnapshots and returns the comparison. If classIndex is provided, returns detailed diff for that class, otherwise returns summary diff. */
   compare_heapsnapshots(args: {
     baseFilePath: string;
     currentFilePath: string;
@@ -55,6 +63,7 @@ export interface DevToolsSdkTools {
     pageIdx?: number;
     pageSize?: number;
   }): Promise<ToolResultBase>;
+  /** Adds a virtual WebAuthn authenticator to the page. Call this before the page calls navigator.credentials. It answers navigator.credentials.create() and get() and is removed when the page closes. Omitted parameters keep their current values. Changing protocol, transport, hasResidentKey or hasUserVerification replaces the authenticator and deletes its credentials. enabled=false ignores other parameters and removes all authenticators on the page. */
   configure_webauthn(args: {
     pageId?: number;
     enabled: boolean;
@@ -64,12 +73,14 @@ export interface DevToolsSdkTools {
     hasUserVerification?: boolean;
     isUserVerified?: boolean;
   }): Promise<ToolResultBase>;
+  /** Drag an element onto another element */
   drag(args: {
     pageId?: number;
     from_uid: string;
     to_uid: string;
     includeSnapshot?: boolean;
   }): Promise<ToolResultBase>;
+  /** Emulates various features on the target page. Each call replaces all emulation settings (except extraHttpHeaders), so pass all desired settings in a single call. */
   emulate(args?: {
     pageId?: number;
     networkConditions?:
@@ -84,6 +95,7 @@ export interface DevToolsSdkTools {
     viewport?: string;
     extraHttpHeaders?: string;
   }): Promise<ToolResultBase>;
+  /** Evaluate JavaScript inside the target page or service worker. The source can be provided inline or loaded from a local file. Returns the response as JSON, so returned values have to be JSON-serializable. */
   evaluate_script(args?: {
     pageId?: number;
     function?: string;
@@ -94,40 +106,52 @@ export interface DevToolsSdkTools {
     dialogAction?: string;
     waitForStableDom?: boolean;
     serviceWorkerId?: string;
-  }): Promise<ToolResultBase>;
+  }): Promise<ToolResultBase & {result?: unknown}>;
+  /** Executes a third-party developer tool exposed by the page. */
   execute_3p_developer_tool(args: {
     pageId?: number;
     toolName: string;
     params?: string;
   }): Promise<ToolResultBase>;
+  /** Executes a WebMCP tool exposed by the page (for debugging tools, use 'execute_3p_developer_tool'). */
   execute_webmcp_tool(args: {
     pageId?: number;
     toolName: string;
     input?: string;
   }): Promise<ToolResultBase>;
+  /** Type text into an input, text area or select an option from a <select> element. */
   fill(args: {
     pageId?: number;
     uid: string;
     value: string;
     includeSnapshot?: boolean;
   }): Promise<ToolResultBase>;
+  /** Fill out multiple form elements (inputs, selects, checkboxes, radios) at once. ALWAYS prefer this tool over multiple individual 'fill' or 'click' calls when interacting with forms. It is significantly faster, more reliable, and reduces turn count. Example: Fill username, password, and check "Remember Me" in one call. */
   fill_form(args: {
     pageId?: number;
     elements: Array<{uid: string; value: string}>;
     includeSnapshot?: boolean;
   }): Promise<ToolResultBase>;
+  /** Gets a console message by its ID. You can get all messages by calling list_console_messages. */
   get_console_message(args: {
     pageId?: number;
     msgid: number;
     serviceWorkerId?: string;
   }): Promise<ToolResultBase & {consoleMessage?: ConsoleMessageDetail}>;
+  /** Retrieve computed styles, matched CSS rules, inline styles (element.style), inherited styles, custom properties, and cascade wrappers (@layer, @media, @container, @scope) for an element identified by its UID. Computed styles for the target element itself (not its pseudo-elements) appears as the first entry, showing display, width, height, and properties from matched or inherited rules; pass computedProperties to include additional CSS properties in Computed styles. Matched CSS rules follow from highest to lowest cascade precedence and include source line numbers (e.g. index:196). Active (winning) declarations have no prefix tag, while (losing) overridden declarations are prefixed with [overloaded]. Declarations referencing custom properties via var() include their resolved token values as inline comments (e.g. color: var(--brand); /* #ff0000 * /). Computed styles shows final browser-computed longhand values. Treat the matched cascade and computed values as authoritative. Results are paginated (10 entries per page by default); use pageIdx to page through the remaining rules. Requires a UID from take_snapshot. */
   get_css_styles(args: {
     pageId?: number;
     uid: string;
     pageSize?: number;
     pageIdx?: number;
     computedProperties?: string[];
-  }): Promise<ToolResultBase>;
+  }): Promise<
+    ToolResultBase & {
+      matchedStyles?: MatchedCssStyles;
+      pagination?: PaginationInfo;
+    }
+  >;
+  /** Loads and caches a memory heapsnapshot and returns instances of a specific class with their IDs. */
   get_heapsnapshot_class_nodes(args: {
     filePath: string;
     id: number;
@@ -144,6 +168,7 @@ export interface DevToolsSdkTools {
     pageIdx?: number;
     pageSize?: number;
   }): Promise<ToolResultBase>;
+  /** Loads and caches a memory heapsnapshot and returns all available information including statistics, static data, and aggregated node information. Supports pagination for aggregates. */
   get_heapsnapshot_details(args: {
     filePath: string;
     filterName?:
@@ -159,11 +184,13 @@ export interface DevToolsSdkTools {
     pageIdx?: number;
     pageSize?: number;
   }): Promise<ToolResultBase>;
+  /** Loads and caches a memory heapsnapshot and returns the dominator chain for a specific node ID. This helps to identify which objects are keeping the target node alive. */
   get_heapsnapshot_dominators(args: {
     filePath: string;
     nodeId: number;
     maxNameLength?: number;
   }): Promise<ToolResultBase>;
+  /** Loads and caches a memory heapsnapshot and returns duplicate strings grouped by their value. */
   get_heapsnapshot_duplicate_strings(args: {
     filePath: string;
     maxNodeIds?: number;
@@ -171,6 +198,7 @@ export interface DevToolsSdkTools {
     pageSize?: number;
     maxNameLength?: number;
   }): Promise<ToolResultBase>;
+  /** Loads and caches a memory heapsnapshot and returns outgoing edges (references) for a specific node ID. */
   get_heapsnapshot_edges(args: {
     filePath: string;
     nodeId: number;
@@ -181,11 +209,13 @@ export interface DevToolsSdkTools {
     pageIdx?: number;
     pageSize?: number;
   }): Promise<ToolResultBase>;
+  /** Loads and caches a memory heapsnapshot and returns detailed information about a specific object by its node ID, including size, type, distance, and DOM detachedness. */
   get_heapsnapshot_object_details(args: {
     filePath: string;
     nodeId: number;
     maxNameLength?: number;
   }): Promise<ToolResultBase>;
+  /** Loads and caches a memory heapsnapshot and returns retainers for a specific node ID. */
   get_heapsnapshot_retainers(args: {
     filePath: string;
     nodeId: number;
@@ -193,6 +223,7 @@ export interface DevToolsSdkTools {
     pageIdx?: number;
     pageSize?: number;
   }): Promise<ToolResultBase>;
+  /** Loads and caches a memory heapsnapshot and returns retaining paths for a specific node ID. This helps to understand why a node is not being garbage collected. */
   get_heapsnapshot_retaining_paths(args: {
     filePath: string;
     nodeId: number;
@@ -201,10 +232,12 @@ export interface DevToolsSdkTools {
     maxSiblings?: number;
     maxNameLength?: number;
   }): Promise<ToolResultBase>;
+  /** Loads and caches a memory heapsnapshot and returns snapshot summary stats, including native contexts and their sizes, and retained by context summary. */
   get_heapsnapshot_summary(args: {
     filePath: string;
     maxNameLength?: number;
   }): Promise<ToolResultBase>;
+  /** Gets a network request by an optional reqid, if omitted returns the currently selected request in the DevTools Network panel. Useful for inspecting request headers (including 'Cookie') and response headers (including 'Set-Cookie' and directives). */
   get_network_request(args?: {
     pageId?: number;
     reqid?: number;
@@ -212,31 +245,40 @@ export interface DevToolsSdkTools {
     responseFilePath?: string;
     serviceWorkerId?: string;
   }): Promise<ToolResultBase & {networkRequest?: NetworkRequestDetail}>;
+  /** Returns the OS integration state (badge count and registered file handlers) for an installed web app, identified by its manifest ID. */
   get_os_app_state(args: {manifestId: string}): Promise<ToolResultBase>;
+  /** If a browser dialog was opened, use this command to handle it */
   handle_dialog(args: {
     pageId?: number;
     action: 'accept' | 'dismiss';
     promptText?: string;
   }): Promise<ToolResultBase & {pages?: PageSummary[]}>;
+  /** Hover over the provided element */
   hover(args: {
     pageId?: number;
     uid: string;
     includeSnapshot?: boolean;
   }): Promise<ToolResultBase>;
+  /** Installs a Chrome extension from the given path. */
   install_extension(args: {path: string}): Promise<ToolResultBase>;
+  /** Installs a Progressive Web App (PWA) identified by its manifest ID. This installs through the PWA CDP domain without a user gesture or install dialog. DevTools installs default to browser display mode. */
   install_pwa(args: {
     manifestId: string;
     installUrlOrBundleUrl: string;
     displayMode?: 'standalone' | 'browser';
   }): Promise<ToolResultBase>;
+  /** Launches an installed Progressive Web App using its saved display mode. Optionally opens a specific URL within the same app instead of the default start URL. */
   launch_pwa(args: {manifestId: string; url?: string}): Promise<ToolResultBase>;
+  /** Get Lighthouse scores, failing audits, and the DOM nodes they flag for accessibility, SEO, best practices, and agentic browsing. Full reports are saved to disk. This excludes performance. For performance audits, run performance_start_trace */
   lighthouse_audit(args?: {
     pageId?: number;
     mode?: 'navigation' | 'snapshot';
     device?: 'desktop' | 'mobile';
     outputDirPath?: string;
   }): Promise<ToolResultBase>;
+  /** Lists all third-party developer tools the page exposes for providing runtime information (including debugging WebMCP tools and tools exposed via the 'devtoolstooldiscovery' event). Third-party developer tools can be called via the 'execute_3p_developer_tool()' MCP tool. Alternatively, third-party developer tools exposed via the 'devtoolstooldiscovery' event can be executed by calling 'evaluate_script' and adding the following command to the script: `window.__dtmcp.executeTool(toolName, params)` This might be helpful when the third-party developer tools return non-serializable values or when composing third-party developer tools with additional functionality. */
   list_3p_developer_tools(args?: {pageId?: number}): Promise<ToolResultBase>;
+  /** List all console messages for the target page since the last navigation. This includes console messages originating from extensions content scripts. */
   list_console_messages(args?: {
     pageId?: number;
     pageSize?: number;
@@ -272,7 +314,9 @@ export interface DevToolsSdkTools {
       pagination?: PaginationInfo;
     }
   >;
+  /** Lists the unpacked Chrome extensions loaded in the browser. This includes their name, ID, version, and enabled status. Extensions installed from the Chrome Web Store are not included. */
   list_extensions(args?: Record<string, never>): Promise<ToolResultBase>;
+  /** Lists the most recent requests for the target page since the last navigation. With serviceWorkerId, lists the requests of that extension service worker instead. */
   list_network_requests(args?: {
     pageId?: number;
     pageSize?: number;
@@ -305,10 +349,13 @@ export interface DevToolsSdkTools {
       pagination?: PaginationInfo;
     }
   >;
+  /** Get a list of pages including extension service workers open in the browser. */
   list_pages(
     args?: Record<string, never>,
-  ): Promise<ToolResultBase & {pages?: PageSummary[]}>;
+  ): Promise<ToolResultBase & {pages: PageSummary[]}>;
+  /** Lists all WebMCP tools the page exposes (excluding debugging tools, which are exposed via 'list_3p_developer_tools'). */
   list_webmcp_tools(args?: {pageId?: number}): Promise<ToolResultBase>;
+  /** Inspect or update network mocks for a page. With no actions, list mocks matching the supplied filters, or all mocks when no filters are given. Providing abort (including false), allowOrigin, body, or upstream updates the exact route/resourceType pair; omitted actions keep existing settings. Remove and recreate a mock to clear its source or allowOrigin. An omitted route matches any URL. Other mocks are preserved. abort=true suppresses its response and allowOrigin header. The most recently updated matching mock wins and persists across navigations. Configure before navigating or reloading; inspection shows hit counts and replacement errors. allowOrigin requires a body or upstream source. Upstream responses use server-side GET/HEAD fetches. Changes are rejected during a performance trace. Mocks disable the page HTTP cache and intercept every request, affecting measurements. Service workers can bypass mocks. Use remove_network_mock to remove mocks. */
   mock_network(args?: {
     pageId?: number;
     route?: string;
@@ -336,6 +383,7 @@ export interface DevToolsSdkTools {
     body?: string;
     upstream?: string;
   }): Promise<ToolResultBase>;
+  /** Go to a URL, or back, forward, or reload. Use project URL if not specified otherwise. */
   navigate_page(args?: {
     pageId?: number;
     type?: 'url' | 'back' | 'forward' | 'reload';
@@ -351,17 +399,20 @@ export interface DevToolsSdkTools {
       sameDocument?: boolean;
     }
   >;
+  /** Open a new tab and load a URL. Use project URL if not specified otherwise. */
   new_page(args: {
     url: string;
     background?: boolean;
     isolatedContext?: string;
     timeout?: number;
   }): Promise<ToolResultBase & {pages?: PageSummary[]}>;
+  /** Provides more detailed information on a specific Performance Insight of an insight set that was highlighted in the results of a trace recording. */
   performance_analyze_insight(args: {
     pageId?: number;
     insightSetId: string;
     insightName: string;
   }): Promise<ToolResultBase>;
+  /** Start a performance trace on the target webpage. Use to find frontend performance issues, Core Web Vitals (LCP, INP, CLS), and improve page load speed. */
   performance_start_trace(args?: {
     pageId?: number;
     reload?: boolean;
@@ -369,15 +420,18 @@ export interface DevToolsSdkTools {
     ignoreCache?: boolean;
     filePath?: string;
   }): Promise<ToolResultBase>;
+  /** Stop the active performance trace recording on the target webpage. */
   performance_stop_trace(args?: {
     pageId?: number;
     filePath?: string;
   }): Promise<ToolResultBase>;
+  /** Press a key or key combination. Use this when other input methods like fill() cannot be used (e.g., keyboard shortcuts, navigation keys, or special key combinations). Note: On macOS, native <select> elements cannot be operated with ArrowDown/Enter via press_key; use fill() on the combobox or click() on the option instead. */
   press_key(args: {
     pageId?: number;
     key: string;
     includeSnapshot?: boolean;
   }): Promise<ToolResultBase>;
+  /** Loads and caches a memory heapsnapshot and queries objects matching specific filters (className, propertyName, nodeType, retainedSize, selfSize, isDetached, sortBy). */
   query_heapsnapshot_objects(args: {
     filePath: string;
     className?: string;
@@ -391,7 +445,9 @@ export interface DevToolsSdkTools {
     pageSize?: number;
     maxNameLength?: number;
   }): Promise<ToolResultBase>;
+  /** Reloads an unpacked Chrome extension by its ID. */
   reload_extension(args: {id: string}): Promise<ToolResultBase>;
+  /** Remove network mocks matching the supplied stored route and/or resource type. Route patterns are compared exactly, not applied as wildcards to other patterns. Omit both filters to remove all mocks for the page. Removing the last mock restores the HTTP cache and stops interception. Changes are rejected during a performance trace. */
   remove_network_mock(args?: {
     pageId?: number;
     route?: string;
@@ -415,28 +471,35 @@ export interface DevToolsSdkTools {
       | 'fedcm'
       | 'other';
   }): Promise<ToolResultBase>;
+  /** Requests the specified page dimensions. Chrome may enforce a minimum window size, so the resulting page dimensions can differ from the requested values. */
   resize_page(args: {
     pageId?: number;
     width: number;
     height: number;
   }): Promise<ToolResultBase & {pages?: PageSummary[]}>;
+  /** Starts recording a screencast (video) of the target page. */
   screencast_start(args?: {
     pageId?: number;
     filePath?: string;
   }): Promise<ToolResultBase>;
+  /** Stops the active screencast recording on the target page. */
   screencast_stop(args?: {pageId?: number}): Promise<ToolResultBase>;
+  /** Select a page as a context for future tool calls. */
   select_page(args: {
     pageId: number;
     bringToFront?: boolean;
   }): Promise<ToolResultBase & {pages?: PageSummary[]}>;
+  /** Set the complete set of logpoints of the selected page: logpoints not in the list are removed, new ones are added, and an empty list removes all. A logpoint logs expressions to the console every time a line executes, without pausing or changing the source, like logpoints in the DevTools Sources panel. Locations are script URLs or original source files resolved through source maps (not available with --no-source-maps; scripts in workers and out-of-process iframes are not supported). A location in a generated script moves to its original source line when a source map covers it, and locations on the same line become one logpoint with the last expression. Output appears in list_console_messages; an expression that throws produces an error message without text. Logpoints survive reloads and navigations until removed or the page is closed. The response lists the resulting logpoints and where they are bound. */
   set_logpoints(args: {
     pageId?: number;
     logpoints: string[];
   }): Promise<ToolResultBase>;
+  /** Capture a heap snapshot of the target page. Use to analyze the memory distribution of JavaScript objects and debug memory leaks. */
   take_heapsnapshot(args: {
     pageId?: number;
     filePath: string;
   }): Promise<ToolResultBase>;
+  /** Take a screenshot of the page or element. */
   take_screenshot(args?: {
     pageId?: number;
     format?: 'png' | 'jpeg' | 'webp';
@@ -445,7 +508,8 @@ export interface DevToolsSdkTools {
     fullPage?: boolean;
     omitBackground?: boolean;
     filePath?: string;
-  }): Promise<ToolResultBase>;
+  }): Promise<ToolResultBase & {images?: ImageData[]}>;
+  /** Take a text snapshot of the target page based on the a11y tree. The snapshot lists page elements along with a unique identifier (uid). Always use the latest snapshot. Prefer taking a snapshot over taking a screenshot. The snapshot indicates the element selected in the DevTools Elements panel (if any). */
   take_snapshot(args?: {
     pageId?: number;
     verbose?: boolean;
@@ -453,20 +517,26 @@ export interface DevToolsSdkTools {
   }): Promise<
     ToolResultBase & {snapshot?: SnapshotNode; snapshotFilePath?: string}
   >;
+  /** Triggers the default action of an extension by its ID. */
   trigger_extension_action(args: {id: string}): Promise<ToolResultBase>;
+  /** Type text using keyboard into a previously focused input */
   type_text(args: {
     pageId?: number;
     text: string;
     submitKey?: string;
   }): Promise<ToolResultBase>;
+  /** Uninstalls a Chrome extension by its ID. */
   uninstall_extension(args: {id: string}): Promise<ToolResultBase>;
+  /** Uninstalls a Progressive Web App identified by its manifest ID and closes any open app windows. */
   uninstall_pwa(args: {manifestId: string}): Promise<ToolResultBase>;
+  /** Upload a file through a provided element. */
   upload_file(args: {
     pageId?: number;
     uid: string;
     filePaths: string[];
     includeSnapshot?: boolean;
   }): Promise<ToolResultBase>;
+  /** Wait for the specified text to appear on the selected page. By default, hidden text is also matched. Set visible to true to wait until the matched text is visible. */
   wait_for(args: {
     pageId?: number;
     text: string[];

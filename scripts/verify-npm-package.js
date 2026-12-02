@@ -23,6 +23,7 @@ function verifyPackageContents() {
       'out/Default/gen/src/sdk/index.js',
       'out/Default/gen/src/sdk/index.d.ts',
       'out/Default/gen/src/sdk/tools.d.ts',
+      'skills/chrome-devtools-sdk/SKILL.md',
       'out/Default/gen/src/bin/chrome-devtools-mcp.js',
       'out/Default/gen/src/bin/chrome-devtools.js',
       'out/Default/gen/src/third_party/index.js',

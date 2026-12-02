@@ -15,11 +15,42 @@ import type {DevToolsSdkTools} from './tools.js';
 
 export type {DevToolsSdkTools} from './tools.js';
 
+export interface ImageData {
+  data: string;
+  mimeType: string;
+}
+
+export interface CssProperty {
+  name: string;
+  value: string;
+  resolvedValue?: string;
+  status: 'active' | 'overloaded' | 'invalid' | 'disabled';
+  important?: boolean;
+}
+
+export interface CssStyleRule {
+  type: string;
+  selector?: string;
+  source?: string;
+  isUserAgent?: boolean;
+  properties?: CssProperty[] | Record<string, string>;
+  [key: string]: unknown;
+}
+
+export interface MatchedCssStyles {
+  element: {
+    uid: string;
+    selector: string;
+  };
+  rules: CssStyleRule[];
+}
+
 export interface ToolResultBase {
   text: string;
   message?: string;
   reconnected?: boolean;
   errorMessage?: string;
+  images?: ImageData[];
   [key: string]: unknown;
 }
 
@@ -207,6 +238,34 @@ export function findUid(
   return null;
 }
 
+function parseEvaluateScriptResult(text: string): {
+  hasResult: boolean;
+  value: unknown;
+} {
+  const match = text.match(
+    /(?:^|\n)Script ran on page and returned:\n```json\n([\s\S]*?)\n```(?:\n|$)/,
+  );
+  if (!match) {
+    return {hasResult: false, value: undefined};
+  }
+  const raw = match[1];
+  if (raw === 'undefined') {
+    return {hasResult: true, value: undefined};
+  }
+  try {
+    return {hasResult: true, value: JSON.parse(raw)};
+  } catch {
+    return {hasResult: false, value: undefined};
+  }
+}
+
+function isMissingPageError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return /No page found|selected page has been closed|Page \d+ is closed/i.test(
+    msg,
+  );
+}
+
 function extractPages(
   structured: Record<string, unknown>,
 ): Array<{id: number; selected: boolean}> {
@@ -231,6 +290,9 @@ export async function attachDevTools(
   options: AttachDevToolsOptions = {},
 ): Promise<DevToolsClient> {
   const {autoSelectPage = true, serverOptions, ...directOptions} = options;
+  const isAttaching = Boolean(
+    options.browserUrl || options.wsEndpoint || options.autoConnect,
+  );
   const cliArgs: Partial<ParsedArguments> = {
     experimentalStructuredContent: true,
     usageStatistics: false,
@@ -249,11 +311,16 @@ export async function attachDevTools(
     suppressUsageStatisticsNotice: true,
   });
   const browserManager = new BrowserManager(config);
-  const server = await McpServer.from(config, {browserManager});
+  const server = await McpServer.from(config, {
+    browserManager,
+    autoInitNewPages: isAttaching && autoSelectPage,
+  });
 
   const tools = createTools(config.resolved).filter(tool => !isSlimTool(tool));
-  const pageScopedTools = new Set(
-    tools.filter(isPageScopedTool).map(tool => tool.name),
+  const autoPageIdTools = new Set(
+    tools
+      .filter(tool => isPageScopedTool(tool) || tool.name === 'evaluate_script')
+      .map(tool => tool.name),
   );
 
   let selectedPageId: number | undefined;
@@ -270,19 +337,52 @@ export async function attachDevTools(
     if (result.isError) {
       throw new Error(`${name} failed: ${text}`);
     }
+    const images: ImageData[] = [];
+    for (const item of result.content) {
+      if (
+        item.type === 'image' &&
+        typeof item.data === 'string' &&
+        typeof item.mimeType === 'string'
+      ) {
+        images.push({data: item.data, mimeType: item.mimeType});
+      }
+    }
     const structured = isRecord(result.structuredContent)
       ? result.structuredContent
       : {};
-    const activePage = extractPages(structured).find(page => page.selected);
+    const hasPagesField = Array.isArray(structured['pages']);
+    const pages = extractPages(structured);
+    const activePage = pages.find(page => page.selected);
     if (activePage) {
       selectedPageId = activePage.id;
+    } else if (hasPagesField && pages.length === 0) {
+      selectedPageId = undefined;
     } else if (
       name === 'select_page' &&
       typeof rawArgs['pageId'] === 'number'
     ) {
       selectedPageId = rawArgs['pageId'];
     }
-    return {...structured, text};
+    const out: ToolResultBase = {...structured, text};
+    if (name === 'list_pages' && !Array.isArray(out['pages'])) {
+      out['pages'] = [];
+    }
+    if (images.length > 0) {
+      out.images = images;
+    }
+    if (name === 'evaluate_script' && !('result' in out)) {
+      const parsed = parseEvaluateScriptResult(text);
+      if (parsed.hasResult) {
+        out['result'] = parsed.value;
+      }
+    }
+    return out;
+  }
+
+  async function refreshSelectedPageId(): Promise<number | undefined> {
+    const pages = extractPages(await callRaw('list_pages', {}));
+    selectedPageId = (pages.find(p => p.selected) ?? pages.at(-1))?.id;
+    return selectedPageId;
   }
 
   async function invoke<T extends ToolResultBase = ToolResultBase>(
@@ -297,25 +397,39 @@ export async function attachDevTools(
         }
       }
     }
-    if (
+    const shouldAutoPageId =
       config.resolved.pageIdRouting &&
-      pageScopedTools.has(name) &&
-      effectiveArgs['pageId'] === undefined
-    ) {
+      autoPageIdTools.has(name) &&
+      effectiveArgs['pageId'] === undefined &&
+      effectiveArgs['serviceWorkerId'] === undefined;
+
+    if (shouldAutoPageId) {
       if (selectedPageId === undefined) {
-        const pages = extractPages(await callRaw('list_pages', {}));
-        selectedPageId = (pages.find(p => p.selected) ?? pages.at(-1))?.id;
+        await refreshSelectedPageId();
       }
-      if (selectedPageId !== undefined) {
-        effectiveArgs['pageId'] = selectedPageId;
+      if (selectedPageId === undefined) {
+        throw new Error(
+          `No open page found for ${name}. Open a page first (for example via browser.newPage() or cd4a.new_page({url})).`,
+        );
       }
+      effectiveArgs['pageId'] = selectedPageId;
     }
-    return (await callRaw(name, effectiveArgs)) as T;
+
+    try {
+      return (await callRaw(name, effectiveArgs)) as T;
+    } catch (err) {
+      if (shouldAutoPageId && isMissingPageError(err)) {
+        const previousPageId = effectiveArgs['pageId'];
+        const nextPageId = await refreshSelectedPageId();
+        if (nextPageId !== undefined && nextPageId !== previousPageId) {
+          effectiveArgs['pageId'] = nextPageId;
+          return (await callRaw(name, effectiveArgs)) as T;
+        }
+      }
+      throw err;
+    }
   }
 
-  const isAttaching = Boolean(
-    options.browserUrl || options.wsEndpoint || options.autoConnect,
-  );
   if (isAttaching && autoSelectPage) {
     try {
       const targetPage = extractPages(await callRaw('list_pages', {})).at(-1);

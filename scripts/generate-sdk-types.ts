@@ -35,7 +35,7 @@ interface JsonSchema {
 
 const PAGES_RESULT = 'ToolResultBase & {pages?: PageSummary[]}';
 const TOOL_RESULTS: Record<string, string> = {
-  list_pages: PAGES_RESULT,
+  list_pages: 'ToolResultBase & {pages: PageSummary[]}',
   select_page: PAGES_RESULT,
   new_page: PAGES_RESULT,
   close_page: PAGES_RESULT,
@@ -43,6 +43,9 @@ const TOOL_RESULTS: Record<string, string> = {
   handle_dialog: PAGES_RESULT,
   navigate_page:
     'ToolResultBase & {pages?: PageSummary[]; navigatedToUrl?: string; sameDocument?: boolean}',
+  evaluate_script: 'ToolResultBase & {result?: unknown}',
+  get_css_styles:
+    'ToolResultBase & {matchedStyles?: MatchedCssStyles; pagination?: PaginationInfo}',
   list_network_requests:
     'ToolResultBase & {networkRequests: NetworkRequestSummary[]; pagination?: PaginationInfo}',
   get_network_request:
@@ -51,6 +54,7 @@ const TOOL_RESULTS: Record<string, string> = {
     'ToolResultBase & {consoleMessages: ConsoleMessageSummary[]; pagination?: PaginationInfo}',
   get_console_message:
     'ToolResultBase & {consoleMessage?: ConsoleMessageDetail}',
+  take_screenshot: 'ToolResultBase & {images?: ImageData[]}',
   take_snapshot:
     'ToolResultBase & {snapshot?: SnapshotNode; snapshotFilePath?: string}',
 };
@@ -120,6 +124,14 @@ function toTs(schema: JsonSchema): string {
   }
 }
 
+function formatJsDoc(description: string): string {
+  const normalized = description
+    .replace(/\*\//g, '* /')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return normalized ? `  /** ${normalized} */\n` : '';
+}
+
 function generateSdkTypes(): void {
   const defaults = ServerConfig.applyDefaults(
     {
@@ -148,7 +160,7 @@ function generateSdkTypes(): void {
       unrepresentable: 'any',
     }) as JsonSchema;
     const required = new Set(schema.required ?? []);
-    if (isPageScopedTool(tool)) {
+    if (isPageScopedTool(tool) || tool.name === 'evaluate_script') {
       required.delete('pageId');
     }
     const entries = Object.entries(schema.properties ?? {});
@@ -159,7 +171,9 @@ function generateSdkTypes(): void {
         : toTs({...schema, required: [...required]});
     const param = `args${hasRequired ? '' : '?'}: ${argsType}`;
     const result = TOOL_RESULTS[tool.name] ?? 'ToolResultBase';
-    methods.push(`  ${tool.name}(${param}): Promise<${result}>;`);
+    methods.push(
+      `${formatJsDoc(tool.description)}  ${tool.name}(${param}): Promise<${result}>;`,
+    );
   }
 
   const content = `/**
@@ -177,6 +191,8 @@ function generateSdkTypes(): void {
 import type {
   ConsoleMessageDetail,
   ConsoleMessageSummary,
+  ImageData,
+  MatchedCssStyles,
   NetworkRequestDetail,
   NetworkRequestSummary,
   PageSummary,
