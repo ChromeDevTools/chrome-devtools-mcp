@@ -148,7 +148,7 @@ export class WaitForHelper {
         actionToTake = options?.handleDialog;
       }
 
-      if (actionToTake) {
+      if (actionToTake !== undefined) {
         this.#dialogHandled = true;
         if (actionToTake === 'dismiss') {
           void dialog.dismiss();
