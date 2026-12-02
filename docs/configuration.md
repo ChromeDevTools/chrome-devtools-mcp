@@ -162,7 +162,7 @@ The Chrome DevTools MCP server supports the following configuration option:
   - **Type:** string
 
 - **`--downloadsDir`/ `--downloads-dir`**
-  Directory where Chrome saves downloaded files without a save prompt. Created when the browser starts if missing. Refused if the path exists and is not a directory. Applied with Puppeteer downloadBehavior to the default browser context on launch or connect, and to isolated contexts this server creates. Omit to keep Chrome's default prompt and location.
+  Directory where Chrome saves downloaded files without a save prompt. Created with owner-only permissions when the browser starts if missing. Refused if the path is not a directory, is a symbolic link, is not owned by the current user, or is accessible by group or others. Applied with Puppeteer downloadBehavior to the default browser context on launch or connect, and to isolated contexts this server creates. Omit to keep Chrome's default prompt and location.
   - **Type:** string
 
 - **`--pageIdRouting`/ `--page-id-routing`**

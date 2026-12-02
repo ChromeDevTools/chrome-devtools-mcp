@@ -6,13 +6,15 @@
 
 import fs from 'node:fs';
 
+import {assertSecureRuntimeDir} from '../daemon/utils.js';
 import type {DownloadBehavior} from '../third_party/browser.js';
 
 /**
- * Returns the Puppeteer download behavior for `--downloadsDir`, creating the
- * directory if it is missing, or `undefined` to keep Chrome's default
- * behavior. Throws if the path cannot be created as a directory, for example
- * because a file exists at the path.
+ * Returns the Puppeteer download behavior for `--downloadsDir`, or
+ * `undefined` to keep Chrome's default behavior. A missing directory is
+ * created readable only by the current user. Throws if the path cannot be
+ * created as a directory, or if it is a symbolic link, is owned by another
+ * user, or is accessible by group or others.
  */
 export function downloadBehaviorFor(
   downloadsDir: string | undefined,
@@ -21,7 +23,7 @@ export function downloadBehaviorFor(
     return undefined;
   }
   try {
-    fs.mkdirSync(downloadsDir, {recursive: true});
+    fs.mkdirSync(downloadsDir, {recursive: true, mode: 0o700});
   } catch (err) {
     const code =
       err instanceof Error && 'code' in err ? String(err.code) : 'unknown';
@@ -30,5 +32,6 @@ export function downloadBehaviorFor(
       {cause: err},
     );
   }
+  assertSecureRuntimeDir(downloadsDir);
   return {policy: 'allow', downloadPath: downloadsDir};
 }

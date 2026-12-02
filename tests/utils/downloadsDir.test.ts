@@ -7,6 +7,7 @@
 import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
+import process from 'node:process';
 import {describe, it} from 'node:test';
 
 import {downloadBehaviorFor} from '../../src/utils/downloadsDir.js';
@@ -33,6 +34,34 @@ describe('downloadsDir', () => {
       /Invalid downloadsDir .*\. Could not create the directory \(EEXIST\)\./,
     );
   });
+
+  it(
+    'creates a missing directory readable only by the current user',
+    {
+      skip: process.platform === 'win32',
+    },
+    () => {
+      using dir = createTempDir('downloads-dir-');
+      const nested = path.join(dir.path, 'downloads');
+      downloadBehaviorFor(nested);
+      assert.strictEqual(fs.statSync(nested).mode & 0o777, 0o700);
+    },
+  );
+
+  it(
+    'refuses a directory accessible by group or others',
+    {
+      skip: process.platform === 'win32',
+    },
+    () => {
+      using dir = createTempDir('downloads-dir-');
+      fs.chmodSync(dir.path, 0o755);
+      assert.throws(
+        () => downloadBehaviorFor(dir.path),
+        /has insecure permissions/,
+      );
+    },
+  );
 
   it('returns no download behavior when downloadsDir is unset', () => {
     assert.strictEqual(downloadBehaviorFor(undefined), undefined);
