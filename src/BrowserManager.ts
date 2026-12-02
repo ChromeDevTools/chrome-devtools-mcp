@@ -403,8 +403,9 @@ export class BrowserManager {
       if (this.#options.logFile) {
         // FIXME: we are probably subscribing too late to catch startup logs. We
         // should expose the process earlier or expose the getRecentLogs() getter.
-        browser.process()?.stderr?.pipe(this.#options.logFile);
-        browser.process()?.stdout?.pipe(this.#options.logFile);
+        // The log file outlives the browser, so a browser exit must not end it.
+        browser.process()?.stderr?.pipe(this.#options.logFile, {end: false});
+        browser.process()?.stdout?.pipe(this.#options.logFile, {end: false});
       }
       if (viewport) {
         const [page] = await browser.pages();
