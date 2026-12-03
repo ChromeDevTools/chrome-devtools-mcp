@@ -28,7 +28,8 @@ function isLayoutOnlyNode(node: SerializedAXNode): boolean {
 
 async function findDescendantNodes(
   page: McpPage,
-  backendNodeId?: number,
+  backendNodeId: number | undefined,
+  source: 'selector' | 'extraHandle',
 ): Promise<Set<number>> {
   const descendantIds = new Set<number>();
   if (!backendNodeId) {
@@ -53,13 +54,18 @@ async function findDescendantNodes(
         for (const child of node.children ?? []) {
           collect(child);
         }
-        for (const shadow of node.shadowRoots ?? []) {
-          collect(shadow);
+        if (source === 'selector') {
+          for (const shadow of node.shadowRoots ?? []) {
+            collect(shadow);
+          }
         }
       };
       collect(node);
     }
   } catch (e) {
+    if (source === 'selector') {
+      throw e;
+    }
     logger?.(
       `Failed to collect descendants for backend node ${backendNodeId}`,
       e,
@@ -196,8 +202,9 @@ export class TextSnapshot {
     );
 
     let outputRoot = rootNodeWithId;
-    if (root) {
-      const backendNodeId = await root.backendNodeId();
+    const backendNodeId = await root?.backendNodeId();
+    let descendants: Set<number> | undefined;
+    if (backendNodeId !== undefined) {
       const selected = idToNode
         .values()
         .find(
@@ -210,13 +217,18 @@ export class TextSnapshot {
         outputRoot = selected;
       } else {
         // Compact trees can promote several children past an uninteresting container.
-        const descendants = await findDescendantNodes(page, backendNodeId);
+        descendants = await findDescendantNodes(
+          page,
+          backendNodeId,
+          'selector',
+        );
+        const scopedIds = descendants;
         const children: TextSnapshotNode[] = [];
         const collect = (node: TextSnapshotNode): void => {
           if (node !== rootNodeWithId && node.role === 'RootWebArea') {
             return;
           }
-          if (node.backendNodeId && descendants.has(node.backendNodeId)) {
+          if (node.backendNodeId && scopedIds.has(node.backendNodeId)) {
             children.push(node);
             return;
           }
@@ -248,11 +260,27 @@ export class TextSnapshot {
 
     const data = options.devtoolsData ?? (await page.getDevToolsData());
     if (data?.cdpBackendNodeId) {
-      snapshot.selectedElementUid = snapshot.resolveCdpElementId(
-        data.cdpBackendNodeId,
-      );
-      snapshot.hasSelectedElement =
-        !root || Boolean(snapshot.selectedElementUid);
+      const selectedId = data.cdpBackendNodeId;
+      const uid = snapshot.resolveCdpElementId(selectedId);
+      if (backendNodeId === undefined) {
+        snapshot.hasSelectedElement = true;
+        snapshot.selectedElementUid = uid;
+      } else if (uid) {
+        const containsUid = (node: TextSnapshotNode): boolean =>
+          node.id === uid || node.children.some(containsUid);
+        if (containsUid(outputRoot)) {
+          snapshot.hasSelectedElement = true;
+          snapshot.selectedElementUid = uid;
+        }
+      } else if (!verbose) {
+        descendants ??= await findDescendantNodes(
+          page,
+          backendNodeId,
+          'selector',
+        );
+        snapshot.hasSelectedElement =
+          selectedId === backendNodeId || descendants.has(selectedId);
+      }
     }
 
     // Clean up unique IDs that we did not see anymore.
@@ -271,18 +299,9 @@ export class TextSnapshot {
       return;
     }
     // TODO: index by backendNodeId instead.
-    const queue = [this.root];
-    let current = queue.pop();
-    while (current) {
-      if (current.backendNodeId === cdpBackendNodeId) {
-        return current.id;
-      }
-      for (const child of current.children) {
-        queue.push(child);
-      }
-      current = queue.pop();
-    }
-    return;
+    return this.idToNode
+      .values()
+      .find(node => node.backendNodeId === cdpBackendNodeId)?.id;
   }
 
   // ExtraHandles represent DOM nodes which might not be part of the accessibility tree, e.g. DOM nodes
@@ -414,6 +433,7 @@ export class TextSnapshot {
       const descendantIds = await findDescendantNodes(
         page,
         extraNode.backendNodeId,
+        'extraHandle',
       );
       reorgInfo.push({extraNode, attachTarget, descendantIds});
     }

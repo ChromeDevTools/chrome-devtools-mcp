@@ -75,6 +75,7 @@ describe('TextSnapshot', () => {
       createMockAXNode('RootWebArea', {
         loaderId: '1',
         children: [
+          createMockAXNode('button', {backendNodeId: 2}),
           createMockAXNode('navigation', {backendNodeId: 1, loaderId: '1'}),
         ],
       }),
@@ -82,17 +83,83 @@ describe('TextSnapshot', () => {
 
     const snapshot = await TextSnapshot.create(page, {
       selector: '#main-nav',
-      verbose: true,
+      verbose: false,
       devtoolsData: {cdpBackendNodeId: 2},
     });
 
     sinon.assert.calledOnceWithExactly(page.pptrPage.accessibility.snapshot, {
       includeIframes: true,
-      interestingOnly: false,
+      interestingOnly: true,
     });
-    assert.strictEqual(snapshot.verbose, true);
+    assert.ok(snapshot.resolveCdpElementId(2));
+    assert.strictEqual(snapshot.verbose, false);
     assert.strictEqual(snapshot.hasSelectedElement, false);
     assert.strictEqual(snapshot.selectedElementUid, undefined);
+  });
+
+  describe('when the selector container is pruned', () => {
+    function setup() {
+      const page = createMockMcpPage();
+      page.uniqueBackendNodeIdToMcpId = new Map();
+      page.extraHandles = [];
+      const {handle} = createMockElementHandle();
+      handle.backendNodeId.resolves(1);
+      page.pptrPage.$.resolves(handle);
+      page.pptrPage.accessibility.snapshot.resolves(
+        createMockAXNode('RootWebArea', {
+          children: [2, 3, 4].map(backendNodeId =>
+            createMockAXNode('button', {backendNodeId}),
+          ),
+        }),
+      );
+      return page;
+    }
+
+    it('groups promoted children and suggests verbose mode for a pruned selection inside the subtree', async () => {
+      const page = setup();
+      page.pptrPage.cdpSession.send.resolves({
+        node: {
+          backendNodeId: 1,
+          children: [{backendNodeId: 2}],
+          shadowRoots: [{backendNodeId: 5, children: [{backendNodeId: 3}]}],
+        },
+      });
+      const snapshot = await TextSnapshot.create(page, {
+        selector: '#container',
+        devtoolsData: {cdpBackendNodeId: 5},
+      });
+      assert.strictEqual(snapshot.root.role, 'generic');
+      assert.deepStrictEqual(
+        snapshot.root.children.map(node => node.backendNodeId),
+        [2, 3],
+      );
+      assert.strictEqual(snapshot.hasSelectedElement, true);
+      assert.strictEqual(snapshot.selectedElementUid, undefined);
+      sinon.assert.calledOnceWithExactly(
+        page.pptrPage.cdpSession.send,
+        'DOM.describeNode',
+        {backendNodeId: 1, depth: -1, pierce: true},
+      );
+    });
+
+    it('reports no accessibility nodes for a selector with no exposed descendants', async () => {
+      const page = setup();
+      page.pptrPage.cdpSession.send.resolves({node: {backendNodeId: 1}});
+      await assert.rejects(
+        TextSnapshot.create(page, {selector: '#container'}),
+        /No accessibility nodes for selector "#container"/,
+      );
+    });
+
+    it('propagates DOM.describeNode failures for the selector', async () => {
+      const page = setup();
+      const error = new Error('Target closed');
+      page.pptrPage.cdpSession.send.rejects(error);
+      await assert.rejects(
+        TextSnapshot.create(page, {selector: '#container'}),
+        error,
+      );
+    });
   });
 
   it('rejects a missing selector without taking a full-page snapshot', async () => {
@@ -309,7 +376,7 @@ describe('TextSnapshot', () => {
       assert.match(output, /Sibling/);
       assert.match(output, /Inside/);
       assert.doesNotMatch(output, /Outside/);
-      assert.strictEqual(snapshot.resolveCdpElementId(outsideId), undefined);
+      assert.ok(snapshot.resolveCdpElementId(outsideId));
       assert.ok(snapshot.resolveCdpElementId(insideId));
       assert.deepStrictEqual(page.extraHandles, [outside, inside]);
       assert.strictEqual(await outside.evaluate(el => el.id), 'outside');
