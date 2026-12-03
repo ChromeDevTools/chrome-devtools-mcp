@@ -1,5 +1,33 @@
 # Changelog
 
+## [1.16.0](https://github.com/ChromeDevTools/chrome-devtools-mcp/compare/chrome-devtools-mcp-v1.15.0...chrome-devtools-mcp-v1.16.0) (2026-12-03)
+
+
+### 🎉 Features
+
+* **cli:** add --rpc-timeout; tool --timeout no longer extends the CLI wait ([#3639](https://github.com/ChromeDevTools/chrome-devtools-mcp/issues/3639)) ([cd7e0cc](https://github.com/ChromeDevTools/chrome-devtools-mcp/commit/cd7e0cc2a81644e08ee75ee8575d7ebd02eed92e))
+* support element-scoped accessibility snapshots ([#3506](https://github.com/ChromeDevTools/chrome-devtools-mcp/issues/3506)) ([f1b1719](https://github.com/ChromeDevTools/chrome-devtools-mcp/commit/f1b1719a52e894bef95fae48b39da8a70d1a2660))
+
+
+### 🛠️ Fixes
+
+* accept blank prompt responses in evaluate_script ([#3705](https://github.com/ChromeDevTools/chrome-devtools-mcp/issues/3705)) ([0af7a5e](https://github.com/ChromeDevTools/chrome-devtools-mcp/commit/0af7a5ef2559835dc7d356a35177321f6f24ca7a))
+* **browser:** keep the log file open when Chrome exits ([#3687](https://github.com/ChromeDevTools/chrome-devtools-mcp/issues/3687)) ([e71a47d](https://github.com/ChromeDevTools/chrome-devtools-mcp/commit/e71a47dade04344cf01d57235a9c7066a5a83638))
+* **extensions:** clear the deadline timer and report timeouts honestly ([#3611](https://github.com/ChromeDevTools/chrome-devtools-mcp/issues/3611)) ([8b1b4a0](https://github.com/ChromeDevTools/chrome-devtools-mcp/commit/8b1b4a00cbc569b57f055f3824cc84bea0b1c57a))
+* settle cancelled evaluate_script calls ([#3575](https://github.com/ChromeDevTools/chrome-devtools-mcp/issues/3575)) ([2686381](https://github.com/ChromeDevTools/chrome-devtools-mcp/commit/26863813e5cea1eff7f4e12a04596ec8de22eaf3))
+* use dedicated navigation events to detect new documents ([#3686](https://github.com/ChromeDevTools/chrome-devtools-mcp/issues/3686)) ([935322d](https://github.com/ChromeDevTools/chrome-devtools-mcp/commit/935322d4f5330811667b5393fa8137ccb8cbcb9d))
+
+
+### 📄 Documentation
+
+* fix Built-in AI testing recipe for Chrome and Chrome for Testing ([#3696](https://github.com/ChromeDevTools/chrome-devtools-mcp/issues/3696)) ([7f09037](https://github.com/ChromeDevTools/chrome-devtools-mcp/commit/7f09037d5878efae23335bea813661ca95cb210e))
+
+
+### 🏗️ Refactor
+
+* create timeout errors lazily in raceWithTimeout ([#3712](https://github.com/ChromeDevTools/chrome-devtools-mcp/issues/3712)) ([ad794fa](https://github.com/ChromeDevTools/chrome-devtools-mcp/commit/ad794fac5d31830512eeaccb1b4ca85c64c76da5))
+* remove Puppeteer &lt; 26 target subtype compatibility code ([#3701](https://github.com/ChromeDevTools/chrome-devtools-mcp/issues/3701)) ([0406333](https://github.com/ChromeDevTools/chrome-devtools-mcp/commit/0406333b9aa978d52cf716028c64c1ee2715622f))
+
 ## [1.15.0](https://github.com/ChromeDevTools/chrome-devtools-mcp/compare/chrome-devtools-mcp-v1.14.0...chrome-devtools-mcp-v1.15.0) (2026-12-02)
 
 
