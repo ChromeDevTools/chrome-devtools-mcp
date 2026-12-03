@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.15.1](https://github.com/ChromeDevTools/chrome-devtools-mcp/compare/chrome-devtools-mcp-v1.15.0...chrome-devtools-mcp-v1.15.1) (2026-12-03)
+
+
+### 🛠️ Fixes
+
+* accept blank prompt responses in evaluate_script ([#3705](https://github.com/ChromeDevTools/chrome-devtools-mcp/issues/3705)) ([0af7a5e](https://github.com/ChromeDevTools/chrome-devtools-mcp/commit/0af7a5ef2559835dc7d356a35177321f6f24ca7a))
+* **browser:** keep the log file open when Chrome exits ([#3687](https://github.com/ChromeDevTools/chrome-devtools-mcp/issues/3687)) ([e71a47d](https://github.com/ChromeDevTools/chrome-devtools-mcp/commit/e71a47dade04344cf01d57235a9c7066a5a83638))
+
+
+### 📄 Documentation
+
+* fix Built-in AI testing recipe for Chrome and Chrome for Testing ([#3696](https://github.com/ChromeDevTools/chrome-devtools-mcp/issues/3696)) ([7f09037](https://github.com/ChromeDevTools/chrome-devtools-mcp/commit/7f09037d5878efae23335bea813661ca95cb210e))
+
+
+### 🏗️ Refactor
+
+* remove Puppeteer &lt; 26 target subtype compatibility code ([#3701](https://github.com/ChromeDevTools/chrome-devtools-mcp/issues/3701)) ([0406333](https://github.com/ChromeDevTools/chrome-devtools-mcp/commit/0406333b9aa978d52cf716028c64c1ee2715622f))
+
 ## [1.15.0](https://github.com/ChromeDevTools/chrome-devtools-mcp/compare/chrome-devtools-mcp-v1.14.0...chrome-devtools-mcp-v1.15.0) (2026-12-02)
 
 
