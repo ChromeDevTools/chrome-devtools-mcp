@@ -24,11 +24,20 @@ import {
   verifyDaemonVersion,
 } from './client.js';
 import type {DaemonStatusResult} from './types.js';
-import {assertValidSessionId, isDaemonRunning, serializeArgs} from './utils.js';
+import {
+  assertValidSessionId,
+  getDefaultSessionId,
+  isDaemonRunning,
+  serializeArgs,
+  SESSION_ID_ENV_VAR,
+} from './utils.js';
 import {yargs} from '../third_party/cli.js';
 import type {CallToolResult} from '../third_party/index.js';
 import {logDisclaimers} from '../utils/disclaimers.js';
-import {stripTerminalEscapes} from '../utils/logger.js';
+import {
+  redactDaemonArgsForLogging,
+  stripTerminalEscapes,
+} from '../utils/logger.js';
 import {VERSION} from '../version.js';
 
 const DEFAULT_CLI_ARGS = ['--viaCli'];
@@ -97,7 +106,9 @@ export async function runCli(
   const {argv: cliArgs, restore: restoreLiteralArg} = shieldLiteralArgs(
     rawArgs,
     commandName => {
-      const commandDef = commands[commandName];
+      const commandDef = Object.hasOwn(commands, commandName)
+        ? commands[commandName]
+        : undefined;
       return commandDef ? getCommandArgSpec(commandDef.args) : undefined;
     },
   );
@@ -113,9 +124,10 @@ export async function runCli(
     )
     .option('sessionId', {
       type: 'string',
-      description: 'Session ID for daemon scoping',
-      default: env.CD4A_INTERNAL_DAEMON_SESSION_ID || '',
-      hidden: true,
+      description:
+        'Use a separate daemon, browser and tabs for this ID. Use hex digits and dashes, for example a UUID. Commands without an ID share one default daemon. Pass the same ID to start, status, stop and every tool command.',
+      default: getDefaultSessionId(env),
+      defaultDescription: `$${SESSION_ID_ENV_VAR}`,
       coerce: (sessionId: string) => {
         assertValidSessionId(sessionId);
         return sessionId;
@@ -172,6 +184,22 @@ export async function runCli(
     y =>
       y
         .options(getCliOptions())
+        .requiresArg('filesystemRoot')
+        .check(argv => {
+          const roots = argv.filesystemRoot;
+          if (
+            Array.isArray(roots) &&
+            (roots.length === 0 ||
+              roots.some(
+                root => typeof root === 'string' && root.trim() === '',
+              ))
+          ) {
+            throw new Error(
+              'Invalid --filesystemRoot: at least one non-empty path is required.',
+            );
+          }
+          return true;
+        })
         .example(
           '$0 start --browserUrl http://localhost:9222',
           'Start the server connecting to an existing browser',
@@ -201,7 +229,10 @@ export async function runCli(
           console.log(
             `pid=${data.pid} socket=${data.socketPath} start-date=${data.startDate} version=${data.version}`,
           );
-          console.log(`args=${JSON.stringify(data.args)}`);
+          const redactedArgs = Array.isArray(data.args)
+            ? redactDaemonArgsForLogging(data.args)
+            : [];
+          console.log(`args=${JSON.stringify(redactedArgs)}`);
           if (data.version !== VERSION) {
             console.warn(
               `Warning: Daemon server version (${data.version}) does not match CLI version (${VERSION}). Run 'chrome-devtools start' to update and restart the daemon.`,
@@ -273,8 +304,10 @@ export async function runCli(
             sessionId,
           );
 
+          let toolFailed = false;
           if (response.success) {
             const toolResult: CallToolResult = JSON.parse(response.result);
+            toolFailed = toolResult.isError === true;
             const outputFormat =
               argv['output-format'] === 'json' ? 'json' : 'md';
             console.log(
@@ -294,7 +327,7 @@ export async function runCli(
             console.warn(versionWarning);
           }
 
-          if (!response.success) {
+          if (!response.success || toolFailed) {
             exitCode = 1;
           }
         } catch (error) {

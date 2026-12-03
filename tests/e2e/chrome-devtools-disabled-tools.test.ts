@@ -16,7 +16,7 @@ describe('chrome-devtools', {concurrency: true}, () => {
     await startCli(sessionId, ['--categoryNetwork=false']);
 
     const result = await runCli(['list_network_requests', '1'], sessionId);
-    assert.strictEqual(result.status, 0);
+    assert.strictEqual(result.status, 1);
 
     assert(
       result.stdout.includes(
@@ -35,7 +35,7 @@ describe('chrome-devtools', {concurrency: true}, () => {
     await startCli(sessionId);
 
     const result = await runCli(['click_at', '1', '100', '100'], sessionId);
-    assert.strictEqual(result.status, 0);
+    assert.strictEqual(result.status, 1);
     assert(
       result.stdout.includes(
         'Tool click_at requires experimental feature --experimentalVision and is currently disabled',
@@ -70,7 +70,7 @@ describe('chrome-devtools', {concurrency: true}, () => {
       ),
     ]);
 
-    assert.strictEqual(result.status, 0);
+    assert.strictEqual(result.status, 1);
     assert(
       result.stdout.includes(
         'Tool evaluate_script requires flag --javascriptEvaluation and is currently disabled',
@@ -84,7 +84,7 @@ describe('chrome-devtools', {concurrency: true}, () => {
       'restart command suggestion is missing: ' + result.stdout,
     );
 
-    assert.strictEqual(navResult.status, 0);
+    assert.strictEqual(navResult.status, 1);
     assert(
       navResult.stdout.includes(
         'Navigating to javascript: URLs is not allowed when JavaScript evaluation is disabled.',
@@ -92,7 +92,7 @@ describe('chrome-devtools', {concurrency: true}, () => {
       'error message is unexpected: ' + navResult.stdout,
     );
 
-    assert.strictEqual(initScriptResult.status, 0);
+    assert.strictEqual(initScriptResult.status, 1);
     assert(
       initScriptResult.stdout.includes(
         'Input validation error: Invalid arguments for tool navigate_page: timeout: Invalid input: expected number, received null, Unrecognized key: "initScript"',

@@ -24,6 +24,9 @@
 
 import './setupDevTools.js';
 
+import {ChildProcess} from 'node:child_process';
+import {PassThrough} from 'node:stream';
+
 import sinon from 'sinon';
 
 import type {ParsedArguments} from '../src/config/mcp-options.js';
@@ -381,7 +384,7 @@ export function createMockWebMCPTool(options: {
   return tool;
 }
 
-export class MockTarget extends Target {
+export abstract class MockTarget extends Target {
   override asPage(): Promise<Page> {
     throw new Error('Not implemented');
   }
@@ -414,6 +417,7 @@ export function createMockPuppeteerTarget(
     url?: string;
     title?: string;
     type?: TargetType;
+    subtype?: string;
   } = {},
 ): sinon.SinonStubbedInstance<MockTarget> {
   const target = sinon.createStubInstance(MockTarget);
@@ -422,6 +426,9 @@ export function createMockPuppeteerTarget(
   target.page.resolves(page);
   target.asPage.resolves(page);
   target.type.returns(options.type ?? TargetType.PAGE);
+  if (options.subtype !== undefined) {
+    Object.assign(target, {subtype: () => options.subtype});
+  }
   target.url.returns(options.url ?? 'https://example.com');
   target._getTargetInfo.returns({
     targetId: '<mock-target-id>',
@@ -430,6 +437,7 @@ export function createMockPuppeteerTarget(
     url: options.url ?? 'https://example.com',
     attached: true,
     canAccessOpener: false,
+    ...(options.subtype ? {subtype: options.subtype} : {}),
   });
   return target;
 }
@@ -1166,6 +1174,18 @@ export function createMockExtension(
   sinon.stub(extension, 'version').get(() => options.version ?? '1.0.0');
   sinon.stub(extension, 'enabled').get(() => options.enabled ?? true);
   return extension as unknown as Extension;
+}
+
+export type MockChildProcess = sinon.SinonStubbedInstance<ChildProcess> & {
+  stdout: PassThrough;
+  stderr: PassThrough;
+};
+
+export function createMockChildProcess(): MockChildProcess {
+  return Object.assign(sinon.createStubInstance(ChildProcess), {
+    stdout: new PassThrough(),
+    stderr: new PassThrough(),
+  });
 }
 
 export function createMockHeapSnapshotStats(): DevTools.HeapSnapshotModel.HeapSnapshotModel.Statistics {

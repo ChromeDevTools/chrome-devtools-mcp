@@ -763,6 +763,50 @@ describe('McpContext', () => {
     });
   });
 
+  it('ignores prerender page targets and tab targets in createPagesSnapshot', async () => {
+    const regularTarget = createMockPuppeteerTarget({
+      url: 'https://example.com/',
+    });
+    const prerenderTarget = createMockPuppeteerTarget({
+      url: 'https://example.com/prerendered',
+      subtype: 'prerender',
+    });
+    const tabTarget = createMockPuppeteerTarget({
+      url: 'https://example.com/',
+    });
+    // TODO: Use TargetType.TAB once Puppeteer exposes it publicly.
+    Object.assign(tabTarget, {type: () => 'tab'});
+    const context = await createMockContext({
+      targets: [tabTarget, prerenderTarget, regularTarget],
+    });
+
+    const pages = context.getPages();
+    assert.strictEqual(pages.length, 1);
+    assert.strictEqual(pages[0].target, regularTarget);
+    assert.ok(context.isPageSelected(pages[0]));
+  });
+
+  it('ignores prerender page targets on targetcreated', async () => {
+    const browser = createMockPuppeteerBrowser();
+    const regularTarget = createMockPuppeteerTarget({
+      url: 'https://example.com/',
+    });
+    const context = await createMockContext({
+      browser,
+      targets: [regularTarget],
+    });
+    const prerenderTarget = createMockPuppeteerTarget({
+      url: 'https://example.com/prerendered',
+      subtype: 'prerender',
+    });
+
+    browser.emit('targetcreated', prerenderTarget);
+
+    const pages = context.getPages();
+    assert.strictEqual(pages.length, 1);
+    assert.strictEqual(pages[0].target, regularTarget);
+  });
+
   it('does not operate on a closed and already-disposed selected page in onConfigChanged or release methods', async () => {
     const browser = createMockPuppeteerBrowser();
     const pptrPage = createMockPuppeteerPage();

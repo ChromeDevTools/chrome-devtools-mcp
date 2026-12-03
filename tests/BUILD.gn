@@ -50,6 +50,7 @@ ts_library("tests") {
     "e2e/chrome-devtools-performance.test.ts",
     "e2e/chrome-devtools-start-stop.test.ts",
     "e2e/chrome-devtools-status.test.ts",
+    "e2e/lazy-startup.test.ts",
     "e2e/telemetry.test.ts",
     "formatters/CommentFormatter.test.ts",
     "formatters/ConsoleFormatter.test.ts",
@@ -68,7 +69,11 @@ ts_library("tests") {
     "network_blocking.test.ts",
     "network_overrides.test.ts",
     "processors/HeapSnapshotManager.test.ts",
+    "resultsink-reporter.test.ts",
+    "resultsink-reporter.ts",
     "roots.test.ts",
+    "run-tests.test.ts",
+    "run-tests.ts",
     "server.ts",
     "setup.ts",
     "setupDevTools.ts",
@@ -135,21 +140,29 @@ ts_library("tests") {
     "//src:bin",
     "//src:mcp_lib",
     "//src:third_party",
+    "//third_party/devtools-frontend/test/conductor:core",
   ]
 }
 
+generated_file("test_inputs") {
+  testonly = true
+  outputs = [ "$target_gen_dir/tests.txt" ]
+  data = outputs
+  data_keys = [ "tests" ]
+  rebase = target_gen_dir
+
+  deps = [ ":tests" ]
+}
+
 node_script_test("run_chrome_devtools_mcp_tests") {
-  script = "//scripts/test.js"
-  args = [
-    "--build-dir",
-    "@WrappedPath(.)",
-  ]
+  script = "$target_gen_dir/run-tests.js"
   data = [
     "//node_modules/",
     "//package.json",
     "//tests/",
   ]
   data_deps = [
+    ":test_inputs",
     ":tests",
     "//:devtools_deps",
     "//src:all",
