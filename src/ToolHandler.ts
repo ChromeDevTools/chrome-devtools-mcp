@@ -403,7 +403,7 @@ export class ToolHandler {
     // comment for the full mechanism.
     const browser = await raceWithTimeout(context.ensureBrowser(), {
       timeoutMs: TOOL_CALL_TIMEOUT_MS,
-      error: this.#connectionTimeoutError(),
+      createError: () => this.#connectionTimeoutError(),
       signal,
       onTimeout: () => this.abandonPendingBrowserAttemptOnTimeout(),
     });
