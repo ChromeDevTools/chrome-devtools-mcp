@@ -558,7 +558,7 @@ describe('daemon response deadline', () => {
     const clock = sinon.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
     const assertion = assert.rejects(
       sendCommand({method: 'status'}, ''),
-      /Timeout waiting for daemon response/,
+      /Timeout waiting for daemon response after 60s$/,
     );
     await clock.tickAsync(59_999);
     sinon.assert.notCalled(destroy);
@@ -577,7 +577,7 @@ describe('daemon response deadline', () => {
         '',
         1000,
       ),
-      /Timeout waiting for daemon response after 1000ms\. Increase --rpc-timeout/,
+      /Timeout waiting for daemon response after 1s\. Increase --rpc-timeout/,
     );
     await clock.tickAsync(1000);
     await assertion;

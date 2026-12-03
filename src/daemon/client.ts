@@ -217,7 +217,7 @@ export async function sendCommand(
           : '';
       reject(
         new Error(
-          `Timeout waiting for daemon response after ${timeout}ms${hint}`,
+          `Timeout waiting for daemon response after ${timeout / 1_000}s${hint}`,
         ),
       );
     }, timeout);
