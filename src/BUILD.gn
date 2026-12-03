@@ -278,6 +278,7 @@ ts_library("mcp_lib") {
     "utils/pagination.ts",
     "utils/polyfill.ts",
     "utils/raceWithSignal.ts",
+    "utils/raceWithTimeout.ts",
     "utils/resourceType.ts",
     "utils/text.ts",
     "utils/timeout.ts",

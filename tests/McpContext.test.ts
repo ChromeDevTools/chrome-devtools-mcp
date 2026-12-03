@@ -39,6 +39,7 @@ import {stableIdSymbol} from '../src/utils/id.js';
 
 import type {ServerConfig} from '../src/config/ServerConfig.js';
 import {
+  createMockExtension,
   createMockHTTPRequest,
   createMockMcpWorker,
   createMockPuppeteerBrowser,
@@ -2280,6 +2281,72 @@ describe('McpContext', () => {
 
       assert.strictEqual(context.consumeReconnectNotice(), false);
       context.dispose();
+    });
+  });
+
+  describe('extension operation deadline', () => {
+    it('leaves no deadline timer pending after an install completes', async () => {
+      const browser = createMockPuppeteerBrowser();
+      browser.installExtension.resolves(createMockExtension({id: 'abcdef'}));
+      const context = await createMockContext({browser});
+      const clock = sinon.useFakeTimers({
+        toFake: ['setTimeout', 'clearTimeout'],
+      });
+
+      const id = await context.installExtension('/tmp/extension');
+
+      assert.strictEqual(id, 'abcdef');
+      sinon.assert.calledOnceWithExactly(
+        browser.installExtension,
+        '/tmp/extension',
+      );
+      assert.strictEqual(clock.countTimers(), 0);
+    });
+
+    it('leaves no deadline timer pending after an uninstall completes', async () => {
+      const browser = createMockPuppeteerBrowser();
+      browser.uninstallExtension.resolves();
+      const context = await createMockContext({browser});
+      const clock = sinon.useFakeTimers({
+        toFake: ['setTimeout', 'clearTimeout'],
+      });
+
+      await context.uninstallExtension('abcdef');
+
+      sinon.assert.calledOnceWithExactly(browser.uninstallExtension, 'abcdef');
+      assert.strictEqual(clock.countTimers(), 0);
+    });
+
+    it('reports an install past the deadline as possibly still running', async () => {
+      const browser = createMockPuppeteerBrowser();
+      browser.installExtension.returns(new Promise(() => {}));
+      const context = await createMockContext({browser});
+      const clock = sinon.useFakeTimers({
+        toFake: ['setTimeout', 'clearTimeout'],
+      });
+
+      const assertion = assert.rejects(
+        context.installExtension('/tmp/extension'),
+        /may still complete/,
+      );
+      await clock.runAllAsync();
+      await assertion;
+    });
+
+    it('reports an uninstall past the deadline with the retry hazard', async () => {
+      const browser = createMockPuppeteerBrowser();
+      browser.uninstallExtension.returns(new Promise(() => {}));
+      const context = await createMockContext({browser});
+      const clock = sinon.useFakeTimers({
+        toFake: ['setTimeout', 'clearTimeout'],
+      });
+
+      const assertion = assert.rejects(
+        context.uninstallExtension('abcdef'),
+        /could not find extension/,
+      );
+      await clock.runAllAsync();
+      await assertion;
     });
   });
 

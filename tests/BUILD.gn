@@ -128,6 +128,7 @@ ts_library("tests") {
     "utils/network.test.ts",
     "utils/pagination.test.ts",
     "utils/raceWithSignal.test.ts",
+    "utils/raceWithTimeout.test.ts",
     "utils/resourceType.test.ts",
     "utils/text.test.ts",
     "utils/timeout.test.ts",
