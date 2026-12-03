@@ -368,7 +368,7 @@ export function createMockWebMCPTool(options: {
   return tool;
 }
 
-export abstract class MockTarget extends Target {
+export class MockTarget extends Target {
   override asPage(): Promise<Page> {
     throw new Error('Not implemented');
   }
@@ -390,6 +390,9 @@ export abstract class MockTarget extends Target {
   override opener(): Target | undefined {
     return undefined;
   }
+  override close(): Promise<void> {
+    throw new Error('Not implemented');
+  }
   _getTargetInfo(): Protocol.Target.TargetInfo {
     throw new Error('Not implemented');
   }
@@ -410,9 +413,7 @@ export function createMockPuppeteerTarget(
   target.page.resolves(page);
   target.asPage.resolves(page);
   target.type.returns(options.type ?? TargetType.PAGE);
-  if (options.subtype !== undefined) {
-    Object.assign(target, {subtype: () => options.subtype});
-  }
+  target.subtype.returns(options.subtype);
   target.url.returns(options.url ?? 'https://example.com');
   target._getTargetInfo.returns({
     targetId: '<mock-target-id>',
