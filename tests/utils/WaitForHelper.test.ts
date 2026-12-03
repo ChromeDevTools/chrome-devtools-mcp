@@ -58,6 +58,24 @@ describe('WaitForHelper', () => {
     assert.strictEqual(clock.countTimers(), 0);
   });
 
+  it('accepts a prompt with an empty response', async () => {
+    const pptrPage = createMockPuppeteerPage();
+    pptrPage.url.returns('https://example.com');
+    pptrPage.waitForNavigation.returns(Promise.withResolvers<null>().promise);
+    const dialog = createMockDialog({type: 'prompt'});
+    const helper = new WaitForHelper(pptrPage, 1, 1);
+
+    const result = await helper.waitForEventsAfterAction(
+      async () => {
+        pptrPage.emit('dialog', dialog);
+      },
+      {handleDialog: '', expectNavigationIn: 0},
+    );
+
+    sinon.assert.calledOnceWithExactly(dialog.accept, '');
+    assert.strictEqual(result.dialogHandled, true);
+  });
+
   it('does not stall when an action opens a dialog without handleDialog', async () => {
     await withMcpContext(async (response, context) => {
       const mcpPage = context.getSelectedMcpPage();
