@@ -169,15 +169,14 @@ function extensionTimeoutError(
   );
 }
 
-// The operation keeps running after the deadline because Chrome has no cancel
-// command for it.
 function raceExtensionOperation<T>(
   operation: Promise<T>,
   action: 'install' | 'uninstall',
 ): Promise<T> {
   return raceWithTimeout(operation, {
     timeoutMs: EXTENSION_OPERATION_TIMEOUT_MS,
-    error: extensionTimeoutError(action, EXTENSION_OPERATION_TIMEOUT_MS),
+    createError: () =>
+      extensionTimeoutError(action, EXTENSION_OPERATION_TIMEOUT_MS),
   });
 }
 

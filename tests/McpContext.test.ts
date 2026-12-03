@@ -2317,7 +2317,7 @@ describe('McpContext', () => {
       assert.strictEqual(clock.countTimers(), 0);
     });
 
-    it('reports an install past the deadline as possibly still running', async () => {
+    it('reports an install past the deadline as possibly still completing', async () => {
       const browser = createMockPuppeteerBrowser();
       browser.installExtension.returns(new Promise(() => {}));
       const context = await createMockContext({browser});

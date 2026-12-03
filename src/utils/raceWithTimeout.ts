@@ -20,20 +20,24 @@ export async function raceWithTimeout<T>(
   promise: Promise<T>,
   options: {
     timeoutMs: number;
-    /** Rejected with this exact instance when the deadline wins. */
-    error: Error;
+    /** Called only when the deadline wins; rejects with the returned error. */
+    createError: () => Error;
     signal?: AbortSignal;
     onTimeout?: () => void;
   },
 ): Promise<T> {
-  const {timeoutMs, error, signal, onTimeout} = options;
+  const {timeoutMs, createError, signal, onTimeout} = options;
   if (signal?.aborted) {
     // raceWithSignal rejects at once and still observes a late rejection.
     return await raceWithSignal(promise, signal);
   }
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let timeoutError: Error | undefined;
   const deadline = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(error), timeoutMs);
+    timer = setTimeout(() => {
+      timeoutError = createError();
+      reject(timeoutError);
+    }, timeoutMs);
     timer.unref?.();
   });
   try {
@@ -42,7 +46,7 @@ export async function raceWithTimeout<T>(
   } catch (err) {
     // Identity, not message: an abort and a browser error must not be
     // mistaken for the deadline.
-    if (err === error) {
+    if (timeoutError !== undefined && err === timeoutError) {
       onTimeout?.();
     }
     throw err;
