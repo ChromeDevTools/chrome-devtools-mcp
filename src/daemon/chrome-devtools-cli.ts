@@ -34,6 +34,7 @@ import {
 import {yargs} from '../third_party/cli.js';
 import type {CallToolResult} from '../third_party/index.js';
 import {logDisclaimers} from '../utils/disclaimers.js';
+import {parseDurationMs} from '../utils/duration.js';
 import {
   redactDaemonArgsForLogging,
   stripTerminalEscapes,
@@ -273,8 +274,16 @@ export async function runCli(
           choices: ['md', 'json'],
           default: 'md',
         });
-        registerCommandArgs(y, args);
-        return y;
+        const builder = y.option('rpc-timeout', {
+          type: 'string',
+          description:
+            'How long to wait for the tool call before cancelling it, as a positive integer followed by s, m or h, for example 90s, 5m or 1h. The --timeout of a tool does not change it.',
+          default: '180s',
+          requiresArg: true,
+          coerce: (value: unknown) => parseDurationMs('rpc-timeout', value),
+        });
+        registerCommandArgs(builder, args);
+        return builder;
       },
       async argv => {
         const sessionId = argv.sessionId;
@@ -302,6 +311,7 @@ export async function runCli(
               args: commandArgs,
             },
             sessionId,
+            argv['rpc-timeout'],
           );
 
           let toolFailed = false;

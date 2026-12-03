@@ -187,24 +187,6 @@ export async function startDaemon(
 }
 
 const SEND_COMMAND_TIMEOUT = 60_000; // ms
-const MAX_TIMER_DELAY_MS = 2 ** 31 - 1;
-// Allow browser connection (up to TOOL_CALL_TIMEOUT_MS) and response construction.
-const RESPONSE_GRACE_MS = 60_000;
-
-function getCommandResponseTimeout(command: DaemonMessage): number {
-  if (command.method !== 'invoke_tool') {
-    return SEND_COMMAND_TIMEOUT;
-  }
-  const toolTimeout = command.args?.timeout;
-  if (
-    typeof toolTimeout !== 'number' ||
-    !Number.isFinite(toolTimeout) ||
-    toolTimeout <= 0
-  ) {
-    return SEND_COMMAND_TIMEOUT;
-  }
-  return Math.min(toolTimeout + RESPONSE_GRACE_MS, MAX_TIMER_DELAY_MS);
-}
 
 /**
  * `sendCommand` opens a socket connection sends a single command and disconnects.
@@ -212,7 +194,7 @@ function getCommandResponseTimeout(command: DaemonMessage): number {
 export async function sendCommand(
   command: DaemonMessage,
   sessionId: string,
-  timeout: number = getCommandResponseTimeout(command),
+  timeout: number = SEND_COMMAND_TIMEOUT,
 ): Promise<DaemonResponse> {
   // Before connecting and sending, verify the daemon is still alive.
   if (!isDaemonRunning(sessionId)) {
@@ -229,7 +211,15 @@ export async function sendCommand(
   return await new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       socket.destroy();
-      reject(new Error('Timeout waiting for daemon response'));
+      const hint =
+        command.method === 'invoke_tool'
+          ? '. Increase --rpc-timeout to wait longer.'
+          : '';
+      reject(
+        new Error(
+          `Timeout waiting for daemon response after ${timeout / 1_000}s${hint}`,
+        ),
+      );
     }, timeout);
 
     const transport = new PipeTransport(socket, socket, puppeteerLogger);

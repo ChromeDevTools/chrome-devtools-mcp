@@ -7,6 +7,7 @@
 import assert from 'node:assert';
 import childProcess from 'node:child_process';
 import crypto from 'node:crypto';
+import {once} from 'node:events';
 import fs, {existsSync, mkdirSync, rmSync, writeFileSync} from 'node:fs';
 import net from 'node:net';
 import {dirname} from 'node:path';
@@ -253,6 +254,61 @@ describe('daemon client', () => {
         'startDaemon must not kill the unrelated process',
       );
     });
+
+    it('cancels a tool call and frees its queue when the client times out', async () => {
+      // Never answers, so the first call holds the queue while it connects.
+      const sockets: net.Socket[] = [];
+      const endpoint = net.createServer(socket => {
+        sockets.push(socket);
+      });
+      try {
+        endpoint.listen(0, '127.0.0.1');
+        await once(endpoint, 'listening', {
+          signal: AbortSignal.timeout(10_000),
+        });
+        const address = endpoint.address();
+        assert.ok(address !== null && typeof address === 'object');
+        await startDaemon(
+          [`--wsEndpoint=ws://127.0.0.1:${address.port}`],
+          sessionId,
+        );
+
+        const connected = once(endpoint, 'connection', {
+          signal: AbortSignal.timeout(30_000),
+        });
+        const clock = sinon.useFakeTimers({toFake: ['setTimeout']});
+        try {
+          const timedOut = assert.rejects(
+            sendCommand(
+              {method: 'invoke_tool', tool: 'list_pages', args: {}},
+              sessionId,
+              180_000,
+            ),
+            /Timeout waiting for daemon response/,
+          );
+          await connected;
+          await clock.tickAsync(180_000);
+          await timedOut;
+        } finally {
+          // afterEach needs real timers to stop the daemon.
+          clock.restore();
+        }
+
+        // Arguments are validated only after the call acquires the queue.
+        const response = await sendCommand(
+          {method: 'invoke_tool', tool: 'list_pages', args: {unknown: true}},
+          sessionId,
+          10_000,
+        );
+        assert.strictEqual(response.success, true);
+        assert.match(response.result, /Input validation error/);
+      } finally {
+        for (const socket of sockets) {
+          socket.destroy();
+        }
+        endpoint.close();
+      }
+    });
   });
 
   describe('verifyDaemonVersion', () => {
@@ -480,37 +536,20 @@ describe('daemon response deadline', () => {
     return {socket, destroy};
   }
 
-  it('receives a tool result after the default socket deadline', async () => {
+  it('receives a tool result after the default deadline with a longer explicit deadline', async () => {
     using dir = createTempDir('cdm-deadline-test-');
     const {socket} = setupDeadlineTest(dir.path);
     const clock = sinon.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
     const result = sendCommand(
-      {method: 'invoke_tool', tool: 'navigate_page', args: {timeout: 120_000}},
+      {method: 'invoke_tool', tool: 'lighthouse_audit', args: {}},
       '',
+      180_000,
     );
-    const expected = {success: true, result: 'loaded', error: null};
+    const expected = {success: true, result: 'done', error: null};
     const received = result.catch((error: unknown) => error);
     await clock.tickAsync(75_000);
     socket.emit('data', Buffer.from(JSON.stringify(expected) + '\0'));
     assert.deepStrictEqual(await received, expected);
-  });
-
-  it('still times out when a long-running tool never responds', async () => {
-    using dir = createTempDir('cdm-deadline-test-');
-    const {destroy} = setupDeadlineTest(dir.path);
-    const clock = sinon.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
-    const result = sendCommand(
-      {method: 'invoke_tool', tool: 'wait_for', args: {timeout: 120_000}},
-      '',
-    );
-    const assertion = assert.rejects(
-      result,
-      /Timeout waiting for daemon response/,
-    );
-    await clock.tickAsync(179_999);
-    sinon.assert.notCalled(destroy);
-    await clock.tickAsync(1);
-    await assertion;
   });
 
   it('status still times out at exactly 60 seconds', async () => {
@@ -519,72 +558,13 @@ describe('daemon response deadline', () => {
     const clock = sinon.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
     const assertion = assert.rejects(
       sendCommand({method: 'status'}, ''),
-      /Timeout waiting for daemon response/,
+      /Timeout waiting for daemon response after 60s$/,
     );
     await clock.tickAsync(59_999);
     sinon.assert.notCalled(destroy);
     await clock.tickAsync(1);
     await assertion;
     sinon.assert.calledOnceWithExactly(destroy);
-  });
-
-  it('adds the response grace period to a short tool timeout', async () => {
-    using dir = createTempDir('cdm-deadline-test-');
-    const {destroy} = setupDeadlineTest(dir.path);
-    const clock = sinon.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
-    const assertion = assert.rejects(
-      sendCommand(
-        {method: 'invoke_tool', tool: 'wait_for', args: {timeout: 5000}},
-        '',
-      ),
-      /Timeout waiting for daemon response/,
-    );
-    await clock.tickAsync(64_999);
-    sinon.assert.notCalled(destroy);
-    await clock.tickAsync(1);
-    await assertion;
-    sinon.assert.calledOnceWithExactly(destroy);
-  });
-
-  for (const timeout of [undefined, 0, -1, NaN, Infinity]) {
-    it(`keeps a bounded default deadline for timeout ${timeout}`, async () => {
-      using dir = createTempDir('cdm-deadline-test-');
-      const {destroy} = setupDeadlineTest(dir.path);
-      const clock = sinon.useFakeTimers({
-        toFake: ['setTimeout', 'clearTimeout'],
-      });
-      const result = sendCommand(
-        {method: 'invoke_tool', tool: 'wait_for', args: {timeout}},
-        '',
-      );
-      const assertion = assert.rejects(
-        result,
-        /Timeout waiting for daemon response/,
-      );
-      await clock.tickAsync(59_999);
-      sinon.assert.notCalled(destroy);
-      await clock.tickAsync(1);
-      await assertion;
-      sinon.assert.calledOnceWithExactly(destroy);
-    });
-  }
-
-  it('does not overflow the timer for an extremely large tool timeout', async () => {
-    using dir = createTempDir('cdm-deadline-test-');
-    const {destroy} = setupDeadlineTest(dir.path);
-    const clock = sinon.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
-    const result = sendCommand(
-      {method: 'invoke_tool', tool: 'wait_for', args: {timeout: 2 ** 31}},
-      '',
-    );
-    const assertion = assert.rejects(
-      result,
-      /Timeout waiting for daemon response/,
-    );
-    await clock.tickAsync(60_000);
-    sinon.assert.notCalled(destroy);
-    await clock.tickAsync(2 ** 31 - 1 - 60_000);
-    await assertion;
   });
 
   it('preserves an explicit socket deadline', async () => {
@@ -597,7 +577,7 @@ describe('daemon response deadline', () => {
         '',
         1000,
       ),
-      /Timeout waiting for daemon response/,
+      /Timeout waiting for daemon response after 1s\. Increase --rpc-timeout/,
     );
     await clock.tickAsync(1000);
     await assertion;

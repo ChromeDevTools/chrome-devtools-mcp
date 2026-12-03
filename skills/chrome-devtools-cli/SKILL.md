@@ -14,6 +14,7 @@ Automate Chrome via `chrome-devtools <tool> [args] [flags]`. First-time setup: [
 - Required args are positional; optional args use `--flag`. Run `<tool> --help` for full options.
 - Output defaults to Markdown; pass `--output-format=json` for JSON.
 - Full filesystem access is on by default; pass `--allowUnrestrictedPaths=false` on `start` to restrict to OS temp dir.
+- Tool calls time out after 180 seconds; pass `--rpc-timeout=5m` (`s`, `m` or `h`) for longer calls. A tool's `--timeout` does not change this limit.
 
 ## Core Commands
 
