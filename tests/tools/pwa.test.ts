@@ -9,6 +9,7 @@ import {describe, it} from 'node:test';
 
 import sinon from 'sinon';
 
+import type {Target} from '../../src/third_party/browser.js';
 import {
   installPwa,
   uninstallPwa,
@@ -18,6 +19,10 @@ import {
 import {createHandlerMocks, createMockPuppeteerPage} from '../mocks.js';
 import {serverHooks} from '../server.js';
 import {getTextContent, withMcpContext} from '../utils.js';
+
+function isPrimaryPageTarget(target: Target, url: string): boolean {
+  return target.type() === 'page' && !target.subtype() && target.url() === url;
+}
 
 // The `PWA` CDP domain is only available over a pipe connection, which
 // `withMcpContext` uses by default.
@@ -308,7 +313,7 @@ describe('pwa', () => {
         // running in standalone display mode.
         const appPage = context.browser
           .targets()
-          .find(t => t.url() === startUrl);
+          .find(t => isPrimaryPageTarget(t, startUrl));
         assert.ok(appPage, 'the launched app page should be a browser target');
         const page = await appPage.page();
         assert.ok(page, 'the launched app target should resolve to a Page');
@@ -361,9 +366,9 @@ describe('pwa', () => {
           `launch response should reference ${explicitUrl}`,
         );
 
-        const appTarget = context.browser.targets().find(target => {
-          return target.url() === explicitUrl;
-        });
+        const appTarget = context.browser
+          .targets()
+          .find(target => isPrimaryPageTarget(target, explicitUrl));
         assert.ok(appTarget, 'the explicit launch target should exist');
 
         await uninstallPwa(args).handler(

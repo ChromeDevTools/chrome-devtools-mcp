@@ -5,6 +5,7 @@
  */
 
 import {readFileSync} from 'node:fs';
+import path from 'node:path';
 
 import type {Argv} from 'yargs';
 
@@ -25,6 +26,35 @@ import {
   type ParsedArguments,
 } from './mcp-options.js';
 import {ServerConfig} from './ServerConfig.js';
+
+function isLocalNodeModulesScript(scriptPath: string, cwd: string): boolean {
+  const isWindows = process.platform === 'win32';
+  const pathApi = isWindows ? path.win32 : path.posix;
+  const resolvedCwd = pathApi.resolve(cwd);
+  const resolvedScript = pathApi.resolve(resolvedCwd, scriptPath);
+  const targetScript = isWindows
+    ? resolvedScript.toLowerCase()
+    : resolvedScript;
+  const binPrefix = `.bin${pathApi.sep}`;
+  const pkgPrefix = `chrome-devtools-mcp${pathApi.sep}`;
+
+  let dir = resolvedCwd;
+  let parent = '';
+  while (dir !== parent) {
+    const nodeModulesDir = pathApi.join(dir, 'node_modules');
+    const base = isWindows ? nodeModulesDir.toLowerCase() : nodeModulesDir;
+    const rel = pathApi.relative(base, targetScript);
+    if (
+      !pathApi.isAbsolute(rel) &&
+      (rel.startsWith(binPrefix) || rel.startsWith(pkgPrefix))
+    ) {
+      return true;
+    }
+    parent = dir;
+    dir = pathApi.dirname(dir);
+  }
+  return false;
+}
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -58,7 +88,7 @@ export class ConfigParser {
   ): Argv<InferredOptionTypes<Record<string, YargsOptions>>> {
     const yargsInstance = yargs(hideBin(this.argv));
     return yargsInstance
-      .scriptName('npx chrome-devtools-mcp@latest')
+      .scriptName(this.#resolveScriptName())
       .parserConfiguration({
         'strip-aliased': true,
         'strip-dashed': true,
@@ -193,5 +223,25 @@ export class ConfigParser {
     });
     this.#usageStatisticsNoticeShown = true;
     return config;
+  }
+
+  #resolveScriptName(): string {
+    if (this.argv.length < 2 || !this.argv[1]) {
+      return 'chrome-devtools-mcp';
+    }
+    const scriptPath = this.argv[1];
+    if (/[/\\]_npx[/\\]/.test(scriptPath)) {
+      return 'npx chrome-devtools-mcp@latest';
+    }
+    let cwd: string;
+    try {
+      cwd = process.cwd();
+    } catch {
+      return 'chrome-devtools-mcp';
+    }
+    if (isLocalNodeModulesScript(scriptPath, cwd)) {
+      return 'npx chrome-devtools-mcp';
+    }
+    return 'chrome-devtools-mcp';
   }
 }

@@ -1016,6 +1016,9 @@ export class McpContext implements Context, BrowserlessContext {
   }
 
   #isPageTarget(target: Target): boolean {
+    if (target.subtype()) {
+      return false;
+    }
     const existingMcpPage =
       this.#mcpPages.get(target) ??
       (this.#selectedPage?.target === target ? this.#selectedPage : undefined);
@@ -1127,13 +1130,13 @@ export class McpContext implements Context, BrowserlessContext {
   }
 
   async installExtension(extensionPath: string): Promise<string> {
-    const id = await Promise.race([
+    const extension = await Promise.race([
       this.browser.installExtension(extensionPath),
-      new Promise<string>((_, rej) =>
+      new Promise<never>((_, rej) =>
         setTimeout(() => rej(new Error('Timeout installing extension')), 30000),
       ),
     ]);
-    return id;
+    return extension.id;
   }
 
   async uninstallExtension(id: string): Promise<void> {

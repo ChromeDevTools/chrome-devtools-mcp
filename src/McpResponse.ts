@@ -1048,6 +1048,7 @@ export class McpResponse implements Response {
       webauthnAuthenticator?: WebAuthnAuthenticatorState | null;
       errorMessage?: string;
       navigatedToUrl?: string;
+      sameDocument?: boolean;
       geolocation?: {latitude: number; longitude: number};
     } = {};
 
@@ -1091,11 +1092,15 @@ export class McpResponse implements Response {
 
     if (this.#attachedWaitForResult) {
       if (this.#attachedWaitForResult.navigatedToUrl) {
+        const navigatedToUrl = this.#attachedWaitForResult.navigatedToUrl;
+        const sameDocument = this.#attachedWaitForResult.sameDocument ?? false;
         response.push(
-          `Page navigated to ${this.#attachedWaitForResult.navigatedToUrl}.`,
+          sameDocument
+            ? `Page navigated to ${navigatedToUrl} within the same document.`
+            : `Page navigated to ${navigatedToUrl}.`,
         );
-        structuredContent.navigatedToUrl =
-          this.#attachedWaitForResult.navigatedToUrl;
+        structuredContent.navigatedToUrl = navigatedToUrl;
+        structuredContent.sameDocument = sameDocument;
       }
       if (this.#attachedWaitForResult.openedPages) {
         const openedPages = this.#attachedWaitForResult.openedPages;
@@ -1510,9 +1515,7 @@ Call ${handleDialog(this.#config.resolved).name} to handle it before continuing.
         const firstItem = nodes.items[0];
         if (firstItem) {
           if (isNodeLike(firstItem)) {
-            items = items
-              .filter(isNodeLike)
-              .sort((a, b) => b.retainedSize - a.retainedSize);
+            items = items.filter(isNodeLike);
           } else if (isEdgeLike(firstItem)) {
             items = items.filter(isEdgeLike);
           }
@@ -1640,13 +1643,17 @@ Call ${handleDialog(this.#config.resolved).name} to handle it before continuing.
         structuredContent.pagination = paginationData.pagination;
         response.push(...paginationData.info);
 
-        const formatted = HeapSnapshotFormatter.formatDuplicateStrings(
+        const groups = HeapSnapshotFormatter.summarizeDuplicateStrings(
           paginationData.items,
+          formatOptions.maxNodeIds,
+        );
+        const formatted = HeapSnapshotFormatter.formatDuplicateStrings(
+          groups,
           formatOptions,
         );
         response.push(formatted);
 
-        structuredContent.heapSnapshotDuplicateStrings = paginationData.items;
+        structuredContent.heapSnapshotDuplicateStrings = groups;
       }
       const objectInfo = this.#heapSnapshotOptions.objectInfo;
       if (objectInfo) {

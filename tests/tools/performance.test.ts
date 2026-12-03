@@ -180,13 +180,14 @@ describe('performance', () => {
           .callsFake(() => 'https://trace.example/');
         sinon.stub(selectedPage, 'goto').callsFake(() => Promise.resolve(null));
         const startTracingStub = sinon.stub(selectedPage.tracing, 'start');
+        const clock = sinon.useFakeTimers({toFake: ['setTimeout']});
         const stopTracingStub = sinon
           .stub(selectedPage.tracing, 'stop')
-          .callsFake(() => {
-            return Promise.resolve(rawData);
+          .callsFake(async () => {
+            clock.restore();
+            return rawData;
           });
 
-        const clock = sinon.useFakeTimers({toFake: ['setTimeout']});
         const handlerPromise = startTrace(args).handler(
           {
             params: {reload: true, autoStop: true},
@@ -195,14 +196,11 @@ describe('performance', () => {
           response,
           context,
         );
-        // In the handler we wait 5 seconds after the page load event (which is
-        // what DevTools does), hence we now fake-progress time to allow
-        // the handler to complete. We allow extra time because the Trace
-        // Engine also uses some timers to yield updates and we need those to
-        // execute.
-        await clock.tickAsync(6_000);
-        await handlerPromise;
+        // Fake only the 5s autoStop wait; tracing.stop restores real timers
+        // before TraceEngine yields via setTimeout(0).
+        await clock.tickAsync(5_000);
         clock.restore();
+        await handlerPromise;
 
         sinon.assert.calledOnce(startTracingStub);
         sinon.assert.calledOnce(stopTracingStub);
@@ -287,12 +285,15 @@ describe('performance', () => {
           .callsFake(() => 'https://trace.example/');
         sinon.stub(selectedPage, 'goto').callsFake(() => Promise.resolve(null));
         sinon.stub(selectedPage.tracing, 'start');
-        sinon.stub(selectedPage.tracing, 'stop').resolves(rawData);
+        const clock = sinon.useFakeTimers({toFake: ['setTimeout']});
+        sinon.stub(selectedPage.tracing, 'stop').callsFake(async () => {
+          clock.restore();
+          return rawData;
+        });
         const saveFileStub = sinon
           .stub(context, 'saveFile')
           .resolves({filename: filePath});
 
-        const clock = sinon.useFakeTimers({toFake: ['setTimeout']});
         const handlerPromise = startTrace(args).handler(
           {
             params: {reload: true, autoStop: true, filePath},
@@ -301,9 +302,8 @@ describe('performance', () => {
           response,
           context,
         );
-        // In the handler we wait 5 seconds after the page load event (which is
-        // what DevTools does). Fake only this wait, then return to real timers:
-        // gzip runs on the thread pool, and trace parsing after it uses timers.
+        // Fake only the 5s autoStop wait; tracing.stop restores real timers
+        // before gzip and TraceEngine's setTimeout(0) yields run.
         await clock.tickAsync(5_000);
         clock.restore();
         await handlerPromise;

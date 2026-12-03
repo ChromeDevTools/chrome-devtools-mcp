@@ -3258,4 +3258,92 @@ describe('ToolHandler', () => {
       ].join('\n'),
     );
   });
+
+  it('logs success=false in telemetry when a browser tool handler throws', async () => {
+    const config = parseConfig();
+    const tool = definePageTool(() => ({
+      name: 'failing_browser_tool',
+      description: 'A page tool that throws during execution',
+      annotations: {
+        category: ToolCategory.INPUT,
+        readOnlyHint: false,
+      },
+      schema: {},
+      blockedByDialog: false,
+      concurrency: 'page',
+      verifyFilesSchema: {},
+      handler: async () => {
+        throw new Error('Element uid "1_1" not found');
+      },
+    }))(config.resolved);
+
+    const mockContext = createMockMcpContext();
+    mockContext.ensureBrowser.resolves(getMockBrowser());
+    mockContext.getPageById.returns(createMockMcpPage());
+    sinon.stub(McpResponse.prototype, 'handle').resolves({
+      content: [{type: 'text', text: 'Error'}],
+      structuredContent: {},
+    });
+    const telemetry = sinon.createStubInstance(ClearcutLogger);
+    sinon.stub(ClearcutLogger, 'get').returns(telemetry);
+
+    const toolHandler = new ToolHandler(
+      tool,
+      config,
+      async () => mockContext,
+      sinon.spy(),
+    );
+
+    const result = await toolHandler.handle({pageId: 1});
+
+    assert.strictEqual(result.isError, true);
+    sinon.assert.calledOnce(telemetry.logToolInvocation);
+    assert.strictEqual(
+      telemetry.logToolInvocation.firstCall.args[0].success,
+      false,
+    );
+  });
+
+  it('logs success=false in telemetry when a browserless tool handler throws', async () => {
+    const config = parseConfig();
+    const tool = defineBrowserlessTool(() => ({
+      name: 'failing_browserless_tool',
+      description: 'A browserless tool that throws during execution',
+      annotations: {
+        category: ToolCategory.MEMORY,
+        readOnlyHint: true,
+      },
+      schema: {},
+      blockedByDialog: false,
+      concurrency: 'none',
+      verifyFilesSchema: {},
+      handler: async () => {
+        throw new Error('Snapshot not found');
+      },
+    }))(config.resolved);
+
+    const mockContext = createMockMcpContext();
+    sinon.stub(McpResponse.prototype, 'handle').resolves({
+      content: [{type: 'text', text: 'Error'}],
+      structuredContent: {},
+    });
+    const telemetry = sinon.createStubInstance(ClearcutLogger);
+    sinon.stub(ClearcutLogger, 'get').returns(telemetry);
+
+    const toolHandler = new ToolHandler(
+      tool,
+      config,
+      async () => mockContext,
+      sinon.spy(),
+    );
+
+    const result = await toolHandler.handle({});
+
+    assert.strictEqual(result.isError, true);
+    sinon.assert.calledOnce(telemetry.logToolInvocation);
+    assert.strictEqual(
+      telemetry.logToolInvocation.firstCall.args[0].success,
+      false,
+    );
+  });
 });

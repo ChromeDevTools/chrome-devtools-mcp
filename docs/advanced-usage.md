@@ -188,13 +188,11 @@ For more details on remote debugging, see the [Chrome DevTools documentation](ht
 
 ## Testing Chrome Built-in AI
 
-By default, Built-in AI APIs such as `LanguageModel` and `Summarizer` report `'unavailable'` in Chrome launched by `chrome-devtools-mcp`:
+By default, Built-in AI APIs such as `LanguageModel` and `Summarizer` report `'unavailable'` in Chrome launched by `chrome-devtools-mcp`, because Puppeteer launches Chrome with `--disable-features=OptimizationHints`. Features listed in a user `--enable-features` are removed from Puppeteer's default `--disable-features` list.
 
-- Puppeteer launches Chrome with `--disable-features=OptimizationHints`.
-- Chrome for Testing and non-Stable channels default `chrome://settings/ai` ("On-device AI") to off on fresh profiles.
-- Chrome for Testing falls back to `kGpuBlocked` for on-device model performance classification.
+### Chrome (Stable, Beta, Dev, Canary)
 
-To opt in, pass these Chrome arguments with `--chrome-arg`:
+This is the default setup (`--channel`). Pass the features with `--chrome-arg` and keep the default persistent user data directory (don't use `--isolated`):
 
 ```json
 {
@@ -203,6 +201,41 @@ To opt in, pass these Chrome arguments with `--chrome-arg`:
       "command": "npx",
       "args": [
         "chrome-devtools-mcp@latest",
+        "--chrome-arg=--enable-features=OptimizationHints,OnDeviceAiDefaultEnabled"
+      ]
+    }
+  }
+}
+```
+
+- `OptimizationHints` re-enables the on-device model service.
+- `OnDeviceAiDefaultEnabled` turns on the "On-device AI" setting (`chrome://settings/ai`), which is off by default on fresh Beta, Dev and Canary profiles.
+- The first `create()` call downloads the model (several GB). A persistent user data directory keeps it for later runs.
+
+Chrome detects the device performance class itself. Check it in `chrome://on-device-internals`.
+
+### Chrome for Testing (`--executablePath`)
+
+Chrome for Testing [disables background component updates](https://chromium.googlesource.com/chromium/src/+/main/docs/chrome_for_testing/chrome_for_testing_configuration.md) unless a component is listed in a configuration file. Without the on-device model manifest component, `availability()` and `create()` never settle. Create a configuration file that lists the manifest component by its exact name:
+
+```json
+{
+  "requiredComponents": ["Optimization Guide On DeviceModels Manifest"],
+  "requiredComponentsDir": "/path/to/persistent/components"
+}
+```
+
+Then launch with:
+
+```json
+{
+  "mcpServers": {
+    "chrome-devtools": {
+      "command": "npx",
+      "args": [
+        "chrome-devtools-mcp@latest",
+        "--executablePath=/path/to/chrome-for-testing",
+        "--chrome-arg=--chrome-for-testing-config=/path/to/config.json",
         "--chrome-arg=--enable-features=OptimizationHints,OnDeviceAiDefaultEnabled",
         "--chrome-arg=--optimization-guide-performance-class=5"
       ]
@@ -211,10 +244,12 @@ To opt in, pass these Chrome arguments with `--chrome-arg`:
 }
 ```
 
-- `--enable-features=OptimizationHints,OnDeviceAiDefaultEnabled` enables on-device AI on fresh profiles. Features listed in `--enable-features` are removed from Puppeteer's default `--disable-features` list.
-- `--optimization-guide-performance-class=5` (`OnDeviceModelPerformanceClass::kHigh`) overrides the Chrome for Testing `kGpuBlocked` fallback. Only use it on hardware that can run on-device models.
+- `--optimization-guide-performance-class=5` (`kHigh`) overrides the Chrome for Testing `kGpuBlocked` default. Only use it on hardware that can run on-device models.
+- With this setup, `availability()` reports `'downloadable'`, which is enough to test availability states and download UI.
+- `create()` still never settles, because the model components themselves are not updated. Don't add model components to `requiredComponents` on a cold run: Chrome for Testing waits at most 5 minutes for required components and then exits, which is not enough to download a multi-GB model. To run a real model, use a Chrome channel (see above).
+- Don't use wildcards such as `"Optimization Guide*"` in `requiredComponents`. They also match the model components registered after the manifest loads, so startup times out.
 
-Enabling Built-in AI can trigger on-device model downloads of several GB on first use. `Translator` manages language packs through `component_updater` rather than `OptimizationGuide`, so it is not affected by these flags.
+`Translator` manages language packs through `component_updater` rather than `OptimizationGuide`, so `OptimizationHints` and the performance class don't affect it.
 
 ## Debugging Chrome on Android
 

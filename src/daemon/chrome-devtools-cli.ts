@@ -314,8 +314,10 @@ export async function runCli(
             argv['rpc-timeout'],
           );
 
+          let toolFailed = false;
           if (response.success) {
             const toolResult: CallToolResult = JSON.parse(response.result);
+            toolFailed = toolResult.isError === true;
             const outputFormat =
               argv['output-format'] === 'json' ? 'json' : 'md';
             console.log(
@@ -335,7 +337,7 @@ export async function runCli(
             console.warn(versionWarning);
           }
 
-          if (!response.success) {
+          if (!response.success || toolFailed) {
             exitCode = 1;
           }
         } catch (error) {
