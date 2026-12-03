@@ -26,6 +26,54 @@ function isLayoutOnlyNode(node: SerializedAXNode): boolean {
   return node.role === 'InlineTextBox';
 }
 
+async function findDescendantNodes(
+  page: McpPage,
+  backendNodeId: number | undefined,
+  source: 'selector' | 'extraHandle',
+): Promise<Set<number>> {
+  const descendantIds = new Set<number>();
+  if (!backendNodeId) {
+    return descendantIds;
+  }
+  try {
+    // @ts-expect-error internal API
+    const client = page.pptrPage._client();
+    if (client) {
+      const {node}: {node: Protocol.DOM.Node} = await client.send(
+        'DOM.describeNode',
+        {
+          backendNodeId,
+          depth: -1,
+          pierce: true,
+        },
+      );
+      const collect = (node: Protocol.DOM.Node): void => {
+        if (node.backendNodeId && node.backendNodeId !== backendNodeId) {
+          descendantIds.add(node.backendNodeId);
+        }
+        for (const child of node.children ?? []) {
+          collect(child);
+        }
+        if (source === 'selector') {
+          for (const shadow of node.shadowRoots ?? []) {
+            collect(shadow);
+          }
+        }
+      };
+      collect(node);
+    }
+  } catch (e) {
+    if (source === 'selector') {
+      throw e;
+    }
+    logger?.(
+      `Failed to collect descendants for backend node ${backendNodeId}`,
+      e,
+    );
+  }
+  return descendantIds;
+}
+
 export class TextSnapshot {
   static nextSnapshotId = 1;
 
@@ -59,12 +107,19 @@ export class TextSnapshot {
   static async create(
     page: McpPage,
     options: {
+      selector?: string;
       verbose?: boolean;
       devtoolsData?: DevToolsData;
       extraHandles?: ElementHandle[];
     } = {},
   ): Promise<TextSnapshot> {
     const verbose = options.verbose ?? false;
+    await using root = options.selector
+      ? await page.pptrPage.$(options.selector)
+      : undefined;
+    if (options.selector && !root) {
+      throw new Error(`No element matches selector "${options.selector}".`);
+    }
     const rootNode = await withTimeout(
       page.pptrPage.accessibility.snapshot({
         includeIframes: true,
@@ -146,8 +201,57 @@ export class TextSnapshot {
       options.extraHandles ?? [],
     );
 
+    let outputRoot = rootNodeWithId;
+    const backendNodeId = await root?.backendNodeId();
+    let descendants: Set<number> | undefined;
+    if (backendNodeId !== undefined) {
+      const selected = idToNode
+        .values()
+        .find(
+          node =>
+            node.backendNodeId === backendNodeId &&
+            (node.loaderId === rootNodeWithId.loaderId ||
+              node.loaderId === undefined),
+        );
+      if (selected) {
+        outputRoot = selected;
+      } else {
+        // Compact trees can promote several children past an uninteresting container.
+        descendants = await findDescendantNodes(
+          page,
+          backendNodeId,
+          'selector',
+        );
+        const scopedIds = descendants;
+        const children: TextSnapshotNode[] = [];
+        const collect = (node: TextSnapshotNode): void => {
+          if (node !== rootNodeWithId && node.role === 'RootWebArea') {
+            return;
+          }
+          if (node.backendNodeId && scopedIds.has(node.backendNodeId)) {
+            children.push(node);
+            return;
+          }
+          for (const child of node.children) {
+            collect(child);
+          }
+        };
+        collect(rootNodeWithId);
+        if (!children.length) {
+          throw new Error(
+            `No accessibility nodes for selector "${options.selector}".`,
+          );
+        }
+        outputRoot = {
+          id: '',
+          role: 'generic',
+          children,
+          elementHandle: async () => null,
+        };
+      }
+    }
     const snapshot = new TextSnapshot({
-      root: rootNodeWithId,
+      root: outputRoot,
       snapshotId: String(snapshotId),
       idToNode,
       hasSelectedElement: false,
@@ -156,10 +260,27 @@ export class TextSnapshot {
 
     const data = options.devtoolsData ?? (await page.getDevToolsData());
     if (data?.cdpBackendNodeId) {
-      snapshot.hasSelectedElement = true;
-      snapshot.selectedElementUid = snapshot.resolveCdpElementId(
-        data.cdpBackendNodeId,
-      );
+      const selectedId = data.cdpBackendNodeId;
+      const uid = snapshot.resolveCdpElementId(selectedId);
+      if (backendNodeId === undefined) {
+        snapshot.hasSelectedElement = true;
+        snapshot.selectedElementUid = uid;
+      } else if (uid) {
+        const containsUid = (node: TextSnapshotNode): boolean =>
+          node.id === uid || node.children.some(containsUid);
+        if (containsUid(outputRoot)) {
+          snapshot.hasSelectedElement = true;
+          snapshot.selectedElementUid = uid;
+        }
+      } else if (!verbose) {
+        descendants ??= await findDescendantNodes(
+          page,
+          backendNodeId,
+          'selector',
+        );
+        snapshot.hasSelectedElement =
+          selectedId === backendNodeId || descendants.has(selectedId);
+      }
     }
 
     // Clean up unique IDs that we did not see anymore.
@@ -178,18 +299,9 @@ export class TextSnapshot {
       return;
     }
     // TODO: index by backendNodeId instead.
-    const queue = [this.root];
-    let current = queue.pop();
-    while (current) {
-      if (current.backendNodeId === cdpBackendNodeId) {
-        return current.id;
-      }
-      for (const child of current.children) {
-        queue.push(child);
-      }
-      current = queue.pop();
-    }
-    return;
+    return this.idToNode
+      .values()
+      .find(node => node.backendNodeId === cdpBackendNodeId)?.id;
   }
 
   // ExtraHandles represent DOM nodes which might not be part of the accessibility tree, e.g. DOM nodes
@@ -275,46 +387,6 @@ export class TextSnapshot {
       return null;
     };
 
-    const findDescendantNodes = async (
-      backendNodeId?: number,
-    ): Promise<Set<number>> => {
-      const descendantIds = new Set<number>();
-      if (!backendNodeId) {
-        return descendantIds;
-      }
-      try {
-        // @ts-expect-error internal API
-        const client = page.pptrPage._client();
-        if (client) {
-          const {node}: {node: Protocol.DOM.Node} = await client.send(
-            'DOM.describeNode',
-            {
-              backendNodeId,
-              depth: -1,
-              pierce: true,
-            },
-          );
-          const collect = (node: Protocol.DOM.Node): void => {
-            if (node.backendNodeId && node.backendNodeId !== backendNodeId) {
-              descendantIds.add(node.backendNodeId);
-            }
-            if (node.children) {
-              for (const child of node.children) {
-                collect(child);
-              }
-            }
-          };
-          collect(node);
-        }
-      } catch (e) {
-        logger?.(
-          `Failed to collect descendants for backend node ${backendNodeId}`,
-          e,
-        );
-      }
-      return descendantIds;
-    };
-
     const moveChildNodes = (
       attachTarget: TextSnapshotNode,
       extraNode: TextSnapshotNode,
@@ -358,7 +430,11 @@ export class TextSnapshot {
       }
       idToNode.set(extraNode.id, extraNode);
       const attachTarget = (await findAncestorNode(handle)) || rootNodeWithId;
-      const descendantIds = await findDescendantNodes(extraNode.backendNodeId);
+      const descendantIds = await findDescendantNodes(
+        page,
+        extraNode.backendNodeId,
+        'extraHandle',
+      );
       reorgInfo.push({extraNode, attachTarget, descendantIds});
     }
 
