@@ -11,7 +11,6 @@
   "scripts": {
     "cli:generate": "node scripts/generate-cli.ts",
     "clean": "node scripts/clean.ts",
-    "clean:submodules": "node scripts/clean-submodules.ts",
     "build": "node scripts/ninja.ts",
     "build:release": "node scripts/gn-gen.ts --args=is_debug=false && node scripts/ninja.ts",
     "typecheck": "node scripts/ninja.ts",
@@ -27,7 +26,7 @@
     "test:update-snapshots": "npm run build && node out/Default/gen/tests/run-tests.js --test-update-snapshots",
     "prepare": "node scripts/prepare.ts",
     "gn:gen": "node scripts/gn-gen.ts",
-    "sync": "npm ci && git submodule update --init && node scripts/gclient-sync.ts",
+    "sync": "npm ci && node scripts/gclient-sync.ts",
     "verify-server-json-version": "node scripts/verify-server-json-version.ts",
     "update-lighthouse": "node scripts/update-lighthouse.ts",
     "update-metrics": "node scripts/update_metrics.ts",
