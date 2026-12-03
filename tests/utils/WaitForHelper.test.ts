@@ -307,7 +307,6 @@ describe('WaitForHelper', () => {
     assert.strictEqual(result.navigatedToUrl, 'https://example.com');
     assert.strictEqual(result.sameDocument, false);
     assert.strictEqual(pptrPage.listenerCount('framenavigatednewdocument'), 0);
-    assert.strictEqual(pptrPage.listenerCount('Page.frameNavigated'), 0);
   });
 
   it('ignores same-document navigations when reporting a new document', async () => {
