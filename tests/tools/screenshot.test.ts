@@ -96,7 +96,7 @@ describe('screenshot', () => {
         });
       });
 
-      it(`adds the scroll offset to the element clip with ${mode}`, async () => {
+      it(`measures the element clip after scrolling with ${mode}`, async () => {
         const {page, context, response, args} = createHandlerMocks({
           screenshotMaxWidth: 100,
         });
@@ -114,6 +114,7 @@ describe('screenshot', () => {
           context,
         );
 
+        sinon.assert.callOrder(handle.scrollIntoView, handle.boundingBox);
         sinon.assert.calledOnceWithExactly(page.getElementByUid, '1_1');
         sinon.assert.calledOnceWithExactly(pptrPage.screenshot, {
           type: 'png',

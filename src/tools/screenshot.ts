@@ -233,21 +233,18 @@ export const screenshot: PageToolFactory = definePageTool(
         // The smaller scale factor wins so both bounds are respected while
         // preserving aspect ratio.
         let clip: ScreenshotClip | undefined;
-        const shouldInspectBox =
-          fullPage ||
-          element !== undefined ||
-          screenshotMaxWidth !== undefined ||
-          screenshotMaxHeight !== undefined;
+        const hasSizeLimit =
+          screenshotMaxWidth !== undefined || screenshotMaxHeight !== undefined;
+        if (element && hasSizeLimit) {
+          await element.scrollIntoView();
+        }
 
-        const box = shouldInspectBox
-          ? await getSourceBox(page, element, fullPage)
-          : undefined;
+        const box =
+          fullPage || element !== undefined || hasSizeLimit
+            ? await getSourceBox(page, element, fullPage)
+            : undefined;
 
-        if (
-          box &&
-          (screenshotMaxWidth !== undefined ||
-            screenshotMaxHeight !== undefined)
-        ) {
+        if (box && hasSizeLimit) {
           clip = computeDownscaleClip(
             box,
             screenshotMaxWidth,
