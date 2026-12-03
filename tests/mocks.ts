@@ -282,10 +282,8 @@ export function createMockPuppeteerPage(): MockPuppeteerPage {
   stubEventEmitter(page);
 
   // mainFrame() must return a stable object so tests can pass it back into
-  // page.emit('framenavigated', mainFrame) and have it recognized as the
-  // same frame instance across calls. It needs real on/off/emit so the
-  // PageCollector can subscribe to FrameNavigatedWithinDocument and tests
-  // can trigger it.
+  // page.emit('framenavigatednewdocument', mainFrame) and have it recognized
+  // as the same frame instance across calls.
   const mainFrameStub = sinon.createStubInstance(CdpFrame);
   mainFrameStub.page.returns(pptrPage);
   stubEventEmitter(mainFrameStub);

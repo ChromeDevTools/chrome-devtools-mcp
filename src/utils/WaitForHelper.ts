@@ -10,6 +10,7 @@ import type {
   Protocol,
   CdpPage,
   Dialog,
+  Frame,
 } from '../third_party/browser.js';
 import type {PredefinedNetworkConditions} from '../third_party/index.js';
 import {logger} from './logger.js';
@@ -178,20 +179,18 @@ export class WaitForHelper {
       this.#publicPage.off('popup', popupHandler);
     });
 
-    // CDP reports each new document the main frame commits, a reload or a
-    // back/forward cache restore included, with `Page.frameNavigated`, while
-    // a same-document navigation comes as `Page.navigatedWithinDocument`.
-    const frameNavigatedHandler = (
-      event: Protocol.Page.FrameNavigatedEvent,
-    ): void => {
-      if (!event.frame.parentId) {
+    // Puppeteer reports each new document the main frame commits, a reload or
+    // a back/forward cache restore included, with `framenavigatednewdocument`,
+    // and keeps same-document navigations in `framenavigatedsamedocument`. A
+    // subframe loading a new document must not count as a page navigation.
+    const newDocumentHandler = (frame: Frame): void => {
+      if (!frame.parentFrame()) {
         this.#loadedNewDocument = true;
       }
     };
-    const client = this.#page._client();
-    client.on('Page.frameNavigated', frameNavigatedHandler);
+    this.#publicPage.on('framenavigatednewdocument', newDocumentHandler);
     this.#abortController.signal.addEventListener('abort', () => {
-      client.off('Page.frameNavigated', frameNavigatedHandler);
+      this.#publicPage.off('framenavigatednewdocument', newDocumentHandler);
     });
 
     // A scoped AbortController used to clean up navigation probe listeners.

@@ -258,7 +258,7 @@ describe('NetworkOverrideManager', () => {
       new NetworkOverridesFormatter(manager.list()).toString(),
       /Navigate or reload/,
     );
-    pptrPage.emit('framenavigated', pptrPage.mainFrame());
+    pptrPage.emit('framenavigatednewdocument', pptrPage.mainFrame());
     const mainFrame = pptrPage.mainFrame();
     const childFrame = createMockPuppeteerPage().mainFrame();
     assert.ok(mainFrame instanceof CdpFrame);
