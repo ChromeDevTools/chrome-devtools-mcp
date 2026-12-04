@@ -425,6 +425,81 @@ function resolveDefaultChromePath(
   return undefined;
 }
 
+export function parseNonNegativeInt(
+  name: string,
+  raw: string | boolean | Array<string | boolean> | undefined,
+  fallback: number,
+): number {
+  if (typeof raw !== 'string') {
+    return fallback;
+  }
+  if (!/^\d+$/.test(raw)) {
+    throw new Error(
+      `Invalid --${name} value '${raw}': expected a non-negative integer`,
+    );
+  }
+  return Number.parseInt(raw, 10);
+}
+
+export interface ExecuteTestRunsOptions {
+  repeat: number;
+  retries: number;
+  isolatedScriptTestOutput?: string;
+  runTests: (attempt: number) => Promise<number | null>;
+  log?: (message: string) => void;
+}
+
+export async function executeTestRuns(
+  options: ExecuteTestRunsOptions,
+): Promise<number | null> {
+  const {
+    repeat,
+    retries,
+    isolatedScriptTestOutput,
+    runTests,
+    log = msg => process.stdout.write(msg),
+  } = options;
+  const maxAttempts = 1 + retries;
+  let exitCode: number | null = 0;
+  let lastIterationExitCode: number | null = 0;
+
+  for (let iteration = 1; iteration <= repeat; iteration++) {
+    if (repeat > 1) {
+      log(`\nRepeat ${iteration}/${repeat}...\n`);
+    }
+    let iterationExitCode: number | null = 1;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      if (isolatedScriptTestOutput) {
+        fs.rmSync(isolatedScriptTestOutput, {force: true});
+      }
+      iterationExitCode = await runTests(attempt);
+      if (iterationExitCode === 0) {
+        break;
+      }
+    }
+    lastIterationExitCode = iterationExitCode;
+    if (iterationExitCode !== 0) {
+      exitCode = iterationExitCode;
+    }
+  }
+
+  if (isolatedScriptTestOutput) {
+    if (!fs.existsSync(isolatedScriptTestOutput)) {
+      writeIsolatedScriptTestOutput(isolatedScriptTestOutput, {
+        numFailures: exitCode === 0 ? 0 : 1,
+        interrupted: exitCode !== 0,
+      });
+    } else if (exitCode !== 0 && lastIterationExitCode === 0) {
+      writeIsolatedScriptTestOutput(isolatedScriptTestOutput, {
+        numFailures: 1,
+        interrupted: false,
+      });
+    }
+  }
+
+  return exitCode;
+}
+
 function extractStringArray(value: unknown): string[] {
   if (!Array.isArray(value)) {
     return [];
@@ -445,6 +520,12 @@ async function main(): Promise<void> {
     retry: {
       type: 'boolean',
       default: false,
+    },
+    retries: {
+      type: 'string',
+    },
+    repeat: {
+      type: 'string',
     },
     'isolated-script-test-output': {
       type: 'string',
@@ -474,6 +555,12 @@ async function main(): Promise<void> {
   });
 
   const shouldRetry = values.retry === true;
+  const retries = parseNonNegativeInt(
+    'retries',
+    values.retries,
+    shouldRetry ? 2 : 0,
+  );
+  const repeat = Math.max(1, parseNonNegativeInt('repeat', values.repeat, 1));
   const isolatedScriptTestOutput =
     typeof values['isolated-script-test-output'] === 'string'
       ? path.resolve(callerCwd, values['isolated-script-test-output'])
@@ -605,25 +692,12 @@ async function main(): Promise<void> {
     });
   }
 
-  const maxAttempts = shouldRetry ? 3 : 1;
-  let exitCode: number | null = 1;
-
-  for (let i = 1; i <= maxAttempts; i++) {
-    if (isolatedScriptTestOutput) {
-      fs.rmSync(isolatedScriptTestOutput, {force: true});
-    }
-    exitCode = await runTests(i);
-    if (exitCode === 0) {
-      break;
-    }
-  }
-
-  if (isolatedScriptTestOutput && !fs.existsSync(isolatedScriptTestOutput)) {
-    writeIsolatedScriptTestOutput(isolatedScriptTestOutput, {
-      numFailures: exitCode === 0 ? 0 : 1,
-      interrupted: exitCode !== 0,
-    });
-  }
+  const exitCode = await executeTestRuns({
+    repeat,
+    retries,
+    isolatedScriptTestOutput,
+    runTests,
+  });
 
   process.exit(exitCode ?? 1);
 }

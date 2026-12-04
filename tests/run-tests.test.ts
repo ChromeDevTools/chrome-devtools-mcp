@@ -12,10 +12,12 @@ import {describe, it} from 'node:test';
 
 import {
   caseNameToPattern,
+  executeTestRuns,
   loadTestManifest,
   matchesTestPattern,
   normalizeTestPattern,
   parseFilterTokens,
+  parseNonNegativeInt,
   parseShardConfig,
   parseTestIdToken,
   resolveTestSelection,
@@ -491,6 +493,147 @@ describe('run-tests', () => {
       assert.strictEqual(isolated.version, 3);
       assert.strictEqual(isolated.interrupted, false);
       assert.strictEqual(isolated.num_failures_by_type.FAIL, 0);
+    });
+
+    it('runs multiple iterations with --repeat and writes passing output', async () => {
+      using dir = createTempDir('run-tests-e2e-repeat-');
+      const outputPath = path.join(dir.path, 'output.json');
+
+      const {exitCode, stdout, stderr} = await runRunner([
+        '--repeat=2',
+        `--isolated-script-test-output=${outputPath}`,
+        '--isolated-script-test-filter=tests/utils/bytes.test.ts:parseByteSize:should parse bytes units',
+      ]);
+
+      assert.strictEqual(exitCode, 0, stderr);
+      assert.ok(stdout.includes('Repeat 1/2...'), stdout);
+      assert.ok(stdout.includes('Repeat 2/2...'), stdout);
+      const isolated = JSON.parse(fs.readFileSync(outputPath, 'utf8'));
+      assert.strictEqual(isolated.interrupted, false);
+      assert.strictEqual(isolated.num_failures_by_type.FAIL, 0);
+    });
+
+    it('exits non-zero for invalid --repeat or --retries values', async () => {
+      const badRepeat = await runRunner(['--repeat=abc']);
+      assert.notStrictEqual(badRepeat.exitCode, 0);
+      assert.ok(badRepeat.stderr.includes("Invalid --repeat value 'abc'"));
+
+      const badRetries = await runRunner(['--retries=-1']);
+      assert.notStrictEqual(badRetries.exitCode, 0);
+      assert.ok(badRetries.stderr.includes("Invalid --retries value '-1'"));
+    });
+  });
+
+  describe('parseNonNegativeInt', () => {
+    it('returns fallback when unset or non-string', () => {
+      assert.strictEqual(parseNonNegativeInt('repeat', undefined, 1), 1);
+      assert.strictEqual(parseNonNegativeInt('retries', true, 2), 2);
+    });
+
+    it('parses valid non-negative integers', () => {
+      assert.strictEqual(parseNonNegativeInt('retries', '0', 2), 0);
+      assert.strictEqual(parseNonNegativeInt('retries', '5', 0), 5);
+      assert.strictEqual(parseNonNegativeInt('repeat', '10', 1), 10);
+    });
+
+    it('throws on invalid values', () => {
+      assert.throws(
+        () => parseNonNegativeInt('repeat', '-1', 1),
+        /Invalid --repeat value '-1'/,
+      );
+      assert.throws(
+        () => parseNonNegativeInt('retries', '1.5', 0),
+        /Invalid --retries value '1\.5'/,
+      );
+      assert.throws(
+        () => parseNonNegativeInt('retries', '', 0),
+        /Invalid --retries value ''/,
+      );
+    });
+  });
+
+  describe('executeTestRuns', () => {
+    it('retries failing runs up to retries times and succeeds on passing attempt', async () => {
+      const attempts: number[] = [];
+      const outcomes = [1, 1, 0];
+      const exitCode = await executeTestRuns({
+        repeat: 1,
+        retries: 2,
+        runTests: async attempt => {
+          attempts.push(attempt);
+          return outcomes.shift() ?? 1;
+        },
+        log: () => {},
+      });
+
+      assert.strictEqual(exitCode, 0);
+      assert.deepStrictEqual(attempts, [1, 2, 3]);
+    });
+
+    it('returns non-zero when all retry attempts fail', async () => {
+      const attempts: number[] = [];
+      const exitCode = await executeTestRuns({
+        repeat: 1,
+        retries: 1,
+        runTests: async attempt => {
+          attempts.push(attempt);
+          return 1;
+        },
+        log: () => {},
+      });
+
+      assert.strictEqual(exitCode, 1);
+      assert.deepStrictEqual(attempts, [1, 2]);
+    });
+
+    it('preserves failure in isolatedScriptTestOutput when an earlier repeat fails and final repeat passes', async () => {
+      using dir = createTempDir('run-tests-repeat-reconcile-');
+      const outputPath = path.join(dir.path, 'output.json');
+      const outcomes = [1, 0];
+      const logs: string[] = [];
+
+      const exitCode = await executeTestRuns({
+        repeat: 2,
+        retries: 0,
+        isolatedScriptTestOutput: outputPath,
+        runTests: async () => {
+          const code = outcomes.shift() ?? 0;
+          fs.writeFileSync(
+            outputPath,
+            JSON.stringify({
+              version: 3,
+              interrupted: false,
+              num_failures_by_type: {FAIL: code === 0 ? 0 : 1},
+            }),
+          );
+          return code;
+        },
+        log: msg => logs.push(msg),
+      });
+
+      assert.strictEqual(exitCode, 1);
+      assert.deepStrictEqual(logs, ['\nRepeat 1/2...\n', '\nRepeat 2/2...\n']);
+      const isolated = JSON.parse(fs.readFileSync(outputPath, 'utf8'));
+      assert.strictEqual(isolated.interrupted, false);
+      assert.strictEqual(isolated.num_failures_by_type.FAIL, 1);
+    });
+
+    it('writes interrupted fallback output when runner exits non-zero without writing output', async () => {
+      using dir = createTempDir('run-tests-missing-output-');
+      const outputPath = path.join(dir.path, 'output.json');
+
+      const exitCode = await executeTestRuns({
+        repeat: 1,
+        retries: 0,
+        isolatedScriptTestOutput: outputPath,
+        runTests: async () => 1,
+        log: () => {},
+      });
+
+      assert.strictEqual(exitCode, 1);
+      const isolated = JSON.parse(fs.readFileSync(outputPath, 'utf8'));
+      assert.strictEqual(isolated.interrupted, true);
+      assert.strictEqual(isolated.num_failures_by_type.FAIL, 1);
     });
   });
 });
