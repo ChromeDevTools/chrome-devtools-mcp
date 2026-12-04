@@ -152,7 +152,7 @@ generated_file("test_inputs") {
   deps = [ ":tests" ]
 }
 
-node_script_test("run_chrome_devtools_mcp_tests") {
+node_script_test("chrome_devtools_mcp_tests") {
   script = "$target_gen_dir/run-tests.js"
   data = [
     "../node_modules/",
