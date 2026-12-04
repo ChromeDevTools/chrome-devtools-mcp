@@ -12,8 +12,8 @@ import process from 'node:process';
 import {pathToFileURL} from 'node:url';
 import {parseArgs, type ParseArgsOptionsConfig} from 'node:util';
 
-import {writeIsolatedScriptTestOutput} from '../third_party/devtools-frontend/test/conductor/resultsdb.js';
-import {shardFilter} from '../third_party/devtools-frontend/test/conductor/sharding.js';
+import {writeIsolatedScriptTestOutput} from '../../test/conductor/resultsdb.js';
+import {shardFilter} from '../../test/conductor/sharding.js';
 
 const TEST_ID_REGEX = /^(.*?\.[tj]s):(.*)$/;
 const GLOB_CHAR_REGEX = /[*?[\]{}]/;

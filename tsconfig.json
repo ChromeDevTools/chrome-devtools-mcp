@@ -13,7 +13,7 @@
     "typeRoots": ["./node_modules/@types"],
     "types": ["node"],
     "moduleResolution": "bundler",
-    "outDir": "./out/Default/gen",
+    "outDir": "../out/Default/gen/for_agents",
     "rootDir": ".",
     "esModuleInterop": true,
     "skipLibCheck": true,
@@ -32,20 +32,20 @@
   "include": [
     "src/**/*.ts",
     "tests/**/*.ts",
-    "third_party/devtools-frontend/front_end/legacy/legacy-defs.d.ts"
+    "../front_end/legacy/legacy-defs.d.ts"
   ],
   "references": [
     {
-      "path": "./out/Default/gen/third_party/devtools-frontend/front_end/core/root/bundle-tsconfig.ref.json"
+      "path": "../out/Default/gen/front_end/core/root/bundle-tsconfig.ref.json"
     },
     {
-      "path": "./out/Default/gen/third_party/devtools-frontend/mcp/mcp-tsconfig.ref.json"
+      "path": "../out/Default/gen/mcp/mcp-tsconfig.ref.json"
     },
     {
-      "path": "./out/Default/gen/third_party/devtools-frontend/front_end/entrypoints/formatter_worker/worker_entrypoint-tsconfig.ref.json"
+      "path": "../out/Default/gen/front_end/entrypoints/formatter_worker/worker_entrypoint-tsconfig.ref.json"
     },
     {
-      "path": "./out/Default/gen/third_party/devtools-frontend/front_end/entrypoints/heap_snapshot_worker/worker_entrypoint-tsconfig.ref.json"
+      "path": "../out/Default/gen/front_end/entrypoints/heap_snapshot_worker/worker_entrypoint-tsconfig.ref.json"
     }
   ]
 }

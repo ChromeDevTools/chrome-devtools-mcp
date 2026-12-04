@@ -7,15 +7,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import {categoryToFlagName} from '../out/Default/gen/src/config/category-options.js';
-import {ServerConfig} from '../out/Default/gen/src/config/ServerConfig.js';
-import {zod} from '../out/Default/gen/src/third_party/index.js';
-import {labels, ToolCategory} from '../out/Default/gen/src/tools/categories.js';
-import {isSlimTool} from '../out/Default/gen/src/tools/ToolDefinition.js';
+import {categoryToFlagName} from '../../out/Default/gen/for_agents/src/config/category-options.js';
+import {ServerConfig} from '../../out/Default/gen/for_agents/src/config/ServerConfig.js';
+import {zod} from '../../out/Default/gen/for_agents/src/third_party/index.js';
+import {
+  labels,
+  ToolCategory,
+} from '../../out/Default/gen/for_agents/src/tools/categories.js';
+import {isSlimTool} from '../../out/Default/gen/for_agents/src/tools/ToolDefinition.js';
 import {
   createTools,
   requiresHiddenFlag,
-} from '../out/Default/gen/src/tools/tools.js';
+} from '../../out/Default/gen/for_agents/src/tools/tools.js';
 
 const OUTPUT_PATH = path.join(
   import.meta.dirname,

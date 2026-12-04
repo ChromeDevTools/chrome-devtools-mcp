@@ -7,7 +7,7 @@
 import path from 'node:path';
 import {spec, type TestEvent} from 'node:test/reporters';
 
-import * as ResultsDb from '../third_party/devtools-frontend/test/conductor/resultsdb.js';
+import * as ResultsDb from '../../test/conductor/resultsdb.js';
 
 export interface ResultSinkAdapter {
   available: () => boolean;

@@ -355,7 +355,10 @@ async function launchAndMeasure(
   }
 
   const args = [
-    path.join(rootDir, 'out/Default/gen/src/bin/chrome-devtools-mcp.js'),
+    path.join(
+      rootDir,
+      '../out/Default/gen/for_agents/src/bin/chrome-devtools-mcp.js',
+    ),
     '--headless',
     '--isolated',
     ...configuration.serverArgs,

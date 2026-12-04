@@ -1,9 +1,8 @@
 # Copyright 2026 Google LLC
 # SPDX-License-Identifier: Apache-2.0
 
-import("//third_party/devtools-frontend/scripts/build/ninja/script_test.gni")
-import(
-    "//third_party/devtools-frontend/scripts/build/typescript/typescript.gni")
+import("../../scripts/build/ninja/script_test.gni")
+import("../../scripts/build/typescript/typescript.gni")
 
 ts_library("tests") {
   testonly = true
@@ -136,10 +135,10 @@ ts_library("tests") {
   ]
 
   ts_deps = [
-    "//src:bin",
-    "//src:mcp_lib",
-    "//src:third_party",
-    "//third_party/devtools-frontend/test/conductor:core",
+    "../../test/conductor:core",
+    "../src:bin",
+    "../src:mcp_lib",
+    "../src:third_party",
   ]
 }
 
@@ -156,14 +155,14 @@ generated_file("test_inputs") {
 node_script_test("run_chrome_devtools_mcp_tests") {
   script = "$target_gen_dir/run-tests.js"
   data = [
-    "//node_modules/",
-    "//package.json",
-    "//tests/",
+    "../node_modules/",
+    "../package.json",
+    "./",
   ]
   data_deps = [
     ":test_inputs",
     ":tests",
-    "//:devtools_deps",
-    "//src:all",
+    "..:devtools_deps",
+    "../src:all",
   ]
 }

@@ -13,7 +13,7 @@ import {GoogleGenAI, mcpToTool} from '@google/genai';
 
 import {Client} from '@modelcontextprotocol/client';
 import {StdioClientTransport} from '@modelcontextprotocol/client/stdio';
-import {TestServer} from '../out/Default/gen/tests/server.js';
+import {TestServer} from '../../out/Default/gen/for_agents/tests/server.js';
 
 import {
   Result,
@@ -93,7 +93,7 @@ async function runSingleScenario(
     // Path to the compiled MCP server
     const serverPath = path.join(
       ROOT_DIR,
-      'out/Default/gen/src/bin/chrome-devtools-mcp.js',
+      '../out/Default/gen/for_agents/src/bin/chrome-devtools-mcp.js',
     );
     if (!fs.existsSync(serverPath)) {
       throw new Error(

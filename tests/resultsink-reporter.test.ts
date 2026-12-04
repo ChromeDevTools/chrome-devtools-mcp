@@ -14,13 +14,18 @@ import type {TestEvent} from 'node:test/reporters';
 
 import sinon from 'sinon';
 
-import type * as ResultsDb from '../third_party/devtools-frontend/test/conductor/resultsdb.js';
+import type * as ResultsDb from '../../test/conductor/resultsdb.js';
 
 import {
   resultsinkReporter,
   type ResultSinkAdapter,
 } from './resultsink-reporter.js';
 import {createTempDir} from './utils.js';
+
+const EXPECTED_SOURCE_PATH_PREFIX =
+  path.basename(path.resolve(import.meta.dirname, '..')) === 'for_agents'
+    ? 'for_agents/'
+    : '';
 
 interface RecordedRequest {
   url: string | undefined;
@@ -248,12 +253,12 @@ describe('resultsink-reporter', () => {
     assert.strictEqual(sent.length, 4);
     assert.strictEqual(
       sent[0].testId,
-      'tests/daemon/utils.test.ts:outer suite:passes',
+      `${EXPECTED_SOURCE_PATH_PREFIX}tests/daemon/utils.test.ts:outer suite:passes`,
     );
     assert.deepStrictEqual(sent[0].testIdStructured, {
       moduleName: 'devtools-frontend',
       moduleScheme: 'mocha',
-      coarseName: 'tests/daemon/',
+      coarseName: `${EXPECTED_SOURCE_PATH_PREFIX}tests/daemon/`,
       fineName: 'utils.test.ts',
       caseNameComponents: ['outer suite', 'passes'],
     });
@@ -323,7 +328,10 @@ describe('resultsink-reporter', () => {
     );
 
     assert.strictEqual(sent.length, 1);
-    assert.strictEqual(sent[0].testIdStructured?.coarseName, 'tests/');
+    assert.strictEqual(
+      sent[0].testIdStructured?.coarseName,
+      `${EXPECTED_SOURCE_PATH_PREFIX}tests/`,
+    );
     assert.strictEqual(sent[0].testIdStructured?.fineName, 'real.test.ts');
   });
 
@@ -467,7 +475,10 @@ describe('resultsink-reporter', () => {
           result.testIdStructured?.moduleName,
           'devtools-frontend',
         );
-        assert.strictEqual(result.testIdStructured?.coarseName, 'tests/utils/');
+        assert.strictEqual(
+          result.testIdStructured?.coarseName,
+          `${EXPECTED_SOURCE_PATH_PREFIX}tests/utils/`,
+        );
         assert.strictEqual(result.testIdStructured?.fineName, 'bytes.test.ts');
       }
 

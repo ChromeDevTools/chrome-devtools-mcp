@@ -1,10 +1,9 @@
 # Copyright 2026 Google LLC
 # SPDX-License-Identifier: Apache-2.0
 
-import("//third_party/devtools-frontend/scripts/build/ninja/bundle.gni")
-import("//third_party/devtools-frontend/scripts/build/ninja/copy.gni")
-import(
-    "//third_party/devtools-frontend/scripts/build/typescript/typescript.gni")
+import("../../scripts/build/ninja/bundle.gni")
+import("../../scripts/build/ninja/copy.gni")
+import("../../scripts/build/typescript/typescript.gni")
 
 copy_to_gen("lighthouse_bundle") {
   sources = [ "third_party/lighthouse-devtools-mcp-bundle.js" ]
@@ -12,12 +11,14 @@ copy_to_gen("lighthouse_bundle") {
 
 action("issue_descriptions") {
   script = "//third_party/node/node.py"
-  _script = "//scripts/copy-issue-descriptions.ts"
-  _src_dir = "$root_gen_dir/third_party/devtools-frontend/front_end/models/issues_manager/descriptions"
+  _script = "../scripts/copy-issue-descriptions.ts"
+  _descriptions_target = "../../front_end/models/issues_manager:descriptions"
+  _src_dir =
+      get_label_info(_descriptions_target, "target_gen_dir") + "/descriptions"
   _dest_dir = "$target_gen_dir/third_party/issue-descriptions"
   _stamp = "$target_gen_dir/third_party/issue-descriptions.stamp"
 
-  deps = [ "//third_party/devtools-frontend/front_end/models/issues_manager:descriptions" ]
+  deps = [ _descriptions_target ]
   inputs = [ _script ]
   outputs = [ _stamp ]
 
@@ -46,10 +47,10 @@ ts_library("third_party") {
   ]
 
   ts_deps = [
-    "//third_party/devtools-frontend/front_end/core/root:bundle",
-    "//third_party/devtools-frontend/front_end/entrypoints/formatter_worker:worker_entrypoint",
-    "//third_party/devtools-frontend/front_end/entrypoints/heap_snapshot_worker:worker_entrypoint",
-    "//third_party/devtools-frontend/mcp",
+    "../../front_end/core/root:bundle",
+    "../../front_end/entrypoints/formatter_worker:worker_entrypoint",
+    "../../front_end/entrypoints/heap_snapshot_worker:worker_entrypoint",
+    "../../mcp",
   ]
 
   deps = [
@@ -130,7 +131,7 @@ third_party_bundle("third_party_heap_snapshot_worker_bundle") {
 # metafiles that the `bundle` template writes next to each target.
 action("third_party_notices") {
   script = "//third_party/node/node.py"
-  _script = "//scripts/generate-third-party-notices.ts"
+  _script = "../scripts/generate-third-party-notices.ts"
   _third_party_gen_dir = "$target_gen_dir/third_party"
   _bundles = [
     "third_party_browser_bundle",
@@ -142,9 +143,10 @@ action("third_party_notices") {
 
   inputs = [
     _script,
-    "//package-lock.json",
-    "//package.json",
-    "//third_party/devtools-frontend/LICENSE",
+    "../package-lock.json",
+    "../package.json",
+    "../../LICENSE",
+    "../../front_end/third_party/lighthouse/LICENSE",
     "third_party/LIGHTHOUSE_MCP_BUNDLE_THIRD_PARTY_NOTICES",
   ]
   deps = []

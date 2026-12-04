@@ -458,12 +458,16 @@ describe('run-tests', () => {
       const outputPath = path.join(dir.path, 'output.json');
 
       // Find a shard out of 2 that does not contain utils/bytes.test.js.
+      const sourcePathPrefix =
+        path.basename(path.resolve(import.meta.dirname, '..')) === 'for_agents'
+          ? 'for_agents/'
+          : '';
       const shard0 = resolveTestSelection({
         allTests: ['utils/bytes.test.js'],
         userArgs: [],
         filterTokens: [],
         shardConfig: {shardIndex: 0, totalShards: 2},
-        sourcePathPrefix: '',
+        sourcePathPrefix,
         projectRoot: PROJECT_ROOT,
         genDir: GEN_DIR,
         relGenDir: REL_GEN_DIR,

@@ -63,9 +63,9 @@ export {
 export {Mutex} from 'puppeteer-core/internal/util/Mutex.js';
 export {PredefinedNetworkConditions} from 'puppeteer-core/internal/cdp/PredefinedNetworkConditions.js';
 // eslint-disable-next-line no-restricted-imports
-export * as StringUtilities from '../../third_party/devtools-frontend/front_end/core/platform/StringUtilities.js';
+export * as StringUtilities from '../../../front_end/core/platform/StringUtilities.js';
 // eslint-disable-next-line no-restricted-imports
-export * as Debouncer from '../../third_party/devtools-frontend/front_end/core/common/Debouncer.js';
+export * as Debouncer from '../../../front_end/core/common/Debouncer.js';
 export async function getToonEncode(): Promise<(val: unknown) => string> {
   const {encode} = await import('@toon-format/toon');
   return encode;
