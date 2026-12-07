@@ -80,7 +80,7 @@ describe('cli args parsing', () => {
     screenshotFormat: 'png',
     slim: false,
     viaCli: false,
-    devtoolsComments: false,
+    devtoolsComments: true,
     watchConfig: false,
   };
 
@@ -1018,9 +1018,18 @@ describe('cli args parsing', () => {
     });
   });
 
-  it('parses with devtoolsComments enabled', async () => {
-    const args = parseConfig(['--devtoolsComments']);
-    assert.strictEqual(args.devtoolsComments, true);
+  it('parses devtools-comments flag', async () => {
+    const defaultParsed = parseConfig([]);
+    assert.strictEqual(defaultParsed.devtoolsComments, true);
+
+    const disabledArgs = parseConfig(['--no-devtools-comments']);
+    assert.strictEqual(disabledArgs.devtoolsComments, false);
+
+    const explicitFalseArgs = parseConfig(['--devtools-comments=false']);
+    assert.strictEqual(explicitFalseArgs.devtoolsComments, false);
+
+    const explicitTrueArgs = parseConfig(['--devtools-comments=true']);
+    assert.strictEqual(explicitTrueArgs.devtoolsComments, true);
   });
 
   it('includes usage examples in help output', async () => {

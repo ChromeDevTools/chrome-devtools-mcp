@@ -700,6 +700,36 @@ export const commands: Commands = {
       },
     },
   },
+  get_devtools_comments: {
+    description:
+      'Retrieve user comments from the DevTools window for the page. If no comment is pending, waits up to `timeout` ms for the user to send one, then returns. Call it again to keep waiting.',
+    category: 'Debugging',
+    args: {
+      pageId: {
+        name: 'pageId',
+        type: 'number',
+        description: 'Targets a specific page by ID.',
+        required: true,
+        positional: true,
+      },
+      timeout: {
+        name: 'timeout',
+        type: 'integer',
+        description:
+          'Maximum time in milliseconds to wait for a new comment when none is pending. Defaults to 10000, maximum 30000. Set to 0 to return immediately without waiting.',
+        required: false,
+        positional: false,
+      },
+      includeTransmitted: {
+        name: 'includeTransmitted',
+        type: 'boolean',
+        description:
+          'Also return open comment threads that an earlier call already returned. Threads returned again have "Previously delivered: true". Resolved threads are never returned. When such threads exist, the call returns immediately without waiting. Do not set it while polling for new comments.',
+        required: false,
+        positional: false,
+      },
+    },
+  },
   get_heapsnapshot_class_nodes: {
     description:
       'Loads and caches a memory heapsnapshot and returns instances of a specific class with their IDs.',
@@ -1699,6 +1729,19 @@ export const commands: Commands = {
       },
     },
   },
+  open_devtools: {
+    description: 'Open a DevTools window for the selected page.',
+    category: 'Debugging',
+    args: {
+      pageId: {
+        name: 'pageId',
+        type: 'number',
+        description: 'Targets a specific page by ID.',
+        required: true,
+        positional: true,
+      },
+    },
+  },
   performance_analyze_insight: {
     description:
       'Provides more detailed information on a specific Performance Insight of an insight set that was highlighted in the results of a trace recording.',
@@ -2012,6 +2055,74 @@ export const commands: Commands = {
         description: 'Page height',
         required: true,
         positional: true,
+      },
+    },
+  },
+  resolve_devtools_comment: {
+    description:
+      'Append an agent reply to a DevTools comment thread and mark it as resolved.',
+    category: 'Debugging',
+    args: {
+      pageId: {
+        name: 'pageId',
+        type: 'number',
+        description: 'Targets a specific page by ID.',
+        required: true,
+        positional: true,
+      },
+      threadId: {
+        name: 'threadId',
+        type: 'string',
+        description:
+          'The unique identifier of the comment thread to resolve (e.g. "comment-1").',
+        required: true,
+        positional: true,
+      },
+      replyText: {
+        name: 'replyText',
+        type: 'string',
+        description:
+          'Optional reply explanation from the AI agent to append to the resolved comment thread.',
+        required: false,
+        positional: false,
+      },
+    },
+  },
+  reveal_in_devtools: {
+    description:
+      'Navigate DevTools to a specified panel and highlight a target DOM node or network request. The parameters uid and reqid are mutually exclusive.',
+    category: 'Debugging',
+    args: {
+      pageId: {
+        name: 'pageId',
+        type: 'number',
+        description: 'Targets a specific page by ID.',
+        required: true,
+        positional: true,
+      },
+      panelName: {
+        name: 'panelName',
+        type: 'string',
+        description:
+          'The target DevTools panel (e.g. "elements", "network", "sources", "console").',
+        required: false,
+        positional: false,
+      },
+      uid: {
+        name: 'uid',
+        type: 'string',
+        description:
+          'Optional snapshot element UID to reveal in the Elements panel.',
+        required: false,
+        positional: false,
+      },
+      reqid: {
+        name: 'reqid',
+        type: 'number',
+        description:
+          'Optional network request ID to reveal in the Network panel.',
+        required: false,
+        positional: false,
       },
     },
   },

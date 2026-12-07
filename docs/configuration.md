@@ -166,6 +166,11 @@ The Chrome DevTools MCP server supports the following configuration option:
   - **Type:** boolean
   - **Default:** `true`
 
+- **`--devtoolsComments`/ `--devtools-comments`**
+  Whether to enable DevTools comments tools. Use --no-devtools-comments to disable.
+  - **Type:** boolean
+  - **Default:** `true`
+
 - **`--experimentalDevtools`/ `--experimental-devtools`**
   Whether to enable automation over DevTools targets. This exposes the DevTools UI to input tools, including the Console, which can evaluate JavaScript in the inspected page. --no-javascript-evaluation does not restrict this path.
   - **Type:** boolean

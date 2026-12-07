@@ -2054,7 +2054,6 @@ describe('McpContext', () => {
     it('releases feature state when capabilities transition from enabled to disabled', async () => {
       const config = createMockServerConfig({
         memoryDebugging: true,
-        devtoolsComments: true,
       });
       const context = await createMockContext({config});
       const releaseScreencasts = sinon
@@ -2084,7 +2083,6 @@ describe('McpContext', () => {
     it('releases feature state when switching to slim mode', async () => {
       const config = createMockServerConfig({
         memoryDebugging: true,
-        devtoolsComments: true,
       });
       const context = await createMockContext({config});
       const releaseScreencasts = sinon
@@ -2110,7 +2108,6 @@ describe('McpContext', () => {
     it('does not release state of capabilities that stay enabled or stay disabled', async () => {
       const config = createMockServerConfig({
         memoryDebugging: false,
-        devtoolsComments: true,
       });
       const context = await createMockContext({config});
       const releaseScreencasts = sinon
@@ -2127,7 +2124,6 @@ describe('McpContext', () => {
 
       await updateConfig(config, context, {
         memoryDebugging: false,
-        devtoolsComments: true,
       });
 
       sinon.assert.notCalled(releaseScreencasts);

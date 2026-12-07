@@ -1519,9 +1519,7 @@ describe('McpPage', () => {
 
   describe('DevToolsCommentBridge lifecycle', () => {
     it('does not create commentBridge on construction or getDevToolsPage', async () => {
-      const {mcpPage, pptrPage} = await createMcpPage({
-        config: createMockServerConfig({devtoolsComments: true}),
-      });
+      const {mcpPage, pptrPage} = await createMcpPage();
       pptrPage.hasDevTools.resolves(true);
       const devtoolsPage = createMockPuppeteerPage();
       pptrPage.openDevTools.resolves(devtoolsPage);
@@ -1534,9 +1532,7 @@ describe('McpPage', () => {
     });
 
     it('waits for the DevTools universe when openDevTools is called', async () => {
-      const {mcpPage, pptrPage} = await createMcpPage({
-        config: createMockServerConfig({devtoolsComments: true}),
-      });
+      const {mcpPage, pptrPage} = await createMcpPage();
       const devtoolsPage = createMockPuppeteerPage();
       pptrPage.openDevTools.resolves(devtoolsPage);
 
@@ -1590,9 +1586,7 @@ describe('McpPage', () => {
     });
 
     it('disposes commentBridge on mcpPage.dispose()', async () => {
-      const {mcpPage, pptrPage} = await createMcpPage({
-        config: createMockServerConfig({devtoolsComments: true}),
-      });
+      const {mcpPage, pptrPage} = await createMcpPage();
       const devtoolsPage = createMockPuppeteerPage();
       pptrPage.openDevTools.resolves(devtoolsPage);
 
@@ -1608,9 +1602,7 @@ describe('McpPage', () => {
     });
 
     it('creates and attaches commentBridge when getDevToolsData is called', async () => {
-      const {mcpPage, pptrPage} = await createMcpPage({
-        config: createMockServerConfig({devtoolsComments: true}),
-      });
+      const {mcpPage, pptrPage} = await createMcpPage();
       pptrPage.hasDevTools.resolves(true);
       const devtoolsPage = createMockPuppeteerPage();
       devtoolsPage.evaluate.resolves(true);
@@ -1633,9 +1625,7 @@ describe('McpPage', () => {
     });
 
     it('disposes and clears commentBridge on mcpPage.disposeCommentBridge()', async () => {
-      const {mcpPage, pptrPage} = await createMcpPage({
-        config: createMockServerConfig({devtoolsComments: true}),
-      });
+      const {mcpPage, pptrPage} = await createMcpPage();
       const devtoolsPage = createMockPuppeteerPage();
       pptrPage.openDevTools.resolves(devtoolsPage);
 
@@ -1651,7 +1641,7 @@ describe('McpPage', () => {
     });
 
     it('does not re-attach commentBridge in getDevToolsData() when devtoolsComments is disabled', async () => {
-      const config = createMockServerConfig({devtoolsComments: true});
+      const config = createMockServerConfig();
       const {mcpPage, pptrPage} = await createMcpPage({config});
       pptrPage.hasDevTools.resolves(true);
       const devtoolsPage = createMockPuppeteerPage();
@@ -1661,7 +1651,7 @@ describe('McpPage', () => {
       await mcpPage.ensureDevToolsCommentBridge(devtoolsPage);
       assert.notStrictEqual(mcpPage.commentBridge, undefined);
 
-      config.commit(createMockServerConfig());
+      config.commit(createMockServerConfig({devtoolsComments: false}));
       mcpPage.disposeCommentBridge();
       assert.strictEqual(mcpPage.commentBridge, undefined);
       devtoolsPage.exposeFunction.resetHistory();
@@ -1683,9 +1673,7 @@ describe('McpPage', () => {
     });
 
     it('re-attaches commentBridge when ensureDevToolsCommentBridge() is called after disposeCommentBridge()', async () => {
-      const {mcpPage, pptrPage} = await createMcpPage({
-        config: createMockServerConfig({devtoolsComments: true}),
-      });
+      const {mcpPage, pptrPage} = await createMcpPage();
       const devtoolsPage = createMockPuppeteerPage();
       devtoolsPage.evaluate.resolves(true);
       pptrPage.openDevTools.resolves(devtoolsPage);

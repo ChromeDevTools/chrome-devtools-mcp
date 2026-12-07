@@ -30,12 +30,16 @@
 - **[Network](#network)** (2 tools)
   - [`get_network_request`](#get_network_request)
   - [`list_network_requests`](#list_network_requests)
-- **[Debugging](#debugging)** (10 tools)
+- **[Debugging](#debugging)** (14 tools)
   - [`evaluate_script`](#evaluate_script)
   - [`get_console_message`](#get_console_message)
   - [`get_css_styles`](#get_css_styles)
+  - [`get_devtools_comments`](#get_devtools_comments)
   - [`lighthouse_audit`](#lighthouse_audit)
   - [`list_console_messages`](#list_console_messages)
+  - [`open_devtools`](#open_devtools)
+  - [`resolve_devtools_comment`](#resolve_devtools_comment)
+  - [`reveal_in_devtools`](#reveal_in_devtools)
   - [`screencast_start`](#screencast_start)
   - [`screencast_stop`](#screencast_stop)
   - [`set_logpoints`](#set_logpoints)
@@ -437,6 +441,18 @@ Results are paginated (10 entries per page by default); use pageIdx to page thro
 
 ---
 
+### `get_devtools_comments`
+
+**Description:** Retrieve user comments from the DevTools window for the page. If no comment is pending, waits up to `timeout` ms for the user to send one, then returns. Call it again to keep waiting.
+
+**Parameters:**
+
+- **pageId** (number) **(required)**: Targets a specific page by ID.
+- **includeTransmitted** (boolean) _(optional)_: Also return open comment threads that an earlier call already returned. Threads returned again have "Previously delivered: true". Resolved threads are never returned. When such threads exist, the call returns immediately without waiting. Do not set it while polling for new comments.
+- **timeout** (integer) _(optional)_: Maximum time in milliseconds to wait for a new comment when none is pending. Defaults to 10000, maximum 30000. Set to 0 to return immediately without waiting.
+
+---
+
 ### `lighthouse_audit`
 
 **Description:** Get Lighthouse scores, failing audits, and the DOM nodes they flag for accessibility, SEO, best practices, and agentic browsing. Full reports are saved to disk. This excludes performance. For performance audits, run [`performance_start_trace`](#performance_start_trace)
@@ -463,6 +479,41 @@ Results are paginated (10 entries per page by default); use pageIdx to page thro
 - **pageSize** (integer) _(optional)_: Maximum number of messages to return. When omitted, returns all messages.
 - **serviceWorkerId** (string) _(optional)_: Filter messages by the service worker ID shown by [`list_pages`](#list_pages) (sw-N).
 - **types** (array) _(optional)_: Filter messages to only return messages of the specified resource types. When omitted or empty, returns all messages.
+
+---
+
+### `open_devtools`
+
+**Description:** Open a DevTools window for the selected page.
+
+**Parameters:**
+
+- **pageId** (number) **(required)**: Targets a specific page by ID.
+
+---
+
+### `resolve_devtools_comment`
+
+**Description:** Append an agent reply to a DevTools comment thread and mark it as resolved.
+
+**Parameters:**
+
+- **pageId** (number) **(required)**: Targets a specific page by ID.
+- **threadId** (string) **(required)**: The unique identifier of the comment thread to resolve (e.g. "comment-1").
+- **replyText** (string) _(optional)_: Optional reply explanation from the AI agent to append to the resolved comment thread.
+
+---
+
+### `reveal_in_devtools`
+
+**Description:** Navigate DevTools to a specified panel and highlight a target DOM node or network request. The parameters uid and reqid are mutually exclusive.
+
+**Parameters:**
+
+- **pageId** (number) **(required)**: Targets a specific page by ID.
+- **panelName** (string) _(optional)_: The target DevTools panel (e.g. "elements", "network", "sources", "console").
+- **reqid** (number) _(optional)_: Optional network request ID to reveal in the Network panel.
+- **uid** (string) _(optional)_: Optional snapshot element UID to reveal in the Elements panel.
 
 ---
 

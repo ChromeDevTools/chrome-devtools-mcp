@@ -686,6 +686,12 @@ describe('McpServer', () => {
       const names = await listToolNames(['--no-javascript-evaluation']);
       assert.ok(!names.includes('evaluate_script'));
     });
+
+    it('can disable devtools comments tools', async () => {
+      const names = await listToolNames(['--no-devtools-comments']);
+      assert.ok(!names.includes('open_devtools'));
+      assert.ok(!names.includes('get_devtools_comments'));
+    });
   });
 
   describe('applyConfig', () => {

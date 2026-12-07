@@ -117,15 +117,16 @@ See the [CLI guide][cli] for all commands and options.
 
 The package includes [skills](./skills) that teach your agent how to use Chrome DevTools:
 
-| Skill                                                     | Use it to                                       |
-| --------------------------------------------------------- | ----------------------------------------------- |
-| [`chrome-devtools`](./skills/chrome-devtools)             | Debug and automate pages with the MCP tools.    |
-| [`chrome-devtools-cli`](./skills/chrome-devtools-cli)     | Run the CLI and write shell scripts with it.    |
-| [`a11y-debugging`](./skills/a11y-debugging)               | Audit and fix accessibility issues.             |
-| [`cookie-debugging`](./skills/cookie-debugging)           | Debug cookies, sessions, and authentication.    |
-| [`debug-optimize-lcp`](./skills/debug-optimize-lcp)       | Debug and improve Largest Contentful Paint.     |
-| [`memory-leak-debugging`](./skills/memory-leak-debugging) | Find and fix memory leaks.                      |
-| [`troubleshooting`](./skills/troubleshooting)             | Fix connection problems between MCP and Chrome. |
+| Skill                                                     | Use it to                                         |
+| --------------------------------------------------------- | ------------------------------------------------- |
+| [`chrome-devtools`](./skills/chrome-devtools)             | Debug and automate pages with the MCP tools.      |
+| [`chrome-devtools-cli`](./skills/chrome-devtools-cli)     | Run the CLI and write shell scripts with it.      |
+| [`a11y-debugging`](./skills/a11y-debugging)               | Audit and fix accessibility issues.               |
+| [`cookie-debugging`](./skills/cookie-debugging)           | Debug cookies, sessions, and authentication.      |
+| [`debug-optimize-lcp`](./skills/debug-optimize-lcp)       | Debug and improve Largest Contentful Paint.       |
+| [`inspect-in-devtools`](./skills/inspect-in-devtools)     | Inspect targets and address comments in DevTools. |
+| [`memory-leak-debugging`](./skills/memory-leak-debugging) | Find and fix memory leaks.                        |
+| [`troubleshooting`](./skills/troubleshooting)             | Fix connection problems between MCP and Chrome.   |
 
 ### Install skills as a plugin
 

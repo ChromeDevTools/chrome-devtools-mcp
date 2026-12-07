@@ -14,7 +14,6 @@ Use this skill to:
 ## Prerequisites
 
 - **Chrome version**: Chrome M159 or later.
-- **Required flag**: `--devtools-comments` in the MCP server config. Without it, `open_devtools`, `reveal_in_devtools`, `get_devtools_comments`, and `resolve_devtools_comment` are not available.
 - **Headed browser**: Chrome must not run in `--headless` mode.
 - **Page targeting**: All tools require a `pageId` from `list_pages` or `new_page`.
 
