@@ -1,3 +1,6 @@
+> [!NOTE]
+> If you are viewing this on GitHub, the source of truth has moved to [DevTools Frontend (`for_agents/`)](https://chromium.googlesource.com/devtools/devtools-frontend/+/main/for_agents). This GitHub repository is a read-only mirror; please submit code contributions via [Chromium Gerrit](https://chromium-review.googlesource.com/q/project:devtools/devtools-frontend).
+
 # Chrome DevTools for agents
 
 [![npm chrome-devtools-mcp package](https://img.shields.io/npm/v/chrome-devtools-mcp.svg)](https://npmjs.org/package/chrome-devtools-mcp)
@@ -185,6 +188,34 @@ For advanced features such as handling concurrent sessions, persistent user data
 If you are developing agentic tooling and want to provide an integrated browser subagent as part of your product, we recommend building on top of Chrome DevTools for agents.
 
 For a reference implementation, see the [Gemini CLI browser agent documentation](https://geminicli.com/docs/core/subagents/#browser-agent).
+
+## Syncing from DevTools Frontend to GitHub
+
+[DevTools Frontend (`for_agents/`)](https://chromium.googlesource.com/devtools/devtools-frontend/+/main/for_agents) is the source of truth. Every commit on `main` that touches this directory is mirrored automatically to [ChromeDevTools/chrome-devtools-mcp](https://github.com/ChromeDevTools/chrome-devtools-mcp) by [Copybara](https://github.com/google/copybara): one GitHub commit per DevTools Frontend commit, carrying a `GitOrigin-RevId` trailer. Chromium/DevTools-specific files (`README.chromium`, `README.chromium.in`, `OWNERS`, `DIR_METADATA`, `licenses/`, `copy.bara.sky`) are not exported.
+
+The workflow is defined in [`for_agents/copy.bara.sky`](https://chromium.googlesource.com/devtools/devtools-frontend/+/main/for_agents/copy.bara.sky). The automated run is registered in Copybara-as-a-Service from an internal copy of that file (Googlers: the location is documented in its header). When changing `origin_files` or `transformations`, update both copies. Sync failures are emailed to `chrome-devtools-team+copybara-service@google.com`.
+
+### Running Copybara manually (fallback)
+
+Only needed if the automated sync is paused or broken.
+
+1. **Prerequisites (Googlers):**
+   - Set up the `copybara` CLI alias (see [go/copybara-setup](https://goto.google.com/copybara-setup)).
+   - Create a GitHub token for `ChromeDevTools/chrome-devtools-mcp` (fine-grained: `Contents` and `Workflows` set to _Read and write_; classic: `repo` and `workflow` scopes authorized for `ChromeDevTools` SSO) and store it in `~/.googlekeys/copybara_git_credentials` (one line: `https://<github-user>:<token>@github.com`).
+   - Ask a repository admin to add your GitHub account to the bypass list of the `main` branch ruleset; direct pushes to `main` are rejected otherwise.
+
+2. **Launch directory:**
+   Run Copybara from the **root of the `devtools-frontend` repository**:
+
+   ```sh
+   cd /path/to/devtools-frontend
+   ```
+
+3. **Sync:**
+   ```sh
+   copybara for_agents/copy.bara.sky default --dry-run  # verify first
+   copybara for_agents/copy.bara.sky default            # push to GitHub
+   ```
 
 [advanced-usage-guide]: ./docs/advanced-usage.md
 [changelog]: ./CHANGELOG.md
