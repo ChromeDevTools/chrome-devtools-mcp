@@ -4,11 +4,10 @@ permissions:
   contents: read
 
 on:
-  merge_group:
+  workflow_dispatch:
   push:
     branches:
       - main
-  pull_request:
 
 jobs:
   run-tests:
@@ -17,46 +16,40 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Run Windows and macOS tests only on release PRs or on PRs with the
-        # `full-ci` label.
-        os: ${{ fromJSON((startsWith(github.head_ref, 'release-please') || contains(github.event.pull_request.labels.*.name, 'full-ci')) && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
+        os:
+          - ubuntu-latest
+          - windows-latest
+          - macos-latest
         node:
           - 22
           - 24
           - 26
 
     steps:
-      - name: Check out repository
+      - name: Check out mirror commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 2
+          path: mirror
+          fetch-depth: 1
 
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          cache: npm
-          node-version: 22 # build works only with 22+.
-
-      - name: Install and sync dependencies
-        shell: bash
-        run: npm run sync
-        env:
-          PUPPETEER_SKIP_DOWNLOAD: true
-
-      - name: Install browser
-        shell: bash
-        run: npx puppeteer browsers install chrome
-
-      - name: Build
-        run: npm run build
-        env:
-          NODE_OPTIONS: '--max_old_space_size=4096'
-
-      - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          cache: npm
           node-version: ${{ matrix.node }}
+
+      - name: Check out and build DevTools Frontend
+        shell: bash
+        run: node mirror/scripts/setup-devtools-frontend.ts
+
+      - name: Install Chrome for Testing
+        shell: bash
+        working-directory: devtools-frontend/for_agents
+        run: |
+          chrome_path=$(node ./node_modules/puppeteer/lib/puppeteer/node/cli.js browsers install chrome@stable --format '{{path}}')
+          chrome_path="${chrome_path%$'\r'}"
+          test -f "$chrome_path"
+          echo "Installed Chrome for Testing: $chrome_path"
+          echo "PUPPETEER_EXECUTABLE_PATH=$chrome_path" >> "$GITHUB_ENV"
 
       - name: Disable AppArmor
         if: ${{ matrix.os == 'ubuntu-latest' }}
@@ -65,11 +58,8 @@ jobs:
 
       - name: Run tests
         shell: bash
-        # Retry tests if they fail in the merge queue.
-        run: >
-          npm run test:no-build --
-          ${{ matrix.os == 'windows-latest' && '--test-concurrency=1' || '' }}
-          ${{ github.event_name == 'merge_group' && '--retry' || '' }}
+        working-directory: devtools-frontend/for_agents
+        run: npm run test:no-build
 
   # Gating job for branch protection.
   test-success:
