@@ -370,6 +370,7 @@ class PageEventSubscriber {
         null,
         // @ts-expect-error Protocol types diverge.
         inspectorIssue,
+        null,
       )[0];
       if (!issue) {
         logger?.('No issue mapping for the issue: ', inspectorIssue.code);
