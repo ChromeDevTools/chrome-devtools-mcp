@@ -1,57 +1,11 @@
 # How to contribute
 
-We'd love to accept your patches and contributions to this project.
+> [!NOTE]
+> If you are viewing this on GitHub, the source of truth has moved to [DevTools Frontend (`for_agents/`)](https://chromium.googlesource.com/devtools/devtools-frontend/+/main/for_agents). This GitHub repository is a read-only mirror; please submit code contributions via [Chromium Gerrit](https://chromium-review.googlesource.com/q/project:devtools/devtools-frontend).
 
-## Before you begin
-
-### Sign our Contributor License Agreement
-
-Contributions to this project must be accompanied by a
-[Contributor License Agreement](https://cla.developers.google.com/about) (CLA).
-You (or your employer) retain the copyright to your contribution; this simply
-gives us permission to use and redistribute your contributions as part of the
-project.
-
-If you or your current employer have already signed the Google CLA (even if it
-was for a different project), you probably don't need to do it again.
-
-Visit <https://cla.developers.google.com/> to see your current agreements or to
-sign a new one.
-
-### Review our community guidelines
-
-This project follows
-[Google's Open Source Community Guidelines](https://opensource.google/conduct/).
+We'd love to accept your patches and contributions to this project. For general prerequisites (CLA, community guidelines, Gerrit code review workflow, and checkout instructions), see the [Chrome DevTools Contribution Guide](https://chromium.googlesource.com/devtools/devtools-frontend/+/main/docs/contributing/README.md).
 
 ## Development process
-
-### Code reviews
-
-All submissions, including submissions by project members, require review. We
-use GitHub pull requests for this purpose. Consult
-[GitHub Help](https://help.github.com/articles/about-pull-requests/) for more
-information on using pull requests.
-
-### Conventional commits
-
-Please follow [conventional commits](https://www.conventionalcommits.org/en/v1.0.0/)
-for PR and commit titles.
-
-### Feature release checklist
-
-Use `chore:` for commits containing incomplete features that are not available
-to users yet. Once the feature is ready to be released, create a PR with a
-`feat:` prefix that enables the feature. The following criteria need to be
-completed:
-
-- Documentation for the feature is up to date. For example, README.md and tools
-  reference are updated.
-- The feature can be used with Chrome stable or version restrictions are
-  documented otherwise.
-- Corresponding skills are updated or new skills are added if needed.
-- The feature fulfills the use case by its own or in conjunction with existing
-  features (we want to avoid features that offer some tools but cannot be used
-  successfully to debug things).
 
 ### Release process
 
@@ -62,26 +16,31 @@ are any changes on the main branch that show up in the changelog.
 
 ### How to update the Lighthouse dependency
 
-- Update the Lighthouse version in package.json and run `npm install`. The npm version is currently used for types.
-- Check out the corresponding Lighthouse repository revision to a sibling directory (`../lighthouse`).
-- Run `npm run update-lighthouse` (Note that Lighthouse requires yarn).
-- Commit the bundle. If new dependencies are added via the bundle, update `tests/third_party_notices.test.ts`.
+- Check out the corresponding Lighthouse repository revision to `../lighthouse` relative to `for_agents/`.
+- Run `npm run update-lighthouse` from `for_agents/` (Note: Lighthouse requires `yarn`) to rebuild `src/third_party/lighthouse-devtools-mcp-bundle.js` and `src/third_party/LIGHTHOUSE_MCP_BUNDLE_THIRD_PARTY_NOTICES`.
+- Update `src/third_party/lighthouse-devtools-mcp-bundle.d.ts` if any vendored Lighthouse types changed (the `lighthouse` npm package is no longer in `package.json`).
+- Commit the updated bundle and notices. If new dependencies are added via the bundle, update the snapshot with `npm run test:update-snapshots -- tests/third_party_notices.test.ts`.
 
 ## Installation
 
-Check that you are using node version specified in .nvmrc, then run following commands:
+Follow the [DevTools Frontend checkout guide](https://chromium.googlesource.com/devtools/devtools-frontend/+/main/docs/get_the_code.md) to install `depot_tools` and check out `devtools-frontend`, then build `for_agents`:
 
 ```sh
-git clone https://github.com/ChromeDevTools/chrome-devtools-mcp.git
-cd chrome-devtools-mcp
-npm run sync
+mkdir devtools
+cd devtools
+fetch devtools-frontend
+cd devtools-frontend
+gclient sync
+cd for_agents
 npm run build
 ```
+
+Run commands below from the `for_agents/` directory (make sure you are using the Node version specified in `.nvmrc`).
 
 ### Testing with @modelcontextprotocol/inspector
 
 ```sh
-npx @modelcontextprotocol/inspector node ./out/Default/gen/src/bin/chrome-devtools-mcp.js
+npx @modelcontextprotocol/inspector node ../out/Default/gen/for_agents/src/bin/chrome-devtools-mcp.js
 ```
 
 ### Testing with an MCP client
@@ -94,7 +53,7 @@ Add the MCP server to your client's config.
     "chrome-devtools": {
       "command": "node",
       "args": [
-        "/<path-to-chrome-devtools-mcp>/out/Default/gen/src/bin/chrome-devtools-mcp.js"
+        "/<path-to-devtools-frontend>/out/Default/gen/for_agents/src/bin/chrome-devtools-mcp.js"
       ]
     }
   }
@@ -111,7 +70,7 @@ Usually VS Code automatically detects and forwards `6274` but fails to detect `6
 To write debug logs to `log.txt` in the working directory, run with the following commands:
 
 ```sh
-npx @modelcontextprotocol/inspector node ./out/Default/gen/src/bin/chrome-devtools-mcp.js --log-file=/your/desired/path/log.txt
+npx @modelcontextprotocol/inspector node ../out/Default/gen/for_agents/src/bin/chrome-devtools-mcp.js --log-file=/your/desired/path/log.txt
 ```
 
 You can use the `NODE_DEBUG` environment variable as usual to control categories that are logged.
@@ -156,3 +115,31 @@ export const scenario: TestScenario = {
 
 - no .nullable(), no .object() types. Enforced by the `@local/enforce-zod-schema` ESLint rule.
 - represent complex object as a short formatted string.
+
+## Syncing from DevTools Frontend to GitHub
+
+[DevTools Frontend (`for_agents/`)](https://chromium.googlesource.com/devtools/devtools-frontend/+/main/for_agents) is the source of truth. Every commit on `main` that touches this directory is mirrored automatically to [ChromeDevTools/chrome-devtools-mcp](https://github.com/ChromeDevTools/chrome-devtools-mcp) by [Copybara](https://github.com/google/copybara): one GitHub commit per DevTools Frontend commit, carrying a `GitOrigin-RevId` trailer. Chromium/DevTools-specific files (`README.chromium`, `README.chromium.in`, `OWNERS`, `DIR_METADATA`, `licenses/`, `copy.bara.sky`) are not exported.
+
+The workflow is defined in [`for_agents/copy.bara.sky`](https://chromium.googlesource.com/devtools/devtools-frontend/+/main/for_agents/copy.bara.sky). The automated run is registered in Copybara-as-a-Service from an internal copy of that file (Googlers: the location is documented in its header). When changing `origin_files` or `transformations`, update both copies. Sync failures are emailed to `chrome-devtools-team+copybara-service@google.com`.
+
+### Running Copybara manually (fallback)
+
+Only needed if the automated sync is paused or broken.
+
+1. **Prerequisites (Googlers):**
+   - Set up the `copybara` CLI alias (see [go/copybara-setup](https://goto.google.com/copybara-setup)).
+   - Create a GitHub token for `ChromeDevTools/chrome-devtools-mcp` (fine-grained: `Contents` and `Workflows` set to _Read and write_; classic: `repo` and `workflow` scopes authorized for `ChromeDevTools` SSO) and store it in `~/.googlekeys/copybara_git_credentials` (one line: `https://<github-user>:<token>@github.com`).
+   - Ask a repository admin to add your GitHub account to the bypass list of the `main` branch ruleset; direct pushes to `main` are rejected otherwise.
+
+2. **Launch directory:**
+   Run Copybara from the **root of the `devtools-frontend` repository**:
+
+   ```sh
+   cd /path/to/devtools-frontend
+   ```
+
+3. **Sync:**
+   ```sh
+   copybara for_agents/copy.bara.sky default --dry-run  # verify first
+   copybara for_agents/copy.bara.sky default            # push to GitHub
+   ```
