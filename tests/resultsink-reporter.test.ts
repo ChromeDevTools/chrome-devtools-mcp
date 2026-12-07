@@ -431,6 +431,9 @@ describe('resultsink-reporter', () => {
         LUCI_CONTEXT: luciContextPath,
       };
       delete childEnv['NODE_TEST_CONTEXT'];
+      delete childEnv['ISOLATED_SCRIPT_TEST_OUTPUT'];
+      delete childEnv['GTEST_SHARD_INDEX'];
+      delete childEnv['GTEST_TOTAL_SHARDS'];
 
       const {exitCode, stderr} = await new Promise<{
         exitCode: number | null;
