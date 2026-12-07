@@ -120,7 +120,7 @@ export const scenario: TestScenario = {
 
 [DevTools Frontend (`for_agents/`)](https://chromium.googlesource.com/devtools/devtools-frontend/+/main/for_agents) is the source of truth. Every commit on `main` that touches this directory is mirrored automatically to [ChromeDevTools/chrome-devtools-mcp](https://github.com/ChromeDevTools/chrome-devtools-mcp) by [Copybara](https://github.com/google/copybara): one GitHub commit per DevTools Frontend commit, carrying a `GitOrigin-RevId` trailer. Chromium/DevTools-specific files (`README.chromium`, `README.chromium.in`, `OWNERS`, `DIR_METADATA`, `licenses/`, `copy.bara.sky`) are not exported.
 
-The workflow is defined in [`for_agents/copy.bara.sky`](https://chromium.googlesource.com/devtools/devtools-frontend/+/main/for_agents/copy.bara.sky). The automated run is registered in Copybara-as-a-Service from an internal copy of that file (Googlers: the location is documented in its header). When changing `origin_files` or `transformations`, update both copies. Sync failures are emailed to `chrome-devtools-team+copybara-service@google.com`.
+The workflow is defined in [`for_agents/copy.bara.sky`](https://chromium.googlesource.com/devtools/devtools-frontend/+/main/for_agents/copy.bara.sky). The automated run is registered in Copybara-as-a-Service from an internal copy of that file (Googlers: the location is documented in its header). When changing `origin_files` or `transformations`, update both copies.
 
 ### Running Copybara manually (fallback)
 
