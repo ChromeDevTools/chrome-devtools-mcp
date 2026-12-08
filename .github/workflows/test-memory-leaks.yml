@@ -5,6 +5,9 @@ permissions:
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
 
 jobs:
   memory-leak-test:
@@ -12,29 +15,29 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Check out repository
+      - name: Check out mirror commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 2
+          path: mirror
+          fetch-depth: 1
 
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          cache: npm
           node-version: 22
 
-      - name: Install and sync dependencies
+      - name: Check out and build DevTools Frontend
         shell: bash
-        run: npm run sync
-        env:
-          PUPPETEER_SKIP_DOWNLOAD: true
+        run: node mirror/scripts/setup-devtools-frontend.ts
 
-      - name: Install browser
+      - name: Install Chrome for Testing
         shell: bash
-        run: npx puppeteer browsers install chrome
-
-      - name: Build
-        run: npm run build:release
+        working-directory: devtools-frontend/for_agents
+        run: |
+          chrome_path=$(node ./node_modules/puppeteer/lib/puppeteer/node/cli.js browsers install chrome@stable --format '{{path}}')
+          test -f "$chrome_path"
+          echo "Installed Chrome for Testing: $chrome_path"
+          echo "PUPPETEER_EXECUTABLE_PATH=$chrome_path" >> "$GITHUB_ENV"
 
       - name: Disable AppArmor
         shell: bash
@@ -42,8 +45,10 @@ jobs:
 
       - name: Run memory leak tests
         shell: bash
-        run: npm run profile -- --threshold-percentage=1
+        working-directory: devtools-frontend/for_agents
+        run: node scripts/profile/profile_mcp.ts --threshold-percentage=1
 
       - name: Check idle memory footprint
         shell: bash
-        run: npm run profile:footprint
+        working-directory: devtools-frontend/for_agents
+        run: node scripts/profile/footprint_mcp.ts
