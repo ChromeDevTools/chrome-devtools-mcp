@@ -461,6 +461,37 @@ describe('script', () => {
         }
       });
     });
+    it('still awaits a navigation when waitForStableDom is false', async () => {
+      await withMcpContext(async (response, context, args) => {
+        server.addHtmlRoute('/nav-start', html`<main>start</main>`);
+        server.addHtmlRoute('/nav-target', html`<main>navigated</main>`);
+        // Start on the same origin so the script's navigation reuses the
+        // renderer process instead of doing a slow cross-process swap from
+        // about:blank which can exceed the navigation timeout.
+        await context
+          .getSelectedMcpPage()
+          .pptrPage.goto(server.getRoute('/nav-start'));
+        const url = server.getRoute('/nav-target');
+        await evaluateScript(args).handler(
+          {
+            params: {
+              function: `() => {
+                location.href = '${url}';
+              }`,
+              waitForStableDom: false,
+            },
+          },
+          response,
+          context,
+        );
+        const result = await response.handle(context);
+        const textContent = getTextContent(result.content[0]);
+        assert.ok(
+          textContent.includes(`Page navigated to ${url}`),
+          `Expected the navigation to be awaited and reported, got: ${textContent}`,
+        );
+      });
+    });
     it('runs in selected page', async () => {
       await withMcpContext(async (response, context, args) => {
         await evaluateScript(args).handler(
