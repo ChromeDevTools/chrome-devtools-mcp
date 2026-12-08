@@ -24,6 +24,7 @@
     "test:only": "npm run build && node ../out/Default/gen/for_agents/tests/run-tests.js --test-only",
     "test:update-snapshots": "npm run build && node ../out/Default/gen/for_agents/tests/run-tests.js --test-update-snapshots",
     "prepare": "node scripts/prepare.ts",
+    "release": "node scripts/release/index.ts",
     "verify-server-json-version": "node scripts/verify-server-json-version.ts",
     "update-lighthouse": "node scripts/update-lighthouse.ts",
     "update-metrics": "node scripts/update_metrics.ts",

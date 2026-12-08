@@ -9,10 +9,24 @@ We'd love to accept your patches and contributions to this project. For general 
 
 ### Release process
 
-Releasing `chrome-devtools-mcp` is automated by GitHub Actions. To release a new
-version, [search for a PR titled `chore(main): release chrome-devtools-mcp`](https://github.com/ChromeDevTools/chrome-devtools-mcp/pulls?q=is%3Apr+is%3Aopen+%22chore%28main%29%3A+release+chrome-devtools-mcp%22)
-and review, test, and land it. The release PR is automatically opened if there
-are any changes on the main branch that show up in the changelog.
+Because `for_agents/` is developed in DevTools Frontend and mirrored read-only
+to GitHub, release commits are prepared locally as Gerrit CLs using the release
+script:
+
+```sh
+cd for_agents
+npm run release -- <major|minor|patch> [--dry-run]
+```
+
+You must explicitly specify the semver bump (`major`, `minor`, or `patch`). The
+script reads `release-please-config.json` and `package.json`, updates
+`package.json`, `package-lock.json`, all configured `extra-files` (including
+`src/version.ts`, `server.json`, and plugin manifests), and prepends a generated
+release section to `CHANGELOG.md`.
+Review `CHANGELOG.md` and `git diff`, run `npm run test` and
+`npm run check-format`, then commit and upload the CL with the suggested
+`chore(main): release chrome-devtools-mcp <version>` title and
+`Bug: none` / `Skip-Node-Modules-Check: version bump only` footers.
 
 ### How to update the Lighthouse dependency
 

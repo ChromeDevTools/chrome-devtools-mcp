@@ -1,5 +1,7 @@
 # Changelog
 
+<!-- release-notes-start -->
+
 ## [1.15.0](https://github.com/ChromeDevTools/chrome-devtools-mcp/compare/chrome-devtools-mcp-v1.14.0...chrome-devtools-mcp-v1.15.0) (2026-12-02)
 
 
