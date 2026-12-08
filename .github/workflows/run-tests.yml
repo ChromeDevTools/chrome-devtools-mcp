@@ -59,7 +59,13 @@ jobs:
       - name: Run tests
         shell: bash
         working-directory: devtools-frontend/for_agents
-        run: npm run test:no-build
+        # The hook resolves packages from for_agents/node_modules for the
+        # tests in the GN output directory.
+        run: |
+          hook_url=$(node -p "require('node:url').pathToFileURL(require('node:path').resolve('../scripts/node_modules_hook.mjs')).href")
+          hook_url="${hook_url%$'\r'}"
+          export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--import $hook_url"
+          npm run test:no-build
 
   # Gating job for branch protection.
   test-success:
