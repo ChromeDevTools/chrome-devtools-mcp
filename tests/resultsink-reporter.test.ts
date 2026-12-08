@@ -253,14 +253,14 @@ describe('resultsink-reporter', () => {
     assert.strictEqual(sent.length, 4);
     assert.strictEqual(
       sent[0].testId,
-      `${EXPECTED_SOURCE_PATH_PREFIX}tests/daemon/utils.test.ts:outer suite:passes`,
+      `${EXPECTED_SOURCE_PATH_PREFIX}tests/daemon/utils.test.ts:outer_suite:passes`,
     );
     assert.deepStrictEqual(sent[0].testIdStructured, {
       moduleName: 'devtools-frontend',
       moduleScheme: 'mocha',
       coarseName: `${EXPECTED_SOURCE_PATH_PREFIX}tests/daemon/`,
       fineName: 'utils.test.ts',
-      caseNameComponents: ['outer suite', 'passes'],
+      caseNameComponents: ['outer_suite', 'passes'],
     });
     assert.strictEqual(sent[0].status, 'PASS');
     assert.strictEqual(sent[0].expected, true);
@@ -269,8 +269,8 @@ describe('resultsink-reporter', () => {
     assert.strictEqual(sent[1].status, 'FAIL');
     assert.strictEqual(sent[1].expected, false);
     assert.deepStrictEqual(sent[1].testIdStructured?.caseNameComponents, [
-      'outer suite',
-      'fails: badly',
+      'outer_suite',
+      'fails__badly',
     ]);
     assert.ok(
       sent[1].summaryHtml?.includes(
@@ -492,5 +492,296 @@ describe('resultsink-reporter', () => {
     } finally {
       await sink.close();
     }
+  });
+
+  it('uses TestExpectations to determine expected outcomes and numFailures', async () => {
+    const {sink, sent, isolatedOutputStub} = createMockSink(true);
+    const testFile = path.join(import.meta.dirname, 'utils', 'bytes.test.js');
+    const prevOutput = process.env['ISOLATED_SCRIPT_TEST_OUTPUT'];
+    process.env['ISOLATED_SCRIPT_TEST_OUTPUT'] = '/tmp/mock-output.json';
+
+    try {
+      const events: TestEvent[] = [
+        {
+          type: 'test:start',
+          data: {name: 'suite', nesting: 0, file: testFile},
+        },
+        {
+          type: 'test:start',
+          data: {name: 'expected failure', nesting: 1, file: testFile},
+        },
+        {
+          type: 'test:fail',
+          data: {
+            name: 'expected failure',
+            nesting: 1,
+            testNumber: 1,
+            file: testFile,
+            details: {
+              duration_ms: 5,
+              error: createTestFailureError('boom'),
+            },
+          },
+        },
+        {
+          type: 'test:start',
+          data: {name: 'unexpected pass', nesting: 1, file: testFile},
+        },
+        {
+          type: 'test:pass',
+          data: {
+            name: 'unexpected pass',
+            nesting: 1,
+            testNumber: 2,
+            file: testFile,
+            details: {duration_ms: 3},
+          },
+        },
+        {
+          type: 'test:pass',
+          data: {
+            name: 'suite',
+            nesting: 0,
+            testNumber: 1,
+            file: testFile,
+            details: {duration_ms: 8, type: 'suite'},
+          },
+        },
+      ];
+
+      let output = '';
+      for await (const chunk of resultsinkReporter(
+        toAsyncIterable(events),
+        sink,
+        {
+          currentPlatform: 'linux',
+          expectations: [
+            {
+              line: `crbug.com/1 [ linux ] ${EXPECTED_SOURCE_PATH_PREFIX}tests/utils/bytes.test.ts:suite:expected_failure [ Failure ]`,
+              testName: `${EXPECTED_SOURCE_PATH_PREFIX}tests/utils/bytes.test.ts:suite:expected_failure`,
+              results: ['Failure'],
+              platforms: ['linux'],
+            },
+            {
+              line: `crbug.com/1 [ linux ] ${EXPECTED_SOURCE_PATH_PREFIX}tests/utils/bytes.test.ts:suite:unexpected_pass [ Failure ]`,
+              testName: `${EXPECTED_SOURCE_PATH_PREFIX}tests/utils/bytes.test.ts:suite:unexpected_pass`,
+              results: ['Failure'],
+              platforms: ['linux'],
+            },
+          ],
+        },
+      )) {
+        output += chunk;
+      }
+
+      assert.ok(output.length > 0);
+      assert.ok(
+        output.includes(
+          `[TestExpectations] Expected failure: ${EXPECTED_SOURCE_PATH_PREFIX}tests/utils/bytes.test.ts:suite:expected_failure`,
+        ),
+        output,
+      );
+      assert.ok(
+        output.includes(
+          `[TestExpectations] Unexpected pass: ${EXPECTED_SOURCE_PATH_PREFIX}tests/utils/bytes.test.ts:suite:unexpected_pass`,
+        ),
+        output,
+      );
+      assert.ok(
+        output.includes(
+          '[TestExpectations] 1 unexpected passes! Overriding exit code to 1.',
+        ),
+        output,
+      );
+      assert.strictEqual(
+        output.includes('All failures were expected! Overriding exit code to 0.'),
+        false,
+        output,
+      );
+      assert.strictEqual(sent.length, 2);
+      assert.strictEqual(sent[0].status, 'FAIL');
+      assert.strictEqual(sent[0].expected, true);
+      assert.strictEqual(sent[1].status, 'PASS');
+      assert.strictEqual(sent[1].expected, false);
+      sinon.assert.calledOnceWithExactly(
+        isolatedOutputStub,
+        '/tmp/mock-output.json',
+        {numFailures: 1},
+      );
+    } finally {
+      if (prevOutput === undefined) {
+        delete process.env['ISOLATED_SCRIPT_TEST_OUTPUT'];
+      } else {
+        process.env['ISOLATED_SCRIPT_TEST_OUTPUT'] = prevOutput;
+      }
+    }
+  });
+
+  it('supports dot base reporter and logs expected-failure exit override notice', async () => {
+    const {sink, isolatedOutputStub} = createMockSink(false);
+    const testFile = path.join(import.meta.dirname, 'utils', 'bytes.test.js');
+    process.env['ISOLATED_SCRIPT_TEST_OUTPUT'] = '/tmp/mock-dot-output.json';
+
+    const events: TestEvent[] = [
+      {
+        type: 'test:start',
+        data: {name: 'suite', nesting: 0, file: testFile},
+      },
+      {
+        type: 'test:start',
+        data: {name: 'expected failure', nesting: 1, file: testFile},
+      },
+      {
+        type: 'test:fail',
+        data: {
+          name: 'expected failure',
+          nesting: 1,
+          testNumber: 1,
+          file: testFile,
+          details: {
+            duration_ms: 5,
+            error: createTestFailureError('boom'),
+          },
+        },
+      },
+      {
+        type: 'test:fail',
+        data: {
+          name: 'suite',
+          nesting: 0,
+          testNumber: 1,
+          file: testFile,
+          details: {
+            duration_ms: 5,
+            type: 'suite',
+            error: createTestFailureError(
+              '1 subtest failed',
+              new Error('1 subtest failed'),
+              'subtestsFailed',
+            ),
+          },
+        },
+      },
+    ];
+
+    let output = '';
+    for await (const chunk of resultsinkReporter(
+      toAsyncIterable(events),
+      sink,
+      {
+        baseReporter: 'dot',
+        currentPlatform: 'linux',
+        expectations: [
+          {
+            line: `crbug.com/1 [ linux ] ${EXPECTED_SOURCE_PATH_PREFIX}tests/utils/bytes.test.ts:suite:expected_failure [ Failure ]`,
+            testName: `${EXPECTED_SOURCE_PATH_PREFIX}tests/utils/bytes.test.ts:suite:expected_failure`,
+            results: ['Failure'],
+            platforms: ['linux'],
+          },
+        ],
+      },
+    )) {
+      output += chunk;
+    }
+
+    assert.ok(output.includes('X'), output);
+    assert.ok(
+      output.includes(
+        `[TestExpectations] Expected failure: ${EXPECTED_SOURCE_PATH_PREFIX}tests/utils/bytes.test.ts:suite:expected_failure`,
+      ),
+      output,
+    );
+    assert.ok(
+      output.includes(
+        '[TestExpectations] All failures were expected! Overriding exit code to 0.',
+      ),
+      output,
+    );
+    sinon.assert.calledOnceWithExactly(
+      isolatedOutputStub,
+      '/tmp/mock-dot-output.json',
+      {numFailures: 0},
+    );
+  });
+
+  it('does not count skipped tests with [ Failure ] expectations in numFailures', async () => {
+    const {sink, sent, isolatedOutputStub} = createMockSink(true);
+    const testFile = path.join(import.meta.dirname, 'utils', 'bytes.test.js');
+    process.env['ISOLATED_SCRIPT_TEST_OUTPUT'] = '/tmp/mock-skip-output.json';
+
+    const events: TestEvent[] = [
+      {
+        type: 'test:start',
+        data: {name: 'suite', nesting: 0, file: testFile},
+      },
+      {
+        type: 'test:start',
+        data: {name: 'filtered out failing test', nesting: 1, file: testFile},
+      },
+      {
+        type: 'test:pass',
+        data: {
+          name: 'filtered out failing test',
+          nesting: 1,
+          testNumber: 1,
+          file: testFile,
+          skip: 'test name does not match pattern',
+          details: {duration_ms: 0},
+        },
+      },
+      {
+        type: 'test:start',
+        data: {name: 'selected passing test', nesting: 1, file: testFile},
+      },
+      {
+        type: 'test:pass',
+        data: {
+          name: 'selected passing test',
+          nesting: 1,
+          testNumber: 2,
+          file: testFile,
+          details: {duration_ms: 3},
+        },
+      },
+      {
+        type: 'test:pass',
+        data: {
+          name: 'suite',
+          nesting: 0,
+          testNumber: 1,
+          file: testFile,
+          details: {duration_ms: 3, type: 'suite'},
+        },
+      },
+    ];
+
+    for await (const _chunk of resultsinkReporter(
+      toAsyncIterable(events),
+      sink,
+      {
+        currentPlatform: 'linux',
+        expectations: [
+          {
+            line: `crbug.com/1 [ linux ] ${EXPECTED_SOURCE_PATH_PREFIX}tests/utils/bytes.test.ts:suite:filtered_out_failing_test [ Failure ]`,
+            testName: `${EXPECTED_SOURCE_PATH_PREFIX}tests/utils/bytes.test.ts:suite:filtered_out_failing_test`,
+            results: ['Failure'],
+            platforms: ['linux'],
+          },
+        ],
+      },
+    )) {
+      // Drain reporter output.
+    }
+
+    assert.strictEqual(sent.length, 2);
+    assert.strictEqual(sent[0].status, 'SKIP');
+    assert.strictEqual(sent[0].expected, false);
+    assert.strictEqual(sent[1].status, 'PASS');
+    assert.strictEqual(sent[1].expected, true);
+    sinon.assert.calledOnceWithExactly(
+      isolatedOutputStub,
+      '/tmp/mock-skip-output.json',
+      {numFailures: 0},
+    );
   });
 });

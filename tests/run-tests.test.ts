@@ -13,6 +13,7 @@ import {describe, it} from 'node:test';
 import {
   caseNameToPattern,
   executeTestRuns,
+  hasActiveExpectations,
   loadTestManifest,
   matchesTestPattern,
   normalizeTestPattern,
@@ -20,6 +21,7 @@ import {
   parseNonNegativeInt,
   parseShardConfig,
   parseTestIdToken,
+  reconcileExitCode,
   resolveTestSelection,
 } from './run-tests.js';
 import {createTempDir} from './utils.js';
@@ -37,6 +39,11 @@ const SAMPLE_TESTS = [
 const PROJECT_ROOT = path.resolve('/repo');
 const GEN_DIR = path.resolve('/repo/out/Default/gen');
 const REL_GEN_DIR = 'out/Default/gen';
+
+function compilePattern(pattern: string): RegExp {
+  const match = pattern.match(/^\/(.*)\/([a-z]*)$/);
+  return match ? new RegExp(match[1], match[2]) : new RegExp(pattern);
+}
 
 describe('run-tests', () => {
   describe('loadTestManifest', () => {
@@ -218,7 +225,7 @@ describe('run-tests', () => {
 
   describe('caseNameToPattern', () => {
     it('matches nested case names including colons in test titles', () => {
-      const pattern = new RegExp(
+      const pattern = compilePattern(
         caseNameToPattern(
           'McpContext:keeps pages with chrome://newtab/ and chrome://inspect',
         ),
@@ -230,12 +237,20 @@ describe('run-tests', () => {
       assert.strictEqual(pattern.test('other test'), false);
     });
 
+    it('matches escaped DevTools exact test IDs case-insensitively', () => {
+      const pattern = compilePattern(
+        caseNameToPattern('parsebytesize:should_parse_bytes_units'),
+      );
+      assert.strictEqual(pattern.test('should parse bytes units'), true);
+      assert.strictEqual(pattern.test('should parse kilobytes units'), false);
+    });
+
     it('escapes regex metacharacters and converts trailing :* to suite match', () => {
-      const suitePattern = new RegExp(caseNameToPattern('parseByteSize:*'));
+      const suitePattern = compilePattern(caseNameToPattern('parseByteSize:*'));
       assert.strictEqual(suitePattern.test('parseByteSize'), true);
       assert.strictEqual(suitePattern.test('byteSizeRangeSchema'), false);
 
-      const specialPattern = new RegExp(
+      const specialPattern = compilePattern(
         caseNameToPattern('suite:handles (a+b) [1]'),
       );
       assert.strictEqual(specialPattern.test('handles (a+b) [1]'), true);
@@ -329,12 +344,12 @@ describe('run-tests', () => {
       ]);
       assert.strictEqual(result.namePatterns.length, 1);
       assert.strictEqual(
-        new RegExp(result.namePatterns[0]).test('should parse bytes units'),
+        compilePattern(result.namePatterns[0]).test('should parse bytes units'),
         true,
       );
       assert.strictEqual(result.skipPatterns.length, 1);
       assert.strictEqual(
-        new RegExp(result.skipPatterns[0]).test(
+        compilePattern(result.skipPatterns[0]).test(
           'should throw for invalid inputs',
         ),
         true,
@@ -392,6 +407,10 @@ describe('run-tests', () => {
       delete childEnv['NODE_TEST_CONTEXT'];
       delete childEnv['LUCI_CONTEXT'];
       delete childEnv['ISOLATED_SCRIPT_TEST_OUTPUT'];
+      delete childEnv['RESULTSINK_BASE_REPORTER'];
+      delete childEnv['NODE_TEST_REPORTER'];
+      delete childEnv['CI'];
+      delete childEnv['FOR_AGENTS_RUN_TESTS_FORCE_FAIL'];
       delete childEnv['GTEST_SHARD_INDEX'];
       delete childEnv['GTEST_TOTAL_SHARDS'];
       Object.assign(childEnv, extraEnv);
@@ -522,6 +541,272 @@ describe('run-tests', () => {
       assert.notStrictEqual(badRetries.exitCode, 0);
       assert.ok(badRetries.stderr.includes("Invalid --retries value '-1'"));
     });
+
+    it('skips tests listed in --expectations-file', async () => {
+      using dir = createTempDir('run-tests-e2e-expectations-');
+      const outputPath = path.join(dir.path, 'output.json');
+      const expectationsPath = path.join(dir.path, 'TestExpectations');
+      const sourcePathPrefix =
+        path.basename(path.resolve(import.meta.dirname, '..')) === 'for_agents'
+          ? 'for_agents/'
+          : '';
+      fs.writeFileSync(
+        expectationsPath,
+        `crbug.com/1 ${sourcePathPrefix}tests/utils/bytes.test.ts:parsebytesize:should_parse_bytes_units [ Skip ]\n`,
+      );
+
+      const {exitCode, stdout, stderr} = await runRunner([
+        `--expectations-file=${expectationsPath}`,
+        `--isolated-script-test-output=${outputPath}`,
+        'tests/utils/bytes.test.ts',
+      ]);
+
+      assert.strictEqual(exitCode, 0, stderr);
+      assert.ok(stdout.includes('should parse kilobytes units'), stdout);
+      assert.ok(
+        stdout.includes('should parse bytes units') === false ||
+          stdout.includes('skipped'),
+        stdout,
+      );
+      const isolated = JSON.parse(fs.readFileSync(outputPath, 'utf8'));
+      assert.strictEqual(isolated.interrupted, false);
+      assert.strictEqual(isolated.num_failures_by_type.FAIL, 0);
+    });
+
+    it('exits 0 when all matched files are skipped by --expectations-file', async () => {
+      using dir = createTempDir('run-tests-e2e-expectations-file-skip-');
+      const outputPath = path.join(dir.path, 'output.json');
+      const expectationsPath = path.join(dir.path, 'TestExpectations');
+      const sourcePathPrefix =
+        path.basename(path.resolve(import.meta.dirname, '..')) === 'for_agents'
+          ? 'for_agents/'
+          : '';
+      fs.writeFileSync(
+        expectationsPath,
+        `crbug.com/1 ${sourcePathPrefix}tests/utils/bytes.test.ts [ Skip ]\n`,
+      );
+
+      const {exitCode, stdout, stderr} = await runRunner([
+        `--expectations-file=${expectationsPath}`,
+        `--isolated-script-test-output=${outputPath}`,
+        'tests/utils/bytes.test.ts',
+      ]);
+
+      assert.strictEqual(exitCode, 0, stderr);
+      assert.strictEqual(stdout, '');
+      const isolated = JSON.parse(fs.readFileSync(outputPath, 'utf8'));
+      assert.strictEqual(isolated.interrupted, false);
+      assert.strictEqual(isolated.num_failures_by_type.FAIL, 0);
+    });
+
+    it('exits 0 locally without retrying when a [ Failure ] test fails', async () => {
+      using dir = createTempDir('run-tests-e2e-expected-fail-');
+      const expectationsPath = path.join(dir.path, 'TestExpectations');
+      const sourcePathPrefix =
+        path.basename(path.resolve(import.meta.dirname, '..')) === 'for_agents'
+          ? 'for_agents/'
+          : '';
+      fs.writeFileSync(
+        expectationsPath,
+        `crbug.com/1 ${sourcePathPrefix}tests/run-tests.test.ts:run-tests:expected-failure-fixture:fails_when_requested [ Failure ]\n`,
+      );
+
+      const {exitCode, stdout, stderr} = await runRunner(
+        [
+          '--retries=1',
+          `--expectations-file=${expectationsPath}`,
+          '--isolated-script-test-filter=tests/run-tests.test.ts:run-tests:expected-failure-fixture:fails when requested',
+        ],
+        {FOR_AGENTS_RUN_TESTS_FORCE_FAIL: '1'},
+      );
+
+      assert.strictEqual(exitCode, 0, `${stdout}\n${stderr}`);
+      assert.ok(stdout.includes('[TestExpectations] Expected failure:'), stdout);
+      assert.ok(
+        stdout.includes(
+          '[TestExpectations] All failures were expected! Overriding exit code to 0.',
+        ),
+        stdout,
+      );
+      assert.strictEqual(stdout.includes('Run attempt 2'), false, stdout);
+    });
+
+    it('exits 0 for [ Failure Pass ] on both failing and passing runs', async () => {
+      using dir = createTempDir('run-tests-e2e-failure-pass-');
+      const outputPath = path.join(dir.path, 'output.json');
+      const expectationsPath = path.join(dir.path, 'TestExpectations');
+      const sourcePathPrefix =
+        path.basename(path.resolve(import.meta.dirname, '..')) === 'for_agents'
+          ? 'for_agents/'
+          : '';
+      fs.writeFileSync(
+        expectationsPath,
+        `crbug.com/1 ${sourcePathPrefix}tests/run-tests.test.ts:run-tests:expected-failure-fixture:fails_when_requested [ Failure Pass ]\n`,
+      );
+
+      const failingRun = await runRunner(
+        [
+          '--repeat=2',
+          `--expectations-file=${expectationsPath}`,
+          `--isolated-script-test-output=${outputPath}`,
+          '--isolated-script-test-filter=tests/run-tests.test.ts:run-tests:expected-failure-fixture:fails when requested',
+        ],
+        {FOR_AGENTS_RUN_TESTS_FORCE_FAIL: '1'},
+      );
+
+      assert.strictEqual(
+        failingRun.exitCode,
+        0,
+        `${failingRun.stdout}\n${failingRun.stderr}`,
+      );
+      const failingIsolated = JSON.parse(fs.readFileSync(outputPath, 'utf8'));
+      assert.strictEqual(failingIsolated.interrupted, false);
+      assert.strictEqual(failingIsolated.num_failures_by_type.FAIL, 0);
+
+      const passingRun = await runRunner([
+        `--expectations-file=${expectationsPath}`,
+        `--isolated-script-test-output=${outputPath}`,
+        '--isolated-script-test-filter=tests/run-tests.test.ts:run-tests:expected-failure-fixture:fails when requested',
+      ]);
+
+      assert.strictEqual(
+        passingRun.exitCode,
+        0,
+        `${passingRun.stdout}\n${passingRun.stderr}`,
+      );
+      const passingIsolated = JSON.parse(fs.readFileSync(outputPath, 'utf8'));
+      assert.strictEqual(passingIsolated.interrupted, false);
+      assert.strictEqual(passingIsolated.num_failures_by_type.FAIL, 0);
+    });
+
+    it('exits 1 when a [ Failure ] test unexpectedly passes', async () => {
+      using dir = createTempDir('run-tests-e2e-unexpected-pass-');
+      const outputPath = path.join(dir.path, 'output.json');
+      const expectationsPath = path.join(dir.path, 'TestExpectations');
+      const sourcePathPrefix =
+        path.basename(path.resolve(import.meta.dirname, '..')) === 'for_agents'
+          ? 'for_agents/'
+          : '';
+      fs.writeFileSync(
+        expectationsPath,
+        `crbug.com/1 ${sourcePathPrefix}tests/utils/bytes.test.ts:parsebytesize:should_parse_bytes_units [ Failure ]\n`,
+      );
+
+      const localRun = await runRunner([
+        `--expectations-file=${expectationsPath}`,
+        '--isolated-script-test-filter=tests/utils/bytes.test.ts:parseByteSize:should parse bytes units',
+      ]);
+
+      assert.strictEqual(
+        localRun.exitCode,
+        1,
+        `${localRun.stdout}\n${localRun.stderr}`,
+      );
+      assert.ok(
+        localRun.stdout.includes('[TestExpectations] Unexpected pass:'),
+        localRun.stdout,
+      );
+      assert.ok(
+        localRun.stdout.includes(
+          '[TestExpectations] 1 unexpected passes! Overriding exit code to 1.',
+        ),
+        localRun.stdout,
+      );
+
+      const isolatedRun = await runRunner([
+        `--expectations-file=${expectationsPath}`,
+        `--isolated-script-test-output=${outputPath}`,
+        '--isolated-script-test-filter=tests/utils/bytes.test.ts:parseByteSize:should parse bytes units',
+      ]);
+
+      assert.strictEqual(
+        isolatedRun.exitCode,
+        1,
+        `${isolatedRun.stdout}\n${isolatedRun.stderr}`,
+      );
+      const isolated = JSON.parse(fs.readFileSync(outputPath, 'utf8'));
+      assert.strictEqual(isolated.interrupted, false);
+      assert.strictEqual(isolated.num_failures_by_type.FAIL, 1);
+    });
+  });
+
+  describe('expected-failure-fixture', () => {
+    it('fails when requested', () => {
+      assert.notStrictEqual(
+        process.env['FOR_AGENTS_RUN_TESTS_FORCE_FAIL'],
+        '1',
+        'Forced failure for TestExpectations e2e test',
+      );
+    });
+  });
+
+  describe('hasActiveExpectations', () => {
+    it('detects active non-Skip expectations for the current suite and platform', () => {
+      assert.strictEqual(
+        hasActiveExpectations(
+          [
+            {
+              line: 'crbug.com/1 for_agents/tests/utils/bytes.test.ts [ Skip ]',
+              testName: 'for_agents/tests/utils/bytes.test.ts',
+              results: ['Skip'],
+            },
+            {
+              line: 'crbug.com/1 front_end/core/common/common.test.ts [ Failure ]',
+              testName: 'front_end/core/common/common.test.ts',
+              results: ['Failure'],
+            },
+            {
+              line: 'crbug.com/1 [ win ] for_agents/tests/utils/bytes.test.ts [ Failure ]',
+              testName: 'for_agents/tests/utils/bytes.test.ts',
+              results: ['Failure'],
+              platforms: ['win'],
+            },
+          ],
+          'linux',
+          'for_agents/',
+        ),
+        false,
+      );
+
+      assert.strictEqual(
+        hasActiveExpectations(
+          [
+            {
+              line: 'crbug.com/1 [ linux ] for_agents/tests/utils/bytes.test.ts [ Failure Pass ]',
+              testName: 'for_agents/tests/utils/bytes.test.ts',
+              results: ['Failure', 'Pass'],
+              platforms: ['linux'],
+            },
+          ],
+          'linux',
+          'for_agents/',
+        ),
+        true,
+      );
+    });
+  });
+
+  describe('reconcileExitCode', () => {
+    it('uses outcome numFailures when written and preserves non-zero on missing file or signal', () => {
+      using dir = createTempDir('run-tests-reconcile-');
+      const outcomePath = path.join(dir.path, 'outcome.json');
+
+      assert.strictEqual(reconcileExitCode(1, outcomePath), 1);
+      assert.strictEqual(reconcileExitCode(null, outcomePath), null);
+
+      fs.writeFileSync(
+        outcomePath,
+        JSON.stringify({num_failures_by_type: {FAIL: 0}}),
+      );
+      assert.strictEqual(reconcileExitCode(1, outcomePath), 0);
+      assert.strictEqual(reconcileExitCode(null, outcomePath), null);
+
+      fs.writeFileSync(
+        outcomePath,
+        JSON.stringify({num_failures_by_type: {FAIL: 2}}),
+      );
+      assert.strictEqual(reconcileExitCode(0, outcomePath), 1);
+    });
   });
 
   describe('parseNonNegativeInt', () => {
@@ -634,6 +919,35 @@ describe('run-tests', () => {
       const isolated = JSON.parse(fs.readFileSync(outputPath, 'utf8'));
       assert.strictEqual(isolated.interrupted, true);
       assert.strictEqual(isolated.num_failures_by_type.FAIL, 1);
+    });
+  });
+
+  describe('resolveTestSelection with skippedTestNames', () => {
+    it('excludes skipped files and emits skipPatterns only for selected files', () => {
+      const result = resolveTestSelection({
+        allTests: SAMPLE_TESTS,
+        userArgs: ['tests/utils/'],
+        filterTokens: [],
+        skippedTestNames: [
+          'for_agents/tests/utils/id.test.ts',
+          'for_agents/tests/utils/bytes.test.ts:parsebytesize:should_parse_bytes_units',
+          'for_agents/tests/cli.test.ts:unrelated_suite:unrelated_test',
+          'front_end/panels/timeline/timeline.test.ts:other_suite:other_test',
+        ],
+        shardConfig: {shardIndex: 0, totalShards: 1},
+        sourcePathPrefix: 'for_agents/',
+        projectRoot: PROJECT_ROOT,
+        genDir: GEN_DIR,
+        relGenDir: REL_GEN_DIR,
+      });
+
+      assert.deepStrictEqual(result.files, [
+        `${REL_GEN_DIR}/tests/utils/bytes.test.js`,
+      ]);
+      assert.strictEqual(result.matchedBeforeExclusions, 2);
+      assert.deepStrictEqual(result.skipPatterns, [
+        caseNameToPattern('parsebytesize:should_parse_bytes_units'),
+      ]);
     });
   });
 });

@@ -12,8 +12,15 @@ import process from 'node:process';
 import {pathToFileURL} from 'node:url';
 import {parseArgs, type ParseArgsOptionsConfig} from 'node:util';
 
+import {platform} from '../../test/conductor/platform.js';
 import {writeIsolatedScriptTestOutput} from '../../test/conductor/resultsdb.js';
 import {shardFilter} from '../../test/conductor/sharding.js';
+import {
+  type Expectation,
+  getSkippedTestNames,
+  loadExpectationsFile,
+  type Platform,
+} from '../../test/conductor/test_expectations_matcher.js';
 
 const TEST_ID_REGEX = /^(.*?\.[tj]s):(.*)$/;
 const GLOB_CHAR_REGEX = /[*?[\]{}]/;
@@ -34,6 +41,7 @@ export interface TestSelectionOptions {
   allTests: string[];
   userArgs: string[];
   filterTokens: string[];
+  skippedTestNames?: string[];
   shardConfig: ShardConfig;
   sourcePathPrefix: string;
   projectRoot: string;
@@ -44,6 +52,7 @@ export interface TestSelectionOptions {
 export interface TestSelectionResult {
   files: string[];
   matchedBeforeSharding: number;
+  matchedBeforeExclusions: number;
   namePatterns: string[];
   skipPatterns: string[];
 }
@@ -221,7 +230,11 @@ export function caseNameToPattern(caseName: string): string {
     }
     const escaped = candidate
       .replace(REGEXP_SPECIAL_CHARS_REGEX, '\\$&')
-      .replaceAll('*', '.*');
+      .replaceAll('/', '\\/')
+      .replaceAll('*', '.*')
+      .replace(/_dblquote_|_/g, match =>
+        match === '_dblquote_' ? '(?:"|_dblquote_)' : '(?:\\s+|[_:])',
+      );
     alternatives.add(escaped);
   };
 
@@ -234,9 +247,9 @@ export function caseNameToPattern(caseName: string): string {
 
   const list = [...alternatives];
   if (list.length === 1) {
-    return `^${list[0]}$`;
+    return `/^${list[0]}$/i`;
   }
-  return `^(?:${list.join('|')})$`;
+  return `/^(?:${list.join('|')})$/i`;
 }
 
 export function parseShardConfig(env: NodeJS.ProcessEnv): ShardConfig {
@@ -317,7 +330,15 @@ export function resolveTestSelection(
     );
   }
 
-  const fileLevelNegatives = negativeFilters
+  const matchedBeforeExclusions = selected.length;
+
+  const suiteTestPrefix = `${options.sourcePathPrefix}tests/`;
+  const parsedSkipped = (options.skippedTestNames ?? [])
+    .filter(name => name.startsWith(suiteTestPrefix))
+    .map(name => parseTestIdToken(`-${name}`))
+    .filter(token => token.filePattern.length > 0);
+
+  const fileLevelNegatives = [...negativeFilters, ...parsedSkipped]
     .filter(filter => filter.caseName === undefined)
     .map(filter => normalizeTestPattern(filter.filePattern, normalizeOpts));
   if (fileLevelNegatives.length > 0) {
@@ -363,11 +384,28 @@ export function resolveTestSelection(
       skipPatterns.push(caseNameToPattern(filter.caseName));
     }
   }
+  for (const skipped of parsedSkipped) {
+    if (skipped.caseName === undefined) {
+      continue;
+    }
+    const normalizedSkippedFile = normalizeTestPattern(
+      skipped.filePattern,
+      normalizeOpts,
+    );
+    if (
+      selected.some(relToTests =>
+        matchesTestPattern(relToTests, normalizedSkippedFile),
+      )
+    ) {
+      skipPatterns.push(caseNameToPattern(skipped.caseName));
+    }
+  }
 
   const relGenTestsDir = `${options.relGenDir}/tests`;
   return {
     files: selected.map(relToTests => `${relGenTestsDir}/${relToTests}`),
     matchedBeforeSharding,
+    matchedBeforeExclusions,
     namePatterns,
     skipPatterns,
   };
@@ -500,6 +538,56 @@ export async function executeTestRuns(
   return exitCode;
 }
 
+export function hasActiveExpectations(
+  expectations: readonly Expectation[],
+  currentPlatform: Platform,
+  sourcePathPrefix: string,
+): boolean {
+  const suiteTestPrefix = `${sourcePathPrefix}tests/`;
+  return expectations.some(entry => {
+    if (!entry.testName?.startsWith(suiteTestPrefix)) {
+      return false;
+    }
+    if (
+      entry.platforms &&
+      entry.platforms.length > 0 &&
+      !entry.platforms.includes(currentPlatform)
+    ) {
+      return false;
+    }
+    if (!entry.results || entry.results.length === 0) {
+      return false;
+    }
+    return entry.results.some(result => result !== 'Skip');
+  });
+}
+
+export function reconcileExitCode(
+  childExitCode: number | null,
+  outcomePath?: string,
+): number | null {
+  if (!outcomePath || childExitCode === null) {
+    return childExitCode;
+  }
+  try {
+    const parsed: unknown = JSON.parse(fs.readFileSync(outcomePath, 'utf8'));
+    if (
+      typeof parsed === 'object' &&
+      parsed !== null &&
+      'num_failures_by_type' in parsed &&
+      typeof parsed.num_failures_by_type === 'object' &&
+      parsed.num_failures_by_type !== null &&
+      'FAIL' in parsed.num_failures_by_type &&
+      typeof parsed.num_failures_by_type.FAIL === 'number'
+    ) {
+      return parsed.num_failures_by_type.FAIL === 0 ? 0 : 1;
+    }
+  } catch {
+    // Outcome file missing or unreadable (crash/signal/interrupted).
+  }
+  return childExitCode;
+}
+
 function extractStringArray(value: unknown): string[] {
   if (!Array.isArray(value)) {
     return [];
@@ -525,6 +613,9 @@ async function main(): Promise<void> {
       type: 'string',
     },
     repeat: {
+      type: 'string',
+    },
+    'expectations-file': {
       type: 'string',
     },
     'isolated-script-test-output': {
@@ -565,6 +656,12 @@ async function main(): Promise<void> {
     typeof values['isolated-script-test-output'] === 'string'
       ? path.resolve(callerCwd, values['isolated-script-test-output'])
       : undefined;
+  const expectationsPath =
+    typeof values['expectations-file'] === 'string'
+      ? path.resolve(callerCwd, values['expectations-file'])
+      : path.join(devtoolsRoot, 'test', 'TestExpectations');
+  const expectations = loadExpectationsFile(expectationsPath);
+  const skippedTestNames = getSkippedTestNames(expectations, platform);
 
   const flags = tokens
     .filter(token => token.kind === 'option' && !(token.name in ownOptions))
@@ -586,11 +683,12 @@ async function main(): Promise<void> {
   );
   const shardConfig = parseShardConfig(process.env);
 
-  const {files, matchedBeforeSharding, namePatterns, skipPatterns} =
+  const {files, matchedBeforeExclusions, namePatterns, skipPatterns} =
     resolveTestSelection({
       allTests,
       userArgs,
       filterTokens,
+      skippedTestNames,
       shardConfig,
       sourcePathPrefix,
       projectRoot,
@@ -602,7 +700,7 @@ async function main(): Promise<void> {
     if (
       userArgs.length > 0 &&
       filterTokens.length === 0 &&
-      matchedBeforeSharding === 0
+      matchedBeforeExclusions === 0
     ) {
       process.stderr.write(`No test files matched: ${userArgs.join(', ')}\n`);
       process.exit(1);
@@ -634,14 +732,28 @@ async function main(): Promise<void> {
     flags.push(`--test-concurrency=${defaultConcurrency}`);
   }
 
-  const useResultSinkReporter = Boolean(
-    process.env['LUCI_CONTEXT'] || isolatedScriptTestOutput,
+  const activeExpectations = hasActiveExpectations(
+    expectations,
+    platform,
+    sourcePathPrefix,
   );
+  const useResultSinkReporter = Boolean(
+    process.env['LUCI_CONTEXT'] ||
+      isolatedScriptTestOutput ||
+      activeExpectations,
+  );
+  const baseReporter: 'spec' | 'dot' =
+    process.env['NODE_TEST_REPORTER'] === 'dot'
+      ? 'dot'
+      : process.env['NODE_TEST_REPORTER'] === 'spec' ||
+          process.env['CI'] ||
+          process.env['LUCI_CONTEXT'] ||
+          isolatedScriptTestOutput
+        ? 'spec'
+        : 'dot';
   const reporter = useResultSinkReporter
     ? pathToFileURL(path.join(genTestsDir, 'resultsink-reporter.js')).href
-    : (process.env['NODE_TEST_REPORTER'] ?? process.env['CI'])
-      ? 'spec'
-      : 'dot';
+    : baseReporter;
 
   const nodeArgs = [
     '--import',
@@ -660,9 +772,20 @@ async function main(): Promise<void> {
     process.env['PUPPETEER_EXECUTABLE_PATH'] ??
     resolveDefaultChromePath(devtoolsRoot, buildDir);
 
+  const outcomeTempDir =
+    useResultSinkReporter && !isolatedScriptTestOutput
+      ? fs.mkdtempSync(path.join(os.tmpdir(), 'for-agents-test-outcome-'))
+      : undefined;
+  const outcomePath =
+    isolatedScriptTestOutput ??
+    (outcomeTempDir ? path.join(outcomeTempDir, 'outcome.json') : undefined);
+
   async function runTests(attempt: number): Promise<number | null> {
     if (attempt > 1) {
       process.stdout.write(`\nRun attempt ${attempt}...\n\n`);
+    }
+    if (outcomePath) {
+      fs.rmSync(outcomePath, {force: true});
     }
     return await new Promise(resolve => {
       const child = spawn(process.execPath, nodeArgs, {
@@ -677,9 +800,11 @@ async function main(): Promise<void> {
           CHROME_DEVTOOLS_MCP_CRASH_ON_UNCAUGHT: 'true',
           CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS: 'true',
           CHROME_DEVTOOLS_MCP_NO_CONFIG_DISCOVERY: 'true',
-          ...(isolatedScriptTestOutput
-            ? {ISOLATED_SCRIPT_TEST_OUTPUT: isolatedScriptTestOutput}
+          ...(outcomePath ? {ISOLATED_SCRIPT_TEST_OUTPUT: outcomePath} : {}),
+          ...(useResultSinkReporter
+            ? {RESULTSINK_BASE_REPORTER: baseReporter}
             : {}),
+          TEST_EXPECTATIONS_PATH: expectationsPath,
           ...(process.env['RUNNER_DEBUG'] === '1'
             ? {NODE_DEBUG: 'puppeteer:*'}
             : {}),
@@ -687,17 +812,24 @@ async function main(): Promise<void> {
       });
 
       child.on('close', code => {
-        resolve(code);
+        resolve(reconcileExitCode(code, outcomePath));
       });
     });
   }
 
-  const exitCode = await executeTestRuns({
-    repeat,
-    retries,
-    isolatedScriptTestOutput,
-    runTests,
-  });
+  let exitCode: number | null;
+  try {
+    exitCode = await executeTestRuns({
+      repeat,
+      retries,
+      isolatedScriptTestOutput,
+      runTests,
+    });
+  } finally {
+    if (outcomeTempDir) {
+      fs.rmSync(outcomeTempDir, {recursive: true, force: true});
+    }
+  }
 
   process.exit(exitCode ?? 1);
 }

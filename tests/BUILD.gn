@@ -135,6 +135,7 @@ ts_library("tests") {
   ]
 
   ts_deps = [
+    "../../front_end/testing:test_id_generation",
     "../../test/conductor:core",
     "../src:bin",
     "../src:mcp_lib",
@@ -155,6 +156,7 @@ generated_file("test_inputs") {
 node_script_test("chrome_devtools_mcp_tests") {
   script = "$target_gen_dir/run-tests.js"
   data = [
+    "../../test/TestExpectations",
     "../node_modules/",
     "../package.json",
     "./",
