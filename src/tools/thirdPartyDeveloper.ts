@@ -121,6 +121,7 @@ export const executeThirdPartyDeveloperTool: PageToolFactory = definePageTool(
         toolName,
         params,
         response,
+        {signal: request.signal},
       );
     },
   }),

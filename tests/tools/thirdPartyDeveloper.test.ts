@@ -338,6 +338,8 @@ describe('thirdPartyDeveloperTools', () => {
         },
       ]);
 
+      const controller = new AbortController();
+
       await executeThirdPartyDeveloperTool(args).handler(
         {
           params: {
@@ -345,6 +347,7 @@ describe('thirdPartyDeveloperTools', () => {
             params: {arg: 'value'},
           },
           page,
+          signal: controller.signal,
         },
         response,
         context,
@@ -356,6 +359,7 @@ describe('thirdPartyDeveloperTools', () => {
         'test-tool',
         {arg: 'value'},
         response,
+        {signal: controller.signal},
       );
       sinon.assert.callOrder(
         page.discoverThirdPartyDeveloperTools,

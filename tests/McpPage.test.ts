@@ -2300,14 +2300,20 @@ describe('McpPage', () => {
       });
       pptrPage.webmcp.tools.returns([mockTool]);
       const response = createMockMcpResponse();
+      const controller = new AbortController();
 
       await mcpPage.executeThirdPartyDeveloperTool(
         'webmcp_tool',
         {x: 21},
         response,
+        {signal: controller.signal},
       );
 
-      sinon.assert.calledOnceWithExactly(mockTool.execute, {x: 21});
+      sinon.assert.calledOnceWithExactly(
+        mockTool.execute,
+        {x: 21},
+        {signal: controller.signal},
+      );
       sinon.assert.calledOnceWithExactly(
         response.appendResponseLine,
         JSON.stringify({result: 42}, null, 2),
@@ -2335,7 +2341,11 @@ describe('McpPage', () => {
         response,
       );
 
-      sinon.assert.calledOnceWithExactly(mockTool.execute, {});
+      sinon.assert.calledOnceWithExactly(
+        mockTool.execute,
+        {},
+        {signal: undefined},
+      );
       sinon.assert.calledOnceWithExactly(
         response.appendResponseLine,
         'Tool returned no result.',

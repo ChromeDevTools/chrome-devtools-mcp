@@ -147,18 +147,24 @@ describe('webmcp', () => {
         output: {ok: true},
       });
       page.getWebMcpTools.returns([tool]);
+      const controller = new AbortController();
 
       await executeWebMcpTool(args).handler(
         {
           params: {toolName: 'my_tool', input: {key: 'val'}},
           page,
+          signal: controller.signal,
         },
         response,
         context,
       );
 
       sinon.assert.calledOnceWithExactly(page.getWebMcpTools);
-      sinon.assert.calledOnceWithExactly(tool.execute, {key: 'val'});
+      sinon.assert.calledOnceWithExactly(
+        tool.execute,
+        {key: 'val'},
+        {signal: controller.signal},
+      );
       sinon.assert.calledOnceWithExactly(
         response.appendResponseLine,
         JSON.stringify(
@@ -196,7 +202,7 @@ describe('webmcp', () => {
         context,
       );
 
-      sinon.assert.calledOnceWithExactly(tool.execute, {});
+      sinon.assert.calledOnceWithExactly(tool.execute, {}, {signal: undefined});
       sinon.assert.calledOnceWithExactly(
         response.appendResponseLine,
         JSON.stringify(
@@ -228,7 +234,7 @@ describe('webmcp', () => {
         context,
       );
 
-      sinon.assert.calledOnceWithExactly(tool.execute, {});
+      sinon.assert.calledOnceWithExactly(tool.execute, {}, {signal: undefined});
       sinon.assert.calledOnceWithExactly(
         response.appendResponseLine,
         JSON.stringify(

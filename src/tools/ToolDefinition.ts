@@ -570,6 +570,7 @@ export type ContextPage = Readonly<{
     toolName: string,
     params: Record<string, unknown>,
     response: Response,
+    options?: {signal?: AbortSignal},
   ): Promise<void>;
   getDevToolsData(): Promise<DevToolsData>;
   restoreEmulation(): Promise<void>;
