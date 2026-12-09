@@ -90,9 +90,8 @@ If the issue is still unclear, run diagnostic commands to test the server direct
 - Run `npx chrome-devtools-mcp@latest --help` to verify the installation and Node.js environment.
 - If you need more information, run `NODE_DEBUG=* npx chrome-devtools-mcp@latest --logFile=/tmp/cdm-test.log` to capture verbose logs. Analyze the output for errors.
 
-### Step 6: Check GitHub for Existing Issues
+### Step 6: Check the Chromium issue tracker for existing issues
 
-If https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/main/docs/troubleshooting.md does not cover the specific error, check if the `gh` (GitHub CLI) tool is available in the environment. If so, search the GitHub repository for similar issues:
-`gh issue list --repo ChromeDevTools/chrome-devtools-mcp --search "<error snippet>" --state all`
+If https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/main/docs/troubleshooting.md does not cover the specific error, recommend that the user search existing issues in the Chromium issue tracker at https://issues.chromium.org/issues?q=componentid:2369434 or check https://github.com/ChromeDevTools/chrome-devtools-mcp/discussions for help.
 
-Alternatively, you can recommend that the user checks https://github.com/ChromeDevTools/chrome-devtools-mcp/issues and https://github.com/ChromeDevTools/chrome-devtools-mcp/discussions for help.
+If no existing issue matches the problem, recommend filing a new bug report at https://issues.chromium.org/issues/new?component=2369434.

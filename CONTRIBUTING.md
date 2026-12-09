@@ -1,9 +1,13 @@
 # How to contribute
 
 > [!NOTE]
-> If you are viewing this on GitHub, the source of truth has moved to [DevTools Frontend (`for_agents/`)](https://chromium.googlesource.com/devtools/devtools-frontend/+/main/for_agents). This GitHub repository is a read-only mirror; please submit code contributions via [Chromium Gerrit](https://chromium-review.googlesource.com/q/project:devtools/devtools-frontend).
+> If you are viewing this on GitHub, the source of truth has moved to [DevTools Frontend (`for_agents/`)](https://chromium.googlesource.com/devtools/devtools-frontend/+/main/for_agents). This GitHub repository is a read-only mirror; please submit code contributions via [Chromium Gerrit](https://chromium-review.googlesource.com/q/project:devtools/devtools-frontend) and [file issues on `crbug.com`](https://issues.chromium.org/issues/new?component=2369434).
 
 We'd love to accept your patches and contributions to this project. For general prerequisites (CLA, community guidelines, Gerrit code review workflow, and checkout instructions), see the [Chrome DevTools Contribution Guide](https://chromium.googlesource.com/devtools/devtools-frontend/+/main/docs/contributing/README.md).
+
+## Reporting issues
+
+Issues are tracked in the [Chromium issue tracker (`Chromium > Platform > DevTools > CD4A`)](https://issues.chromium.org/issues?q=componentid:2369434). To report a bug or request a feature, [file an issue on `crbug.com`](https://issues.chromium.org/issues/new?component=2369434).
 
 ## Development process
 

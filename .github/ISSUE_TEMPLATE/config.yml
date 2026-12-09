@@ -1,1 +1,11 @@
 blank_issues_enabled: false
+contact_links:
+  - name: Report a bug or request a feature
+    url: https://issues.chromium.org/issues/new?component=2369434
+    about: Issues for chrome-devtools-mcp are tracked in the Chromium issue tracker.
+  - name: Search existing issues
+    url: https://issues.chromium.org/issues?q=componentid:2369434
+    about: Browse open and closed chrome-devtools-mcp issues on crbug.com.
+  - name: GitHub Discussions
+    url: https://github.com/ChromeDevTools/chrome-devtools-mcp/discussions
+    about: Ask questions and discuss ideas with the community.

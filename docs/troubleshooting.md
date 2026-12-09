@@ -8,7 +8,7 @@
   auto-accept installation prompt.
 - Find a specific error in the output of the `chrome-devtools-mcp` server.
   Usually, if your client is an IDE, logs would be in the Output pane.
-- Search the [GitHub repository issues and discussions](https://github.com/ChromeDevTools/chrome-devtools-mcp) for help or existing similar problems.
+- Search the [Chromium issue tracker](https://issues.chromium.org/issues?q=componentid:2369434) or [GitHub discussions](https://github.com/ChromeDevTools/chrome-devtools-mcp/discussions) for help or existing similar problems.
 
 ## Debugging
 
@@ -199,4 +199,4 @@ If you are using the `--autoConnect` flag and tools like `list_pages`, `new_page
 > In Chrome versions up to 149, connection issues may be caused by frozen or unloaded tabs.
 > Chrome DevTools MCP forces all tabs to be loaded, so ensure your system has sufficient resources.
 > It is currently not recommended to use Chrome DevTools MCP with browser instances running hundreds of tabs.
-> See [Issue #1921](https://github.com/ChromeDevTools/chrome-devtools-mcp/issues/1921) for more details.
+> See [crbug.com/504935012](https://crbug.com/504935012) for more details.
