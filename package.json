@@ -79,7 +79,7 @@
     "eslint-plugin-mocha": "12.0.2",
     "globals": "17.14.0",
     "prettier": "3.10.1",
-    "puppeteer": "26.0.0",
+    "puppeteer": "26.1.0",
     "semver": "7.8.6",
     "sinon": "22.1.0",
     "typescript": "npm:@typescript/typescript6@6.0.2",
