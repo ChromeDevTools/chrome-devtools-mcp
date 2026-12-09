@@ -50,7 +50,7 @@ ts_library("third_party") {
     "../../front_end/core/root:bundle",
     "../../front_end/entrypoints/formatter_worker:worker_entrypoint",
     "../../front_end/entrypoints/heap_snapshot_worker:worker_entrypoint",
-    "../../mcp",
+    "third_party/devtools",
   ]
 
   deps = [

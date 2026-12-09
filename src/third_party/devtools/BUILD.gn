@@ -1,0 +1,44 @@
+# Copyright 2026 Google LLC
+# SPDX-License-Identifier: Apache-2.0
+
+import("../../../../scripts/build/typescript/typescript.gni")
+
+ts_library("devtools") {
+  runs_in = "node"
+  es_target = "es2023"
+  es_libs = []
+
+  # Bundled into third_party/browser.js; no standalone JS output is needed.
+  no_js_emit = true
+
+  sources = [ "devtools.ts" ]
+
+  ts_deps = [
+    "../../../../front_end/core/common:bundle",
+    "../../../../front_end/core/host:bundle",
+    "../../../../front_end/core/i18n:bundle",
+    "../../../../front_end/core/platform:bundle",
+    "../../../../front_end/core/protocol_client",
+    "../../../../front_end/core/protocol_client:bundle",
+    "../../../../front_end/core/protocol_client:puppeteer_devtools_connection",
+    "../../../../front_end/core/sdk",
+    "../../../../front_end/core/text_utils",
+    "../../../../front_end/foundation:bundle",
+    "../../../../front_end/generated",
+    "../../../../front_end/models/ai_assistance",
+    "../../../../front_end/models/bindings",
+    "../../../../front_end/models/breakpoints",
+    "../../../../front_end/models/comment_manager",
+    "../../../../front_end/models/computed_style:bundle",
+    "../../../../front_end/models/crux-manager",
+    "../../../../front_end/models/formatter:bundle",
+    "../../../../front_end/models/heap_snapshot:bundle",
+    "../../../../front_end/models/issues_manager",
+    "../../../../front_end/models/stack_trace:bundle",
+    "../../../../front_end/models/trace:bundle",
+    "../../../../front_end/models/trace/types",
+    "../../../../front_end/models/workspace",
+    "../../../../front_end/models/workspace:bundle",
+    "../../../../front_end/third_party/marked:bundle",
+  ]
+}

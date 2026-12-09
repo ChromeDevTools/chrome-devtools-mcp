@@ -67,4 +67,4 @@ DevToolsRoot.Runtime.experiments.register({
   requiresChromeRestart: false,
 });
 
-export * as DevTools from '../../../mcp/mcp.js';
+export * as DevTools from './devtools/devtools.js';

@@ -34,12 +34,13 @@
     "tests/**/*.ts",
     "../front_end/legacy/legacy-defs.d.ts"
   ],
+  "exclude": ["src/third_party/devtools/**"],
   "references": [
     {
       "path": "../out/Default/gen/front_end/core/root/bundle-tsconfig.ref.json"
     },
     {
-      "path": "../out/Default/gen/mcp/mcp-tsconfig.ref.json"
+      "path": "../out/Default/gen/for_agents/src/third_party/devtools/devtools-tsconfig.ref.json"
     },
     {
       "path": "../out/Default/gen/front_end/entrypoints/formatter_worker/worker_entrypoint-tsconfig.ref.json"

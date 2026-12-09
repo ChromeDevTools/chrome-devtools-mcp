@@ -16,10 +16,9 @@ import tseslint from 'typescript-eslint';
 import localPlugin from './scripts/eslint_rules/local-plugin.js';
 
 const RESTRICTED_IMPORT_DEVTOOLS_MCP = {
-  regex:
-    '(.*devtools-frontend/(?!mcp/mcp\\.js$).*|^(?:\\.\\./)+(?:front_end/.*|mcp/(?!mcp\\.js$).*))',
+  regex: '(.*devtools-frontend/.*|^(?:\\.\\./)+front_end/.*)',
   message:
-    'Import only the devtools-frontend code exported via devtools-frontend/mcp/mcp.js',
+    'Import devtools-frontend code via src/third_party/browser.js (add new re-exports to src/third_party/devtools/devtools.ts if needed).',
 };
 const RESTRICTED_IMPORT_MCP_CLIENT = {
   group: ['@modelcontextprotocol/client', '@modelcontextprotocol/client/*'],
@@ -669,6 +668,16 @@ export default defineConfig([
     files: ['scripts/eslint_rules/tests/**/*'],
     rules: {
       '@eslint-plugin/no-only-tests': 'error',
+    },
+  },
+  {
+    name: 'DevTools entrypoint re-exports',
+    files: ['src/third_party/devtools/devtools.ts'],
+    rules: {
+      // Moved from devtools-frontend mcp/mcp.ts with its original Chromium BSD
+      // license header and direct front_end/ re-exports.
+      '@local/check-license': 'off',
+      'no-restricted-imports': 'off',
     },
   },
   {

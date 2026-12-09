@@ -16,6 +16,5 @@ group("devtools_deps") {
     "../front_end/entrypoints/formatter_worker:worker_entrypoint",
     "../front_end/entrypoints/heap_snapshot_worker:worker_entrypoint",
     "../front_end/models/issues_manager:descriptions",
-    "../mcp",
   ]
 }
