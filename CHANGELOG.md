@@ -2,6 +2,24 @@
 
 <!-- release-notes-start -->
 
+## [1.16.0](https://github.com/ChromeDevTools/chrome-devtools-mcp/compare/chrome-devtools-mcp-v1.15.0...chrome-devtools-mcp-v1.16.0) (2026-12-09)
+
+
+### 🎉 Features
+
+* enable DevTools comments tools by default ([cf888b9](https://chromium.googlesource.com/devtools/devtools-frontend/+/cf888b99b19b4cbd18def46ebccab3ab4bf2c51d))
+* support element-scoped accessibility snapshots (#3506) ([cc6d8eb](https://chromium.googlesource.com/devtools/devtools-frontend/+/cc6d8ebbe17474f05fabff64f5bbeabc9c13f913))
+* **cli:** add --rpc-timeout; tool --timeout no longer extends the CLI wait (#3639) ([5ccf28e](https://chromium.googlesource.com/devtools/devtools-frontend/+/5ccf28edb07e623c6f6f8f77922f49b788f29e1e))
+
+
+### 🛠️ Fixes
+
+* **extensions:** clear the deadline timer and report timeouts honestly (#3611) ([d7ab5ab](https://chromium.googlesource.com/devtools/devtools-frontend/+/d7ab5ab172ad1511c0b0c6a603a5328592d37d63))
+* use dedicated navigation events to detect new documents (#3686) ([ba66b14](https://chromium.googlesource.com/devtools/devtools-frontend/+/ba66b145708bc139b940c30e445f516a671ad122))
+* settle cancelled evaluate_script calls (#3575) ([467693e](https://chromium.googlesource.com/devtools/devtools-frontend/+/467693e44cdbbf0443a2a5c61dd9682ff35e722c))
+* accept blank prompt responses in evaluate_script (#3705) ([5869af6](https://chromium.googlesource.com/devtools/devtools-frontend/+/5869af68f2fff4a83c150df813dc3bcd729bb5f9))
+* **browser:** keep the log file open when Chrome exits (#3687) ([d072b4e](https://chromium.googlesource.com/devtools/devtools-frontend/+/d072b4ea59a91a0c04f8eb1dc5ff831ede75a7ae))
+
 ## [1.15.0](https://github.com/ChromeDevTools/chrome-devtools-mcp/compare/chrome-devtools-mcp-v1.14.0...chrome-devtools-mcp-v1.15.0) (2026-12-02)
 
 
