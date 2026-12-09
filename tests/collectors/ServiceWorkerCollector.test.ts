@@ -20,6 +20,8 @@ import {
 import {stableIdSymbol} from '../../src/utils/id.js';
 import {
   createMockCdpJSHandle,
+  createMockConsoleMessage,
+  createMockElementHandle,
   createMockHTTPRequest,
   createMockPuppeteerBrowser,
   createMockPuppeteerTarget,
@@ -201,6 +203,30 @@ describe('ServiceWorkerCollector', () => {
     sinon.assert.calledOnce(target.worker);
     assert.deepStrictEqual(collector.network.getData('ext-id'), [request]);
     assert.deepStrictEqual(collector.console.getData('ext-id'), []);
+    collector.dispose();
+  });
+
+  it('disposes the arguments of the console messages it drops', async () => {
+    const browser = createMockPuppeteerBrowser();
+    const worker = createMockWebWorker();
+    const target = createMockPuppeteerTarget({
+      url: 'chrome-extension://ext-id/sw.js',
+    });
+    target.type.returns(TargetType.SERVICE_WORKER);
+    target.worker.resolves(worker);
+
+    const collector = new ServiceWorkerCollector(browser, 1);
+    await collector.init([new McpWorker('sw-1', 'service_worker', target)]);
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    const dropped = createMockElementHandle().handle;
+    const kept = createMockElementHandle().handle;
+    worker.emit('console', createMockConsoleMessage({args: [dropped]}));
+    worker.emit('console', createMockConsoleMessage({args: [kept]}));
+
+    sinon.assert.calledOnceWithExactly(dropped.dispose);
+    sinon.assert.notCalled(kept.dispose);
+    assert.strictEqual(collector.console.getData('ext-id').length, 1);
     collector.dispose();
   });
 });
