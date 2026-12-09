@@ -14,6 +14,7 @@ import {
   type CascadeRule,
   CssFormatter,
   type CssFormatterOptions,
+  type ElementCssStyles,
   resolveContainerQueries,
 } from './formatters/CssFormatter.js';
 import {
@@ -61,7 +62,6 @@ import {handleDialog, listPages} from './tools/pages.js';
 import type {ToolGroups} from './tools/thirdPartyDeveloper.js';
 import type {
   DevToolsData,
-  ElementCssStyles,
   ImageContentData,
   LighthouseData,
   Response,

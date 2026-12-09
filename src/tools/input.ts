@@ -11,11 +11,11 @@ import {parseKey, throwIfInvalidKey} from '../utils/keyboard.js';
 import {logger} from '../utils/logger.js';
 import {raceWithSignal} from '../utils/raceWithSignal.js';
 import type {WaitForEventsResult} from '../utils/WaitForHelper.js';
+import {zodTransform} from '../utils/zod.js';
 
 import {ToolCategory} from './categories.js';
 import {
   definePageTool,
-  zodTransform,
   type ContextPage,
   type PageToolFactory,
 } from './ToolDefinition.js';

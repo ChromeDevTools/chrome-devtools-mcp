@@ -5,7 +5,14 @@
  */
 
 import {DevTools} from '../third_party/browser.js';
-import type {ElementCssStyles, MatchedStyles} from '../tools/ToolDefinition.js';
+
+export type MatchedStyles = DevTools.CSSMatchedStyles.CSSMatchedStyles;
+export type ComputedStyles = ReadonlyMap<string, string>;
+
+export interface ElementCssStyles {
+  matchedStyles: MatchedStyles;
+  computedStyles?: ComputedStyles | null;
+}
 
 export type UidResolver = (backendNodeId: number) => string | undefined;
 export type ContainerQuery =

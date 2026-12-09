@@ -11,6 +11,7 @@ import {
   PREFERS_CONTRAST_VALUES,
   PREFERS_REDUCED_MOTION_VALUES,
 } from '../types.js';
+import {zodTransform} from '../utils/zod.js';
 
 import {ToolCategory} from './categories.js';
 import {
@@ -18,7 +19,6 @@ import {
   type PageToolFactory,
   geolocationTransform,
   viewportTransform,
-  zodTransform,
 } from './ToolDefinition.js';
 
 function headerStringTransform(

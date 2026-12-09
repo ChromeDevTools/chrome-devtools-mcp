@@ -47,11 +47,11 @@ import {
   type HTTPRequest,
   DevTools,
 } from './third_party/browser.js';
+import type {ElementCssStyles} from './formatters/CssFormatter.js';
 import type {ToolGroups} from './tools/thirdPartyDeveloper.js';
 import type {
   ContextPage,
   DevToolsData,
-  ElementCssStyles,
   Response,
   ScreenRecorderData,
   WebAuthnAuthenticatorConfig,

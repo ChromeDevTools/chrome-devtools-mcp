@@ -285,6 +285,7 @@ ts_library("mcp_lib") {
     "utils/text.ts",
     "utils/timeout.ts",
     "utils/url.ts",
+    "utils/zod.ts",
     "version.ts",
   ]
 

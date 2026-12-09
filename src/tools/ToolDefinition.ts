@@ -14,10 +14,12 @@ import type {
   HeapEdgesQueryOptions,
   HeapQueryOptions,
 } from '../processors/HeapSnapshotManager.js';
-import type {McpPage} from '../McpPage.js';
 import type {Logpoint, LogpointOptions} from '../utils/logpoint.js';
 import type {DevToolsCommentBridge} from '../devtools/DevToolsCommentBridge.js';
-import type {CssFormatterOptions} from '../formatters/CssFormatter.js';
+import type {
+  CssFormatterOptions,
+  ElementCssStyles,
+} from '../formatters/CssFormatter.js';
 import type {
   NetworkOverride,
   NetworkMockFilter,
@@ -411,7 +413,7 @@ export type Context = Readonly<{
   triggerExtensionAction(id: string): Promise<void>;
   listExtensions(): Promise<Map<string, Extension>>;
   getExtension(id: string): Promise<Extension | undefined>;
-  getSelectedMcpPage(): McpPage;
+  getSelectedMcpPage(): ContextPage;
   getWorkers(): McpWorker[];
   getWorkerById(id: string): McpWorker | undefined;
 }>;
@@ -490,14 +492,6 @@ export type BrowserlessContext = Readonly<{
     options: HeapQueryOptions,
   ): Promise<DevTools.HeapSnapshotModel.HeapSnapshotModel.ItemsRange>;
 }>;
-
-export type MatchedStyles = DevTools.CSSMatchedStyles.CSSMatchedStyles;
-export type ComputedStyles = ReadonlyMap<string, string>;
-
-export interface ElementCssStyles {
-  matchedStyles: MatchedStyles;
-  computedStyles?: ComputedStyles | null;
-}
 
 export type WebAuthnProtocol = 'ctap2' | 'u2f';
 export type WebAuthnTransport = 'internal' | 'usb' | 'nfc' | 'ble' | 'hybrid';
@@ -726,32 +720,6 @@ export const pageIdSchema: {
 } = {
   pageId: zod.number().describe('Targets a specific page by ID.'),
 };
-
-export function zodTransform<Input, Output>(
-  transform: (arg: Input) => Output,
-): (arg: Input, ctx: zod.RefinementCtx) => Output {
-  return (arg: Input, ctx: zod.RefinementCtx): Output => {
-    try {
-      return transform(arg);
-    } catch (error) {
-      if (error instanceof zod.ZodError) {
-        for (const issue of error.issues) {
-          ctx.addIssue({
-            code: 'custom',
-            message: issue.message,
-            path: issue.path,
-          });
-        }
-      } else {
-        ctx.addIssue({
-          code: 'custom',
-          message: error instanceof Error ? error.message : String(error),
-        });
-      }
-      return zod.NEVER;
-    }
-  };
-}
 
 export const timeoutSchema: {
   timeout: zod.ZodOptional<zod.ZodType<number | undefined>>;
