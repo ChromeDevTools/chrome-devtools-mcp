@@ -190,7 +190,19 @@ function syncDevToolsFrontend(destDir: string, depotToolsDir: string): void {
   });
 }
 
-function buildForAgents(destDir: string, outDir: string): void {
+export function buildGnGenArgs(outDir: string, gnArgs?: string): string[] {
+  const args = ['gen', outDir];
+  if (gnArgs) {
+    args.push(`--args=${gnArgs}`);
+  }
+  return args;
+}
+
+function buildForAgents(
+  destDir: string,
+  outDir: string,
+  gnArgs?: string,
+): void {
   const gnBin = path.join(destDir, getGnBinaryRelativePath(process.platform));
   const ninjaBin = path.join(
     destDir,
@@ -205,8 +217,14 @@ function buildForAgents(destDir: string, outDir: string): void {
     NODE_OPTIONS: nodeOptions,
   };
 
-  run(gnBin, ['gen', outDir], {cwd: destDir, env: buildEnv});
-  run(ninjaBin, ['-C', outDir, 'for_agents'], {cwd: destDir, env: buildEnv});
+  run(gnBin, buildGnGenArgs(outDir, gnArgs), {
+    cwd: destDir,
+    env: buildEnv,
+  });
+  run(ninjaBin, ['-C', outDir, 'for_agents'], {
+    cwd: destDir,
+    env: buildEnv,
+  });
 }
 
 function main(): void {
@@ -217,6 +235,7 @@ function main(): void {
       'depot-tools': {type: 'string'},
       rev: {type: 'string'},
       'out-dir': {type: 'string'},
+      'gn-args': {type: 'string'},
       'skip-build': {type: 'boolean', default: false},
     },
   });
@@ -237,7 +256,7 @@ function main(): void {
   syncDevToolsFrontend(destDir, depotToolsDir);
 
   if (!values['skip-build']) {
-    buildForAgents(destDir, outDir);
+    buildForAgents(destDir, outDir, values['gn-args']);
   }
 }
 

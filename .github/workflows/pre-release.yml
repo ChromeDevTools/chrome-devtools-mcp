@@ -5,9 +5,6 @@ permissions:
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - release-please-*
 
 jobs:
   pre-release:
@@ -21,48 +18,48 @@ jobs:
           - windows-latest
           - macos-latest
     steps:
-      - name: Check out repository
+      - name: Check out mirror commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 2
+          path: mirror
+          fetch-depth: 1
 
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          cache: npm
-          node-version-file: '.nvmrc'
-          registry-url: 'https://registry.npmjs.org'
+          node-version-file: 'mirror/.nvmrc'
 
       # Ensure npm 11.5.1 or later is installed
       - name: Update npm
         shell: bash
         run: npm install -g npm@latest
 
-      - name: Install and sync dependencies
+      - name: Check out and build DevTools Frontend
         shell: bash
-        run: npm run sync
-        env:
-          PUPPETEER_SKIP_DOWNLOAD: true
+        run: node mirror/scripts/setup-devtools-frontend.ts --gn-args=is_debug=false
 
-      - name: Build
+      - name: Stage npm package
         shell: bash
-        run: npm run build:release
+        run: node mirror/scripts/stage-npm-package.ts --devtools-dir=devtools-frontend --dest=mirror
 
       - name: Verify server.json
         if: runner.os == 'Linux'
         shell: bash
+        working-directory: mirror
         run: npm run verify-server-json-version
 
       - name: Verify npm package
         shell: bash
+        working-directory: mirror
         run: npm run verify-npm-package
 
-      - name: Remove unbundled dependencies
+      - name: Remove DevTools Frontend checkout
         shell: bash
-        run: rm -rf node_modules out/Default/gen/third_party
+        run: rm -rf devtools-frontend
 
       - name: Smoke test bundled binaries
         shell: bash
+        working-directory: mirror
         run: |
           node ./out/Default/gen/src/bin/chrome-devtools-mcp.js --version
           node ./out/Default/gen/src/bin/chrome-devtools.js --version

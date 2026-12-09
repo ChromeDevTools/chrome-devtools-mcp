@@ -19,25 +19,17 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 2
+          fetch-depth: 1
 
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          cache: npm
           node-version-file: '.nvmrc'
           registry-url: 'https://registry.npmjs.org'
 
       # Ensure npm 11.5.1 or later is installed
       - name: Update npm
         run: npm install -g npm@latest
-
-      - name: Install and sync dependencies
-        shell: bash
-        run: npm run sync
-
-      - name: Build
-        run: npm run build:release
 
       - name: Install Cosign
         uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
@@ -67,7 +59,7 @@ jobs:
         run: |
           PKG=$(node -p "require('./package.json').name + '@' + require('./package.json').version")
           echo "Waiting for $PKG to be available on npm..."
-          for i in {1..5}; do
+          for i in {1..20}; do
             if npm view "$PKG" version --prefer-online > /dev/null 2>&1; then
               echo "$PKG is available on npm."
               exit 0
