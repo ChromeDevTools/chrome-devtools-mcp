@@ -1,0 +1,69 @@
+name: create-github-release-on-tag
+
+on:
+  push:
+    tags:
+      - 'chrome-devtools-mcp-v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to create a GitHub Release for (e.g. chrome-devtools-mcp-v1.16.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  create-github-release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Determine tag
+        id: tag
+        shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            TAG="${INPUT_TAG}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          if [[ ! "${TAG}" =~ ^chrome-devtools-mcp-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid tag: ${TAG}" >&2
+            exit 1
+          fi
+          echo "name=${TAG}" >> "${GITHUB_OUTPUT}"
+          echo "version=${TAG#chrome-devtools-mcp-v}" >> "${GITHUB_OUTPUT}"
+
+      - name: Check out tagged commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.tag.outputs.name }}
+          fetch-depth: 1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Extract release notes
+        shell: bash
+        env:
+          TAG: ${{ steps.tag.outputs.name }}
+        run: |
+          node scripts/release/extract_changelog.ts --tag "${TAG}" --out release-notes.md
+
+      - name: Create GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.tag.outputs.name }}
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          gh release create "${TAG}" \
+            --verify-tag \
+            --title "chrome-devtools-mcp: v${VERSION}" \
+            --notes-file release-notes.md

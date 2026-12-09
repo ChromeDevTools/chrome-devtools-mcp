@@ -6,16 +6,13 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import semver from 'semver';
-import {z} from 'zod';
 
 import {generateChangelogSection, insertChangelogEntry} from './changelog.ts';
 import {CONFIG_FILE, readExtraFilesConfig} from './config.ts';
 import {collectCommitsSince, findBaseCommit} from './git.ts';
 import type {ExtraFileConfig, ReleaseOptions, ReleaseResult} from './types.ts';
-import {resolveProjectPath} from './utils.ts';
+import {parsePackageVersion, resolveProjectPath} from './utils.ts';
 import {collectExtraFileUpdates} from './version_files.ts';
-
-const PackageJsonSchema = z.object({version: z.string()});
 
 async function fileExists(filePath: string): Promise<boolean> {
   try {
@@ -31,7 +28,7 @@ async function readCurrentVersion(projectRoot: string): Promise<string> {
     path.join(projectRoot, 'package.json'),
     'utf8',
   );
-  return PackageJsonSchema.parse(JSON.parse(packageJsonContent)).version;
+  return parsePackageVersion(packageJsonContent);
 }
 
 export async function runRelease(

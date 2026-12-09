@@ -5,9 +5,29 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+export function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 export function createVersionRegex(version: string): RegExp {
-  const escaped = version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`(?<![\\d.])${escaped}(?![\\d.])`, 'g');
+  return new RegExp(`(?<![\\d.])${escapeRegExp(version)}(?![\\d.])`, 'g');
+}
+
+export function getErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+export function parsePackageVersion(content: string): string {
+  const raw: unknown = JSON.parse(content);
+  if (
+    typeof raw !== 'object' ||
+    raw === null ||
+    !('version' in raw) ||
+    typeof raw.version !== 'string'
+  ) {
+    throw new Error('Could not read string "version" from package.json.');
+  }
+  return raw.version;
 }
 
 function isInsideRoot(rootDir: string, candidatePath: string): boolean {

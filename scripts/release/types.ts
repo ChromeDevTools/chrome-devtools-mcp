@@ -36,3 +36,14 @@ export interface ReleaseResult {
   changelogSection: string;
   commitTitle: string;
 }
+
+export interface MirrorCommit {
+  sha: string;
+  subject: string;
+  gitOriginRevId?: string;
+}
+
+export interface TagReleaseResult {
+  tagName: string;
+  commit: MirrorCommit;
+}

@@ -9,6 +9,7 @@ import {parseArgs, type ParseArgsOptionsConfig} from 'node:util';
 import {z} from 'zod';
 
 import {runRelease} from './release.ts';
+import {getErrorMessage} from './utils.ts';
 
 const ReleaseBumpSchema = z.enum(['major', 'minor', 'patch']);
 
@@ -43,7 +44,7 @@ async function main(): Promise<number> {
       strict: true,
     });
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(getErrorMessage(error));
     printUsage();
     return 1;
   }
@@ -109,14 +110,12 @@ async function main(): Promise<number> {
     );
     if (!dryRun) {
       console.log(
-        '\nNext steps:\n  1. Review CHANGELOG.md and git diff.\n  2. Run `npm run test` and `npm run check-format`.\n  3. Commit and upload the CL via `git cl upload`.',
+        '\nNext steps:\n  1. Review CHANGELOG.md and git diff.\n  2. Run `npm run test` and `npm run check-format`.\n  3. Commit and upload the CL via `git cl upload`.\n  4. Once landed and mirrored by Copybara, run `npm run release:tag -- --dry-run` and then `npm run release:tag`.',
       );
     }
     return 0;
   } catch (error) {
-    console.error(
-      `Error: ${error instanceof Error ? error.message : String(error)}`,
-    );
+    console.error(`Error: ${getErrorMessage(error)}`);
     return 1;
   }
 }

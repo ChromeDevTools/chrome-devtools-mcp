@@ -28,6 +28,17 @@ Review `CHANGELOG.md` and `git diff`, run `npm run test` and
 `chore(main): release chrome-devtools-mcp <version>` title and
 `Bug: none` / `Skip-Node-Modules-Check: version bump only` footers.
 
+Once the CL lands and Copybara mirrors it to
+[ChromeDevTools/chrome-devtools-mcp](https://github.com/ChromeDevTools/chrome-devtools-mcp),
+create the `chrome-devtools-mcp-v<version>` tag on the mirror using the `gh` CLI
+wrapper (requires `gh auth login`):
+
+```sh
+cd for_agents
+npm run release:tag -- --dry-run
+npm run release:tag
+```
+
 ### How to update the Lighthouse dependency
 
 - Check out the corresponding Lighthouse repository revision to `../lighthouse` relative to `for_agents/`.
