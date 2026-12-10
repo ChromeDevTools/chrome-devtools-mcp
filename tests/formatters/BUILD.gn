@@ -1,0 +1,33 @@
+# Copyright 2026 Google LLC
+# SPDX-License-Identifier: Apache-2.0
+
+import("../../for_agents.gni")
+
+for_agents_test_module("formatters") {
+  sources = [
+    "CommentFormatter.test.ts",
+    "ConsoleFormatter.test.ts",
+    "ConsoleFormatterGrouping.test.ts",
+    "CssFormatter.test.ts",
+    "HeapSnapshotFormatter.test.ts",
+    "IssueFormatter.test.ts",
+    "LogpointFormatter.test.ts",
+    "NetworkFormatter.test.ts",
+    "RemoteObjectFormatter.test.ts",
+    "WebAuthnFormatter.test.ts",
+    "snapshotFormatter.test.ts",
+  ]
+
+  ts_deps = [
+    "..:helpers",
+    "../../src:page",
+    "../../src:types",
+    "../../src/collectors",
+    "../../src/devtools",
+    "../../src/formatters",
+    "../../src/formatters:base",
+    "../../src/processors",
+    "../../src/third_party",
+    "../../src/utils",
+  ]
+}

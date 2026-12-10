@@ -1,0 +1,24 @@
+# Copyright 2026 Google LLC
+# SPDX-License-Identifier: Apache-2.0
+
+import("../../for_agents.gni")
+
+for_agents_test_module("daemon") {
+  sources = [
+    "chrome-devtools-cli.test.ts",
+    "cli-mocks.ts",
+    "client.test.ts",
+    "symlink.test.ts",
+    "utils.test.ts",
+  ]
+
+  ts_deps = [
+    "..:helpers",
+    "../../src:types",
+    "../../src/config",
+    "../../src/daemon",
+    "../../src/daemon:utils",
+    "../../src/third_party",
+    "../../src/utils:disclaimers",
+  ]
+}

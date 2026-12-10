@@ -1,0 +1,35 @@
+# Copyright 2026 Google LLC
+# SPDX-License-Identifier: Apache-2.0
+
+import("../../for_agents.gni")
+
+for_agents_test_module("utils") {
+  sources = [
+    "IdleTimer.test.ts",
+    "TaskRunner.test.ts",
+    "WaitForHelper.test.ts",
+    "bytes.test.ts",
+    "check-for-updates.test.ts",
+    "duration.test.ts",
+    "errorHandling.test.ts",
+    "files.test.ts",
+    "id.test.ts",
+    "keyboard.test.ts",
+    "logger.test.ts",
+    "network.test.ts",
+    "pagination.test.ts",
+    "raceWithSignal.test.ts",
+    "raceWithTimeout.test.ts",
+    "resourceType.test.ts",
+    "text.test.ts",
+    "timeout.test.ts",
+    "url.test.ts",
+  ]
+
+  ts_deps = [
+    "..:helpers",
+    "../../src:types",
+    "../../src/third_party",
+    "../../src/utils",
+  ]
+}

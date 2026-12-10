@@ -1,0 +1,27 @@
+# Copyright 2026 Google LLC
+# SPDX-License-Identifier: Apache-2.0
+
+import("../../for_agents.gni")
+
+for_agents_module("config") {
+  sources = [
+    "ConfigLocator.ts",
+    "ConfigParser.ts",
+    "ConfigWatcher.ts",
+    "ServerConfig.ts",
+    "browser-options.ts",
+    "category-options.ts",
+    "cli-commands.ts",
+    "cli-options.ts",
+    "mcp-options.ts",
+    "puppeteer-options.ts",
+    "tool-options.ts",
+  ]
+
+  ts_deps = [
+    "../collectors:constants",
+    "../third_party",
+    "../tools:categories",
+    "../utils",
+  ]
+}

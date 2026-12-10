@@ -1,0 +1,27 @@
+# Copyright 2026 Google LLC
+# SPDX-License-Identifier: Apache-2.0
+
+import("../../for_agents.gni")
+
+for_agents_test_module("telemetry") {
+  sources = [
+    "ClearcutLogger.test.ts",
+    "WatchdogClient.test.ts",
+    "flagUtils.test.ts",
+    "metricsRegistry.test.ts",
+    "persistence.test.ts",
+    "transformation.test.ts",
+  ]
+
+  ts_deps = [
+    "..:helpers",
+    "../../src/config",
+    "../../src/daemon:utils",
+    "../../src/telemetry",
+    "../../src/telemetry:types",
+    "../../src/telemetry/watchdog",
+    "../../src/third_party",
+    "../../src/tools:categories",
+    "../../src/tools:definition",
+  ]
+}

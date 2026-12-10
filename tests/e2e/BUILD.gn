@@ -1,0 +1,25 @@
+# Copyright 2026 Google LLC
+# SPDX-License-Identifier: Apache-2.0
+
+import("../../for_agents.gni")
+
+for_agents_test_module("e2e") {
+  sources = [
+    "chrome-devtools-commands.test.ts",
+    "chrome-devtools-disabled-tools.test.ts",
+    "chrome-devtools-disclaimers.test.ts",
+    "chrome-devtools-hyphen-positionals.test.ts",
+    "chrome-devtools-idle-timeout.test.ts",
+    "chrome-devtools-performance.test.ts",
+    "chrome-devtools-start-stop.test.ts",
+    "chrome-devtools-status.test.ts",
+    "lazy-startup.test.ts",
+    "telemetry.test.ts",
+  ]
+
+  ts_deps = [
+    "..:helpers",
+    "../../src/daemon",
+    "../../src/daemon:utils",
+  ]
+}

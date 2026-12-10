@@ -1,0 +1,69 @@
+# Copyright 2026 Google LLC
+# SPDX-License-Identifier: Apache-2.0
+
+import("../../for_agents.gni")
+
+for_agents_module("categories") {
+  sources = [
+    "categories.ts",
+    "toolNames.ts",
+  ]
+}
+
+for_agents_module("definition") {
+  sources = [
+    "ToolDefinition.ts",
+    "thirdPartyDeveloper.ts",
+  ]
+
+  ts_deps = [
+    ":categories",
+    "..:core",
+    "..:types",
+    "../config",
+    "../devtools",
+    "../formatters:base",
+    "../processors",
+    "../third_party",
+    "../utils",
+  ]
+}
+
+for_agents_module("tools") {
+  sources = [
+    "comments.ts",
+    "console.ts",
+    "css.ts",
+    "emulation.ts",
+    "extensions.ts",
+    "input.ts",
+    "lighthouse.ts",
+    "logpoints.ts",
+    "memory.ts",
+    "network.ts",
+    "pages.ts",
+    "performance.ts",
+    "pwa.ts",
+    "screencast.ts",
+    "screenshot.ts",
+    "script.ts",
+    "snapshot.ts",
+    "tools.ts",
+    "webauthn.ts",
+    "webmcp.ts",
+  ]
+
+  ts_deps = [
+    ":categories",
+    ":definition",
+    "..:core",
+    "..:types",
+    "../config",
+    "../formatters",
+    "../formatters:base",
+    "../processors",
+    "../third_party",
+    "../utils",
+    "slim",
+  ]
+}

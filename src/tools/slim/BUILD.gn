@@ -1,0 +1,16 @@
+# Copyright 2026 Google LLC
+# SPDX-License-Identifier: Apache-2.0
+
+import("../../../for_agents.gni")
+
+for_agents_module("slim") {
+  sources = [ "tools.ts" ]
+
+  ts_deps = [
+    "..:categories",
+    "..:definition",
+    "../../config",
+    "../../third_party",
+    "../../utils",
+  ]
+}

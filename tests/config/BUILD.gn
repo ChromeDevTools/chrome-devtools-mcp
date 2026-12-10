@@ -1,0 +1,18 @@
+# Copyright 2026 Google LLC
+# SPDX-License-Identifier: Apache-2.0
+
+import("../../for_agents.gni")
+
+for_agents_test_module("config") {
+  sources = [
+    "ConfigLocator.test.ts",
+    "ConfigWatcher.test.ts",
+    "ServerConfig.test.ts",
+    "mcp-options.test.ts",
+  ]
+
+  ts_deps = [
+    "..:helpers",
+    "../../src/config",
+  ]
+}

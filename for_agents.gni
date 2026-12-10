@@ -1,0 +1,24 @@
+# Copyright 2026 Google LLC
+# SPDX-License-Identifier: Apache-2.0
+
+import("../scripts/build/typescript/typescript.gni")
+
+template("for_agents_module") {
+  ts_library(target_name) {
+    runs_in = "node"
+    forward_variables_from(invoker, "*")
+  }
+}
+
+template("for_agents_test_module") {
+  ts_library(target_name) {
+    testonly = true
+    runs_in = "node"
+    es_libs = [
+      "dom",
+      "dom.iterable",
+      "ESNext.Disposable",
+    ]
+    forward_variables_from(invoker, "*")
+  }
+}

@@ -1,0 +1,23 @@
+# Copyright 2026 Google LLC
+# SPDX-License-Identifier: Apache-2.0
+
+import("../../for_agents.gni")
+
+for_agents_module("collectors") {
+  sources = [
+    "PageCollector.ts",
+    "ServiceWorkerCollector.ts",
+  ]
+
+  ts_deps = [
+    ":constants",
+    "..:core",
+    "../devtools",
+    "../third_party",
+    "../utils",
+  ]
+}
+
+for_agents_module("constants") {
+  sources = [ "constants.ts" ]
+}

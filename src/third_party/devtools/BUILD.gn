@@ -1,10 +1,9 @@
 # Copyright 2026 Google LLC
 # SPDX-License-Identifier: Apache-2.0
 
-import("../../../../scripts/build/typescript/typescript.gni")
+import("../../../for_agents.gni")
 
-ts_library("devtools") {
-  runs_in = "node"
+for_agents_module("devtools") {
   es_target = "es2023"
   es_libs = []
 

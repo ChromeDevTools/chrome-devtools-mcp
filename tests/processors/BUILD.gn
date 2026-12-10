@@ -1,0 +1,15 @@
+# Copyright 2026 Google LLC
+# SPDX-License-Identifier: Apache-2.0
+
+import("../../for_agents.gni")
+
+for_agents_test_module("processors") {
+  sources = [ "HeapSnapshotManager.test.ts" ]
+
+  ts_deps = [
+    "../../src/formatters:base",
+    "../../src/processors",
+    "../../src/third_party",
+    "../../src/utils",
+  ]
+}

@@ -1,0 +1,17 @@
+# Copyright 2026 Google LLC
+# SPDX-License-Identifier: Apache-2.0
+
+import("../../for_agents.gni")
+
+for_agents_module("processors") {
+  sources = [
+    "ChunkedTraceParser.ts",
+    "HeapSnapshotManager.ts",
+    "PerformanceTrace.ts",
+  ]
+
+  ts_deps = [
+    "../third_party",
+    "../utils",
+  ]
+}

@@ -1,0 +1,17 @@
+# Copyright 2026 Google LLC
+# SPDX-License-Identifier: Apache-2.0
+
+import("../../for_agents.gni")
+
+for_agents_test_module("devtools") {
+  sources = [
+    "DevToolsCommentBridge.test.ts",
+    "DevtoolsUtils.test.ts",
+  ]
+
+  ts_deps = [
+    "..:helpers",
+    "../../src/devtools",
+    "../../src/third_party",
+  ]
+}

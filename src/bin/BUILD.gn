@@ -1,0 +1,25 @@
+# Copyright 2026 Google LLC
+# SPDX-License-Identifier: Apache-2.0
+
+import("../../for_agents.gni")
+
+for_agents_module("bin") {
+  sources = [
+    "check-latest-version.ts",
+    "chrome-devtools-mcp-main.ts",
+    "chrome-devtools-mcp.ts",
+    "chrome-devtools.ts",
+  ]
+
+  ts_deps = [
+    "..:core",
+    "..:mcp_lib",
+    "..:types",
+    "../config",
+    "../daemon",
+    "../telemetry",
+    "../third_party",
+    "../utils",
+    "../utils:disclaimers",
+  ]
+}

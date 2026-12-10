@@ -1,0 +1,48 @@
+# Copyright 2026 Google LLC
+# SPDX-License-Identifier: Apache-2.0
+
+import("../../for_agents.gni")
+
+for_agents_test_module("tools") {
+  sources = [
+    "comments.test.ts",
+    "console.test.ts",
+    "css.test.ts",
+    "emulation.test.ts",
+    "extensions.test.ts",
+    "input.test.ts",
+    "lighthouse.test.ts",
+    "logpoints.test.ts",
+    "memory.test.ts",
+    "network.test.ts",
+    "network_override_measurements.test.ts",
+    "pages.test.ts",
+    "performance.test.ts",
+    "pwa.test.ts",
+    "screencast.test.ts",
+    "screenshot.test.ts",
+    "script.test.ts",
+    "snapshot.test.ts",
+    "thirdPartyDeveloper.test.ts",
+    "tools.test.ts",
+    "webauthn.test.ts",
+    "webmcp.test.ts",
+  ]
+
+  ts_deps = [
+    "..:helpers",
+    "../../src:core",
+    "../../src:mcp_lib",
+    "../../src:page",
+    "../../src/collectors",
+    "../../src/config",
+    "../../src/devtools",
+    "../../src/formatters",
+    "../../src/processors",
+    "../../src/third_party",
+    "../../src/tools",
+    "../../src/tools:definition",
+    "../../src/utils",
+    "../trace-processing/fixtures",
+  ]
+}

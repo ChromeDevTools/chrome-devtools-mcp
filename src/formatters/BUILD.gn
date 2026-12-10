@@ -1,0 +1,43 @@
+# Copyright 2026 Google LLC
+# SPDX-License-Identifier: Apache-2.0
+
+import("../../for_agents.gni")
+
+for_agents_module("base") {
+  sources = [
+    "CssFormatter.ts",
+    "HeapSnapshotFormatter.ts",
+    "constants.ts",
+  ]
+
+  ts_deps = [
+    "../processors",
+    "../third_party",
+    "../utils",
+  ]
+}
+
+for_agents_module("formatters") {
+  sources = [
+    "CommentFormatter.ts",
+    "ConsoleFormatter.ts",
+    "IssueFormatter.ts",
+    "LogpointFormatter.ts",
+    "NetworkFormatter.ts",
+    "NetworkOverridesFormatter.ts",
+    "RemoteObjectFormatter.ts",
+    "SnapshotFormatter.ts",
+    "WebAuthnFormatter.ts",
+  ]
+
+  ts_deps = [
+    "..:core",
+    "..:page",
+    "..:types",
+    "../collectors",
+    "../devtools",
+    "../third_party",
+    "../tools:definition",
+    "../utils",
+  ]
+}
