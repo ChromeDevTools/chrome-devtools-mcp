@@ -19,6 +19,7 @@ import {
   parseRawTraceBuffer,
   traceResultIsSuccess,
   type InsightName,
+  type TraceResult,
 } from '../src/processors/PerformanceTrace.js';
 import {TextSnapshot} from '../src/TextSnapshot.js';
 import {DevTools} from '../src/third_party/browser.js';
@@ -1387,6 +1388,123 @@ describe('McpResponse network pagination', () => {
           'Expected error in structuredContent',
         );
         t.assert.snapshot(stabilizeStructuredContent(structuredContent));
+      });
+    });
+  });
+
+  describe('trace custom tracks', () => {
+    async function parseSyntheticTrace(
+      includeCustomTrack: boolean,
+    ): Promise<TraceResult> {
+      const events: unknown[] = [
+        {
+          cat: 'disabled-by-default-devtools.timeline',
+          name: 'TracingStartedInBrowser',
+          ph: 'I',
+          pid: 1,
+          tid: 1,
+          ts: 1_000_000,
+          args: {
+            data: {
+              frameTreeNodeId: 1,
+              persistentIds: true,
+              frames: [
+                {
+                  frame: 'FRAME_1',
+                  name: '',
+                  processId: 2,
+                  url: 'https://example.com/',
+                  isOutermostMainFrame: true,
+                  isInPrimaryMainFrame: true,
+                },
+              ],
+            },
+          },
+        },
+        {
+          cat: '__metadata',
+          name: 'thread_name',
+          ph: 'M',
+          pid: 2,
+          tid: 2,
+          ts: 0,
+          args: {name: 'CrRendererMain'},
+        },
+        {
+          cat: 'toplevel',
+          name: 'RunTask',
+          ph: 'X',
+          pid: 2,
+          tid: 2,
+          ts: 1_000_000,
+          dur: 5_000,
+          args: {},
+        },
+      ];
+      if (includeCustomTrack) {
+        events.push({
+          cat: 'devtools.timeline',
+          name: 'TimeStamp',
+          ph: 'I',
+          pid: 2,
+          tid: 2,
+          ts: 1_001_000,
+          args: {
+            data: {
+              message: 'Render',
+              start: 1_001_000,
+              end: 1_002_000,
+              track: 'Runtime',
+              trackGroup: 'Wiz',
+              devtools: JSON.stringify({Operation: 'render'}),
+            },
+          },
+        });
+      }
+      const result = await parseRawTraceBuffer(
+        new TextEncoder().encode(JSON.stringify(events)),
+      );
+      if (!traceResultIsSuccess(result)) {
+        assert.fail(`Unexpected synthetic trace parse error: ${result.error}`);
+      }
+      return result;
+    }
+
+    it('attaches formatted custom track markdown string on success', async () => {
+      const traceWithCustomTrack = await parseSyntheticTrace(true);
+      const response = new McpResponse(createMockServerConfig());
+      response.attachTraceCustomTrack(traceWithCustomTrack, {
+        trackName: 'Runtime',
+      });
+
+      const {content, structuredContent} = await response.handle(
+        createMockMcpContext(),
+      );
+
+      const text = getTextContent(content[0]);
+      assert.ok(text.includes('# Track Group: Wiz'));
+      assert.ok(text.includes('## Track: Runtime (1 entry)'));
+      assert.ok(text.includes('Operation: "render"'));
+      assert.deepStrictEqual(structuredContent, {
+        traceCustomTrack: text,
+      });
+    });
+
+    it('attaches error string on failure', async () => {
+      const traceWithoutCustomTrack = await parseSyntheticTrace(false);
+      const response = new McpResponse(createMockServerConfig());
+      response.attachTraceCustomTrack(traceWithoutCustomTrack, {
+        trackName: 'Runtime',
+      });
+
+      const {content, structuredContent} = await response.handle(
+        createMockMcpContext(),
+      );
+
+      const expectedError = 'No custom tracks were recorded in this trace.';
+      assert.strictEqual(getTextContent(content[0]), expectedError);
+      assert.deepStrictEqual(structuredContent, {
+        error: expectedError,
       });
     });
   });

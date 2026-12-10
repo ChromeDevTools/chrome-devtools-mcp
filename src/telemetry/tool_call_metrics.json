@@ -1484,5 +1484,38 @@
         "argType": "string"
       }
     ]
+  },
+  {
+    "name": "performance_analyze_custom_track",
+    "args": [
+      {
+        "name": "page_id",
+        "argType": "number"
+      },
+      {
+        "name": "track_name_length",
+        "argType": "number"
+      },
+      {
+        "name": "track_group_length",
+        "argType": "number"
+      },
+      {
+        "name": "min",
+        "argType": "number"
+      },
+      {
+        "name": "max",
+        "argType": "number"
+      },
+      {
+        "name": "page_size",
+        "argType": "number"
+      },
+      {
+        "name": "page_idx",
+        "argType": "number"
+      }
+    ]
   }
 ]

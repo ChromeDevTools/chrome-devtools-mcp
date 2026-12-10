@@ -23,7 +23,8 @@
 - **[Emulation](#emulation)** (2 tools)
   - [`emulate`](#emulate)
   - [`resize_page`](#resize_page)
-- **[Performance](#performance)** (3 tools)
+- **[Performance](#performance)** (4 tools)
+  - [`performance_analyze_custom_track`](#performance_analyze_custom_track)
   - [`performance_analyze_insight`](#performance_analyze_insight)
   - [`performance_start_trace`](#performance_start_trace)
   - [`performance_stop_trace`](#performance_stop_trace)
@@ -319,6 +320,22 @@
 ---
 
 ## Performance
+
+### `performance_analyze_custom_track`
+
+**Description:** Analyzes a custom extensibility track (from console.timeStamp or performance.measure) in the most recently recorded performance trace, returning top entry inclusive durations and paginated individual entries. Applies only to custom tracks listed under "# Custom tracks" in the trace summary, not built-in tracks such as Main, Network, or Frames.
+
+**Parameters:**
+
+- **pageId** (number) **(required)**: Targets a specific page by ID.
+- **trackName** (string) **(required)**: Name of the custom track to inspect, as shown in the trace summary.
+- **max** (number) _(optional)_: Optional end time in absolute trace-clock microseconds from Trace bounds.
+- **min** (number) _(optional)_: Optional start time in absolute trace-clock microseconds from Trace bounds.
+- **pageIdx** (integer) _(optional)_: Zero-based page index of entries to return. Defaults to 0.
+- **pageSize** (integer) _(optional)_: Maximum number of entries to return per page (1-500). Defaults to 50.
+- **trackGroup** (string) _(optional)_: Optional track group name to disambiguate tracks with the same name.
+
+---
 
 ### `performance_analyze_insight`
 

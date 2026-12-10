@@ -5,6 +5,7 @@ Commands for recording and analyzing performance traces, capturing heap snapshot
 ## Performance
 
 ```bash
+chrome-devtools performance_analyze_custom_track 1 "Components" --trackGroup "App" # Inspect a custom extensibility performance track
 chrome-devtools performance_analyze_insight 1 "NAVIGATION_0" "LCPBreakdown" # Get more details on a specific Performance Insight (pageId, insightSetId, insightName)
 chrome-devtools performance_start_trace 1 --reload true --autoStop false # Starts a performance trace recording (reload, autoStop)
 chrome-devtools performance_start_trace 1 --reload true --autoStop true --filePath "t.json.gz" # Start trace and save to a file

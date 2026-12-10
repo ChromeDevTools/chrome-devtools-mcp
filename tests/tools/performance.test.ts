@@ -16,6 +16,7 @@ import {
 } from '../../src/processors/PerformanceTrace.js';
 import {DevTools} from '../../src/third_party/browser.js';
 import {
+  analyzeCustomTrack,
   analyzeInsight,
   startTrace,
   stopTrace,
@@ -322,16 +323,16 @@ describe('performance', () => {
     });
   });
 
-  describe('performance_analyze_insight', () => {
-    async function parseTrace(fileName: string): Promise<TraceResult> {
-      const rawData = loadTraceAsBuffer(fileName);
-      const result = await parseRawTraceBuffer(rawData);
-      if (!traceResultIsSuccess(result)) {
-        assert.fail(`Unexpected trace parse error: ${result.error}`);
-      }
-      return result;
+  async function parseTrace(fileName: string): Promise<TraceResult> {
+    const rawData = loadTraceAsBuffer(fileName);
+    const result = await parseRawTraceBuffer(rawData);
+    if (!traceResultIsSuccess(result)) {
+      assert.fail(`Unexpected trace parse error: ${result.error}`);
     }
+    return result;
+  }
 
+  describe('performance_analyze_insight', () => {
     it('returns the information on the insight', async () => {
       const trace = await parseTrace('web-dev-with-commit.json.gz');
       const {page, context, response, args} = createHandlerMocks();
@@ -378,6 +379,68 @@ describe('performance', () => {
         'No recorded traces found. Record a performance trace so you have Insights to analyze.',
       );
       sinon.assert.notCalled(response.attachTraceInsight);
+    });
+  });
+
+  describe('performance_analyze_custom_track', () => {
+    it('forwards trace and options to attachTraceCustomTrack', async () => {
+      const trace = await parseTrace('basic-trace.json.gz');
+      const {page, context, response, args} = createHandlerMocks();
+      context.recordedTraces.returns([trace]);
+
+      await analyzeCustomTrack(args).handler(
+        {
+          params: {
+            trackGroup: 'Wiz',
+            trackName: 'Runtime',
+            min: 1_000_000,
+            max: 1_005_000,
+            pageSize: 20,
+            pageIdx: 1,
+          },
+          page,
+        },
+        response,
+        context,
+      );
+
+      sinon.assert.calledOnceWithExactly(
+        response.attachTraceCustomTrack,
+        trace,
+        {
+          trackGroup: 'Wiz',
+          trackName: 'Runtime',
+          min: 1_000_000,
+          max: 1_005_000,
+          pageSize: 20,
+          pageIdx: 1,
+        },
+      );
+      sinon.assert.notCalled(response.appendResponseLine);
+    });
+
+    it('returns an error when no trace has been recorded', async () => {
+      const {page, context, response, args} = createHandlerMocks();
+      context.recordedTraces.returns([]);
+
+      await analyzeCustomTrack(args).handler(
+        {
+          params: {
+            trackName: 'Runtime',
+            pageSize: 50,
+            pageIdx: 0,
+          },
+          page,
+        },
+        response,
+        context,
+      );
+
+      sinon.assert.calledOnceWithExactly(
+        response.appendResponseLine,
+        'No recorded traces found. Record a performance trace first with performance_start_trace.',
+      );
+      sinon.assert.notCalled(response.attachTraceCustomTrack);
     });
   });
 

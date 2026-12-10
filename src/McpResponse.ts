@@ -43,8 +43,10 @@ import type {
   DuplicateStringGroup,
 } from './processors/HeapSnapshotManager.js';
 import {
+  type CustomTrackQueryOptions,
   type InsightName,
   type TraceResult,
+  getCustomTrackOutput,
   getInsightOutput,
   getTraceSummary,
 } from './processors/PerformanceTrace.js';
@@ -95,6 +97,11 @@ interface TraceInsightData {
   insightName: InsightName;
 }
 
+interface TraceCustomTrackData {
+  trace: TraceResult;
+  options: CustomTrackQueryOptions;
+}
+
 interface ContextAnalysisOptions
   extends PaginationOptions, ContextFilterOptions, HeapSnapshotFormatOptions {}
 
@@ -113,6 +120,7 @@ export class McpResponse implements Response {
   #attachedConsoleMessageServiceWorkerId?: string;
   #attachedTraceSummary?: TraceResult;
   #attachedTraceInsight?: TraceInsightData;
+  #attachedTraceCustomTrack?: TraceCustomTrackData;
   #attachedLighthouseResult?: LighthouseData;
   #textResponseLines: string[] = [];
   #images: ImageContentData[] = [];
@@ -348,6 +356,16 @@ export class McpResponse implements Response {
       trace,
       insightSetId,
       insightName,
+    };
+  }
+
+  attachTraceCustomTrack(
+    trace: TraceResult,
+    options: CustomTrackQueryOptions,
+  ): void {
+    this.#attachedTraceCustomTrack = {
+      trace,
+      options,
     };
   }
 
@@ -928,6 +946,7 @@ export class McpResponse implements Response {
         detailedNetworkRequest,
         networkRequests,
         traceInsight: this.#attachedTraceInsight,
+        traceCustomTrack: this.#attachedTraceCustomTrack,
         traceSummary: this.#attachedTraceSummary,
         extensions,
         lighthouseResult: this.#attachedLighthouseResult,
@@ -963,6 +982,7 @@ export class McpResponse implements Response {
       networkRequests?: NetworkFormatter[];
       traceSummary?: TraceResult;
       traceInsight?: TraceInsightData;
+      traceCustomTrack?: TraceCustomTrackData;
       extensions?: Map<string, Extension>;
       lighthouseResult?: LighthouseData;
       thirdPartyDeveloperTools?: ToolGroups;
@@ -991,6 +1011,7 @@ export class McpResponse implements Response {
         insightKey: string | undefined;
       }>;
       traceInsight?: string;
+      traceCustomTrack?: string;
       error?: string;
       lighthouseResult?: object;
       extensions?: Array<{
@@ -1347,6 +1368,21 @@ Call ${handleDialog(this.#config.resolved).name} to handle it before continuing.
       } else {
         response.push(insightOutput.output);
         structuredContent.traceInsight = insightOutput.output;
+      }
+    }
+
+    if (data.traceCustomTrack) {
+      const customTrackOutput = getCustomTrackOutput(
+        data.traceCustomTrack.trace,
+        data.traceCustomTrack.options,
+        this.#deviceScope,
+      );
+      if ('error' in customTrackOutput) {
+        response.push(customTrackOutput.error);
+        structuredContent.error = customTrackOutput.error;
+      } else {
+        response.push(customTrackOutput.output);
+        structuredContent.traceCustomTrack = customTrackOutput.output;
       }
     }
 

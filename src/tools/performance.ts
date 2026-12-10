@@ -248,6 +248,72 @@ export const analyzeInsight: PageToolFactory = definePageTool(() => ({
   },
 }));
 
+export const analyzeCustomTrack: PageToolFactory = definePageTool(() => ({
+  name: 'performance_analyze_custom_track',
+  description:
+    'Analyzes a custom extensibility track (from console.timeStamp or performance.measure) in the most recently recorded performance trace, returning top entry inclusive durations and paginated individual entries. Applies only to custom tracks listed under "# Custom tracks" in the trace summary, not built-in tracks such as Main, Network, or Frames.',
+  annotations: {
+    category: ToolCategory.PERFORMANCE,
+    readOnlyHint: true,
+  },
+  schema: {
+    trackName: zod
+      .string()
+      .min(1)
+      .describe(
+        'Name of the custom track to inspect, as shown in the trace summary.',
+      ),
+    trackGroup: zod
+      .string()
+      .min(1)
+      .optional()
+      .describe(
+        'Optional track group name to disambiguate tracks with the same name.',
+      ),
+    min: zod
+      .number()
+      .optional()
+      .describe(
+        'Optional start time in absolute trace-clock microseconds from Trace bounds.',
+      ),
+    max: zod
+      .number()
+      .optional()
+      .describe(
+        'Optional end time in absolute trace-clock microseconds from Trace bounds.',
+      ),
+    pageSize: zod
+      .number()
+      .int()
+      .min(1)
+      .max(500)
+      .default(50)
+      .describe(
+        'Maximum number of entries to return per page (1-500). Defaults to 50.',
+      ),
+    pageIdx: zod
+      .number()
+      .int()
+      .nonnegative()
+      .default(0)
+      .describe('Zero-based page index of entries to return. Defaults to 0.'),
+  },
+  blockedByDialog: false,
+  concurrency: 'exclusive',
+  verifyFilesSchema: {},
+  handler: async (request, response, context) => {
+    const lastRecording = context.recordedTraces().at(-1);
+    if (!lastRecording) {
+      response.appendResponseLine(
+        'No recorded traces found. Record a performance trace first with performance_start_trace.',
+      );
+      return;
+    }
+
+    response.attachTraceCustomTrack(lastRecording, request.params);
+  },
+}));
+
 async function stopTracingAndAppendOutput(
   page: ContextPage,
   response: Response,

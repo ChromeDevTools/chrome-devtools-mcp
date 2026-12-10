@@ -29,7 +29,11 @@ import type {
   HeapEdgesQueryOptions,
   HeapQueryOptions,
 } from '../processors/HeapSnapshotManager.js';
-import type {InsightName, TraceResult} from '../processors/PerformanceTrace.js';
+import type {
+  CustomTrackQueryOptions,
+  InsightName,
+  TraceResult,
+} from '../processors/PerformanceTrace.js';
 import type {
   Dialog,
   ElementHandle,
@@ -345,6 +349,10 @@ export interface Response {
     trace: TraceResult,
     insightSetId: string,
     insightName: InsightName,
+  ): void;
+  attachTraceCustomTrack(
+    trace: TraceResult,
+    options: CustomTrackQueryOptions,
   ): void;
   setListExtensions(): void;
   attachLighthouseResult(result: LighthouseData): void;
