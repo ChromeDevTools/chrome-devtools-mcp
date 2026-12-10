@@ -68,6 +68,10 @@ template("third_party_bundle") {
     metafile = "$target_gen_dir/$target_name.meta.json"
     bundle_all = true
     platform = "node"
+
+    # Match the ES2023 target used by ts_library and tsconfig.json so newer
+    # syntax from DevTools frontend sources (such as `using`) is lowered.
+    es_target = "es2023"
     deps = [
       ":third_party",
       ":third_party_sources",
