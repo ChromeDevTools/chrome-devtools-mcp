@@ -141,7 +141,7 @@ export const scenario: TestScenario = {
 
 ## Restrictions on JSON schema
 
-- no .nullable(), no .object() types. Enforced by the `@local/enforce-zod-schema` ESLint rule.
+- no .nullable(), no .object() types. Enforced by the `@devtools/enforce-zod-schema` ESLint rule.
 - represent complex object as a short formatted string.
 
 ## Syncing from DevTools Frontend to GitHub

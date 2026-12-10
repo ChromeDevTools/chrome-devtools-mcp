@@ -235,7 +235,7 @@ const mockFilterSchema = {
 };
 
 const mockNetworkSchema = zod
-  // eslint-disable-next-line @local/enforce-zod-schema -- Flat parameters.
+  // eslint-disable-next-line @devtools/enforce-zod-schema -- Flat parameters.
   .object({
     ...mockFilterSchema,
     abort: zod

@@ -745,7 +745,7 @@ const decimalStringSchema = zod
   .regex(/^[+-]?\d+(\.\d+)?$/, 'Expected a number')
   .pipe(zod.coerce.number());
 
-/* eslint-disable @local/enforce-zod-schema */
+/* eslint-disable @devtools/enforce-zod-schema */
 const geolocationSchema = zod.object({
   latitude: decimalStringSchema.pipe(zod.number().min(-90).max(90)),
   longitude: decimalStringSchema.pipe(zod.number().min(-180).max(180)),
@@ -770,7 +770,7 @@ const viewportSchema = zod.object({
   isLandscape: zod.boolean().optional(),
   hasTouch: zod.boolean().optional(),
 });
-/* eslint-enable @local/enforce-zod-schema */
+/* eslint-enable @devtools/enforce-zod-schema */
 
 export function viewportTransform(arg: string | undefined):
   | {

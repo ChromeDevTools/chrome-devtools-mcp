@@ -755,7 +755,7 @@ describe('resultsink-reporter', () => {
       },
     ];
 
-    for await (const _chunk of resultsinkReporter(
+    for await (const chunk of resultsinkReporter(
       toAsyncIterable(events),
       sink,
       {
@@ -771,6 +771,7 @@ describe('resultsink-reporter', () => {
       },
     )) {
       // Drain reporter output.
+      void chunk;
     }
 
     assert.strictEqual(sent.length, 2);

@@ -532,7 +532,7 @@ export const fillForm: PageToolFactory = definePageTool(() => ({
   schema: {
     elements: zod
       .array(
-        /* eslint-disable @local/enforce-zod-schema */
+        /* eslint-disable @devtools/enforce-zod-schema */
         zod
           .object({
             uid: zod.string().describe('The uid of the element to fill out'),
@@ -543,7 +543,7 @@ export const fillForm: PageToolFactory = definePageTool(() => ({
               ),
           })
           .describe('An element to fill out'),
-        /* eslint-enable @local/enforce-zod-schema */
+        /* eslint-enable @devtools/enforce-zod-schema */
       )
       .describe('Elements from snapshot to fill out.'),
     includeSnapshot: includeSnapshotSchema,
