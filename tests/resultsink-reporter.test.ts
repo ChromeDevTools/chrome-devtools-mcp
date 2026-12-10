@@ -594,7 +594,9 @@ describe('resultsink-reporter', () => {
         output,
       );
       assert.strictEqual(
-        output.includes('All failures were expected! Overriding exit code to 0.'),
+        output.includes(
+          'All failures were expected! Overriding exit code to 0.',
+        ),
         false,
         output,
       );

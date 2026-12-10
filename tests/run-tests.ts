@@ -739,8 +739,8 @@ async function main(): Promise<void> {
   );
   const useResultSinkReporter = Boolean(
     process.env['LUCI_CONTEXT'] ||
-      isolatedScriptTestOutput ||
-      activeExpectations,
+    isolatedScriptTestOutput ||
+    activeExpectations,
   );
   const baseReporter: 'spec' | 'dot' =
     process.env['NODE_TEST_REPORTER'] === 'dot'

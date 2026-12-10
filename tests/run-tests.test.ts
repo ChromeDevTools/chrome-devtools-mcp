@@ -621,7 +621,10 @@ describe('run-tests', () => {
       );
 
       assert.strictEqual(exitCode, 0, `${stdout}\n${stderr}`);
-      assert.ok(stdout.includes('[TestExpectations] Expected failure:'), stdout);
+      assert.ok(
+        stdout.includes('[TestExpectations] Expected failure:'),
+        stdout,
+      );
       assert.ok(
         stdout.includes(
           '[TestExpectations] All failures were expected! Overriding exit code to 0.',
