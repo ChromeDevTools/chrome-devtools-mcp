@@ -23,6 +23,7 @@ import {
   formatBytes,
   isScenarioModule,
   parseNonNegativeInteger,
+  resolveMcpServerPath,
 } from './utils.ts';
 
 interface ProfileOptions {
@@ -98,7 +99,7 @@ async function profileScenario(
   scenarioEntry: ScenarioEntry,
   scenarioArgs: ScenarioArgs,
   options: ProfileOptions,
-  rootDir: string,
+  serverPath: string,
 ): Promise<ScenarioResult> {
   const {name: scenarioName, scenario} = scenarioEntry;
   const {outputDir} = scenarioArgs;
@@ -114,15 +115,7 @@ async function profileScenario(
 
   const transport = new StdioClientTransport({
     command: process.execPath,
-    args: [
-      '--inspect=127.0.0.1:0',
-      path.join(
-        rootDir,
-        '../out/Default/gen/for_agents/src/bin/chrome-devtools-mcp.js',
-      ),
-      '--headless',
-      '--isolated',
-    ],
+    args: ['--inspect=127.0.0.1:0', serverPath, '--headless', '--isolated'],
     env,
     stderr: 'pipe',
   });
@@ -263,6 +256,8 @@ async function main(): Promise<void> {
   const {values} = parseArgs({
     options: {
       'output-dir': {type: 'string'},
+      'out-dir': {type: 'string'},
+      'allow-debug': {type: 'boolean', default: false},
       iterations: {type: 'string'},
       'warmup-iterations': {type: 'string'},
       scenario: {type: 'string'},
@@ -288,6 +283,11 @@ async function main(): Promise<void> {
       : undefined;
 
   const rootDir = path.resolve(import.meta.dirname, '../..');
+  const serverPath = resolveMcpServerPath({
+    rootDir,
+    outDir: values['out-dir'],
+    allowDebug: values['allow-debug'],
+  });
   const scenariosDir = path.join(import.meta.dirname, 'scenarios');
   const scenarios = await discoverScenarios(scenariosDir, values.scenario);
 
@@ -343,7 +343,7 @@ async function main(): Promise<void> {
         scenarioEntry,
         scenarioArgs,
         options,
-        rootDir,
+        serverPath,
       );
       results.push(result);
     }

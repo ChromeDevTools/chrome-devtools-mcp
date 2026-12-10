@@ -28,7 +28,7 @@ jobs:
 
       - name: Check out and build DevTools Frontend
         shell: bash
-        run: node mirror/scripts/setup-devtools-frontend.ts
+        run: node mirror/scripts/setup-devtools-frontend.ts --gn-args=is_debug=false --out-dir=out/Release
 
       - name: Install Chrome for Testing
         shell: bash

@@ -4,7 +4,73 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import fs from 'node:fs';
+import path from 'node:path';
+
 import type {ProfileScenario} from './types.ts';
+
+export interface ResolveMcpServerOptions {
+  rootDir: string;
+  outDir?: string;
+  allowDebug?: boolean;
+}
+
+export function isDebugArgsGn(content: string): boolean {
+  let isDebug: boolean | undefined;
+  let isOfficialBuild: boolean | undefined;
+
+  for (const rawLine of content.split(/\r?\n/)) {
+    const line = rawLine.replace(/#.*/, '').trim();
+    if (!line) {
+      continue;
+    }
+    const debugMatch = /^is_debug\s*=\s*(true|false)$/.exec(line);
+    if (debugMatch) {
+      isDebug = debugMatch[1] === 'true';
+      continue;
+    }
+    const officialMatch = /^is_official_build\s*=\s*(true|false)$/.exec(line);
+    if (officialMatch) {
+      isOfficialBuild = officialMatch[1] === 'true';
+    }
+  }
+
+  return isDebug ?? !(isOfficialBuild ?? false);
+}
+
+export function resolveMcpServerPath(options: ResolveMcpServerOptions): string {
+  const outDir = options.outDir
+    ? path.resolve(options.outDir)
+    : path.resolve(options.rootDir, '../out/Release');
+  const serverPath = path.join(
+    outDir,
+    'gen',
+    'for_agents',
+    'src',
+    'bin',
+    'chrome-devtools-mcp.js',
+  );
+
+  if (!fs.existsSync(serverPath)) {
+    throw new Error(
+      `MCP server binary not found at ${serverPath}. Build it first (for example: gn gen out/Release --args="is_debug=false" && autoninja -C out/Release for_agents).`,
+    );
+  }
+
+  if (!options.allowDebug) {
+    const argsGnPath = path.join(outDir, 'args.gn');
+    const argsGnContent = fs.existsSync(argsGnPath)
+      ? fs.readFileSync(argsGnPath, 'utf8')
+      : '';
+    if (isDebugArgsGn(argsGnContent)) {
+      throw new Error(
+        `Refusing to profile a debug build in ${outDir} (expected \`is_debug = false\` in ${argsGnPath}). Configure a release build with \`gn gen out/Release --args="is_debug=false"\` or pass --allow-debug to profile a debug build.`,
+      );
+    }
+  }
+
+  return serverPath;
+}
 
 export function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;

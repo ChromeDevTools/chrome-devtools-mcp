@@ -10,7 +10,7 @@
   "main": "./out/Default/gen/src/index.js",
   "scripts": {
     "build": "autoninja -C ../out/Default for_agents",
-    "build:release": "autoninja -C ../out/Release for_agents",
+    "build:release": "gn gen ../out/Release --args=is_debug=false && autoninja -C ../out/Release for_agents",
     "typecheck": "autoninja -C ../out/Default for_agents",
     "format": "eslint --cache --fix . && prettier --write --cache .",
     "check-format": "eslint --cache . && prettier --check --cache .",
