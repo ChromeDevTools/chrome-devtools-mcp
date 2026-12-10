@@ -2,11 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import("../../../scripts/build/ninja/bundle.gni")
-import("../../../scripts/build/ninja/copy.gni")
 import("../../for_agents.gni")
 
-copy_to_gen("lighthouse_bundle") {
-  sources = [ "lighthouse-devtools-mcp-bundle.js" ]
+copy("lighthouse_bundle") {
+  sources = [ "../../../front_end/third_party/lighthouse/lighthouse-devtools-mcp-bundle.js" ]
+  outputs = [ "$target_gen_dir/{{source_file_part}}" ]
 }
 
 action("issue_descriptions") {
@@ -149,7 +149,7 @@ action("third_party_notices") {
     "../../package.json",
     "../../../LICENSE",
     "../../../front_end/third_party/lighthouse/LICENSE",
-    "LIGHTHOUSE_MCP_BUNDLE_THIRD_PARTY_NOTICES",
+    "../../../front_end/third_party/lighthouse/LIGHTHOUSE_MCP_BUNDLE_THIRD_PARTY_NOTICES",
   ]
   deps = []
   outputs = [

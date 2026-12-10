@@ -49,7 +49,6 @@ export default defineConfig([
     'third_party/**',
     'tests/tools/fixtures/',
     'tests/fixtures/',
-    'src/third_party/lighthouse-devtools-mcp-bundle.js',
   ]),
   {
     name: 'JavaScript files',

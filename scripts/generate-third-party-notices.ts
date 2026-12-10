@@ -363,7 +363,9 @@ function main(): void {
       'Name: lighthouse',
       'License: Apache-2.0',
       '',
-      readText(path.join(devtoolsRoot, 'front_end/third_party/lighthouse/LICENSE')),
+      readText(
+        path.join(devtoolsRoot, 'front_end/third_party/lighthouse/LICENSE'),
+      ),
     ].join('\n'),
   );
   for (const directory of Array.from(devToolsThirdPartyDirs).sort()) {
@@ -372,8 +374,8 @@ function main(): void {
 
   const lighthouseNotices = fs.readFileSync(
     path.join(
-      projectRoot,
-      'src/third_party/LIGHTHOUSE_MCP_BUNDLE_THIRD_PARTY_NOTICES',
+      devtoolsRoot,
+      'front_end/third_party/lighthouse/LIGHTHOUSE_MCP_BUNDLE_THIRD_PARTY_NOTICES',
     ),
     'utf-8',
   );

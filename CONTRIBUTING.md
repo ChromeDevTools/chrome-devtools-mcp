@@ -45,10 +45,9 @@ npm run release:tag
 
 ### How to update the Lighthouse dependency
 
-- Check out the corresponding Lighthouse repository revision to `../lighthouse` relative to `for_agents/`.
-- Run `npm run update-lighthouse` from `for_agents/` (Note: Lighthouse requires `yarn`) to rebuild `src/third_party/lighthouse-devtools-mcp-bundle.js` and `src/third_party/LIGHTHOUSE_MCP_BUNDLE_THIRD_PARTY_NOTICES`.
+- `lighthouse-devtools-mcp-bundle.js` and `LIGHTHOUSE_MCP_BUNDLE_THIRD_PARTY_NOTICES` live in `../front_end/third_party/lighthouse/` and are updated together with Chromium's Lighthouse roll (see `../front_end/third_party/lighthouse/README.chromium`).
 - Update `src/third_party/lighthouse-devtools-mcp-bundle.d.ts` if any vendored Lighthouse types changed (the `lighthouse` npm package is no longer in `package.json`).
-- Commit the updated bundle and notices. If new dependencies are added via the bundle, update the snapshot with `npm run test:update-snapshots -- tests/third_party_notices.test.ts`.
+- If new dependencies are added via the bundle, update the snapshot with `npm run test:update-snapshots -- tests/third_party_notices.test.ts`.
 
 ## Installation
 
