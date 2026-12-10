@@ -18,6 +18,7 @@ import {
   CdpScreenRecording,
   ScreenRecorder,
 } from '../../src/third_party/browser.js';
+import {zod} from '../../src/third_party/index.js';
 import {startScreencast, stopScreencast} from '../../src/tools/screencast.js';
 import {createHandlerMocks} from '../mocks.js';
 import {createTempDir, html, withMcpContext} from '../utils.js';
@@ -192,6 +193,123 @@ describe('screencast', () => {
       assert.ok(tempPath);
       await assert.rejects(fs.access(path.dirname(tempPath)));
       sinon.assert.notCalled(page.setScreenRecorder);
+    });
+
+    it('passes browserWindow: true to puppeteer and queries the browser window size', async () => {
+      const {page, context, response, mockRecording, args} =
+        createScreencastMocks();
+      page.pptrPage.evaluate.resolves({width: 1280, height: 900, dpr: 2});
+
+      const filePath: `${string}.mp4` = `${path.join(
+        os.tmpdir(),
+        'window-recording',
+      )}.mp4`;
+      context.ensureExtension.resolves(filePath);
+
+      await startScreencast(args).handler(
+        {params: {filePath, browserWindow: true}, page},
+        response,
+        context,
+      );
+
+      sinon.assert.calledOnceWithMatch(
+        page.pptrPage.evaluate,
+        sinon.match.func,
+        true,
+      );
+      sinon.assert.calledOnceWithExactly(page.pptrPage.record, {
+        path: filePath,
+        fps: undefined,
+        maxWidth: 2560,
+        maxHeight: 1800,
+        browserWindow: true,
+      });
+      sinon.assert.notCalled(page.pptrPage.screencast);
+      sinon.assert.calledOnceWithExactly(page.setScreenRecorder, {
+        recorder: mockRecording,
+        filePath,
+      });
+    });
+
+    it('does not scale browserWindow dimensions below CSS pixels when dpr is less than 1', async () => {
+      const {page, context, response, args} = createScreencastMocks();
+      page.pptrPage.evaluate.resolves({width: 1280, height: 900, dpr: 0.5});
+
+      const filePath: `${string}.mp4` = `${path.join(
+        os.tmpdir(),
+        'window-recording-zoomed-out',
+      )}.mp4`;
+      context.ensureExtension.resolves(filePath);
+
+      await startScreencast(args).handler(
+        {params: {filePath, browserWindow: true}, page},
+        response,
+        context,
+      );
+
+      sinon.assert.calledOnceWithExactly(page.pptrPage.record, {
+        path: filePath,
+        fps: undefined,
+        maxWidth: 1280,
+        maxHeight: 900,
+        browserWindow: true,
+      });
+    });
+
+    it('omits browserWindow from puppeteer options when browserWindow is false', async () => {
+      const {page, context, response, args} = createScreencastMocks();
+      const filePath: `${string}.mp4` = `${path.join(
+        os.tmpdir(),
+        'page-recording',
+      )}.mp4`;
+      context.ensureExtension.resolves(filePath);
+
+      await startScreencast(args).handler(
+        {params: {filePath, browserWindow: false}, page},
+        response,
+        context,
+      );
+
+      sinon.assert.calledOnceWithMatch(
+        page.pptrPage.evaluate,
+        sinon.match.func,
+        false,
+      );
+      sinon.assert.calledOnceWithExactly(page.pptrPage.record, {
+        path: filePath,
+        fps: undefined,
+        maxWidth: 1600,
+        maxHeight: 1200,
+      });
+    });
+
+    it('propagates Page.startScreenRecording errors other than missing method', async () => {
+      const {page, context, response, args} = createScreencastMocks();
+      context.ensureExtension.callsFake(async filePath => `${filePath}.mp4`);
+      page.pptrPage.record.rejects(
+        new Error(
+          'Protocol error (Page.startScreenRecording): Recording the browser window is not supported for an undocked DevTools window, because the inspected page is in another window.',
+        ),
+      );
+
+      await assert.rejects(
+        startScreencast(args).handler(
+          {params: {browserWindow: true}, page},
+          response,
+          context,
+        ),
+        /Recording the browser window is not supported for an undocked DevTools window/,
+      );
+
+      const tempPath = page.pptrPage.record.firstCall.args[0]?.path;
+      assert.ok(tempPath);
+      await assert.rejects(fs.access(path.dirname(tempPath)));
+      sinon.assert.notCalled(page.setScreenRecorder);
+    });
+
+    it('exposes browserWindow in the schema by default', () => {
+      const {args} = createScreencastMocks();
+      assert.ok('browserWindow' in startScreencast(args).schema);
     });
 
     describe('with --experimental-screencast', () => {
@@ -406,6 +524,16 @@ describe('screencast', () => {
           ffmpegPath: undefined,
           fps: 10,
         });
+      });
+
+      it('omits browserWindow from the schema', () => {
+        const {schema} = startScreencast(legacyArgs);
+
+        assert.strictEqual('browserWindow' in schema, false);
+        assert.strictEqual(
+          zod.object(schema).strict().safeParse({browserWindow: true}).success,
+          false,
+        );
       });
     });
   });

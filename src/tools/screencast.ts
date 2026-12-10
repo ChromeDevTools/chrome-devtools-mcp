@@ -54,26 +54,37 @@ function getLegacyExtension(filePath: string): SupportedVideoExtension {
 }
 
 /**
- * Returns the size of the page viewport in device pixels.
+ * Returns the size of the capture area in device pixels.
  */
-async function getPagePixelSize(
+const getCapturePixelSize = async (
   pptrPage: Page,
-): Promise<{maxWidth: number; maxHeight: number}> {
-  const {width, height, dpr} = await pptrPage.evaluate(() => ({
-    width: window.innerWidth,
-    height: window.innerHeight,
-    dpr: window.devicePixelRatio,
-  }));
+  browserWindow: boolean,
+): Promise<{maxWidth: number; maxHeight: number}> => {
+  const {width, height, dpr} = await pptrPage.evaluate(
+    (useWindowSize: boolean) => ({
+      width: useWindowSize
+        ? window.outerWidth || window.innerWidth
+        : window.innerWidth,
+      height: useWindowSize
+        ? window.outerHeight || window.innerHeight
+        : window.innerHeight,
+      dpr: window.devicePixelRatio,
+    }),
+    browserWindow,
+  );
+  const scale = browserWindow ? Math.max(1, dpr) : dpr;
   return {
-    maxWidth: Math.max(1, Math.round(width * dpr)),
-    maxHeight: Math.max(1, Math.round(height * dpr)),
+    maxWidth: Math.max(1, Math.round(width * scale)),
+    maxHeight: Math.max(1, Math.round(height * scale)),
   };
-}
+};
 
 export const startScreencast: PageToolFactory = definePageTool(
   (args: ParsedArguments) => ({
     name: 'screencast_start',
-    description: `Starts recording a screencast (video) of the target page.`,
+    description: args?.experimentalScreencast
+      ? 'Starts recording a screencast (video) of the target page.'
+      : 'Starts recording a screencast (video) of the target page, or of its browser window when browserWindow is true.',
     annotations: {
       category: ToolCategory.DEBUGGING,
       readOnlyHint: false,
@@ -87,6 +98,16 @@ export const startScreencast: PageToolFactory = definePageTool(
             ? `Output file path (${supportedExtensions.join(',')} are supported). Uses mkdtemp to generate a unique path if not provided.`
             : 'Output file path (.mp4). Uses mkdtemp to generate a unique path if not provided.',
         ),
+      ...(!args?.experimentalScreencast
+        ? {
+            browserWindow: zod
+              .boolean()
+              .optional()
+              .describe(
+                'Set to true to record the browser window that shows the target page instead of only the page viewport, including browser UI and docked DevTools. Shows the active tab of the window. Requires Chrome 159 or later; older versions ignore this parameter and record only the page. Not supported in chrome-headless-shell or for undocked DevTools windows. Defaults to false.',
+              ),
+          }
+        : {}),
     },
     blockedByDialog: false,
     concurrency: 'exclusive',
@@ -94,6 +115,8 @@ export const startScreencast: PageToolFactory = definePageTool(
       filePath: true,
     },
     handler: async (request, response, context) => {
+      const useLegacy = Boolean(args?.experimentalScreencast);
+
       const page = request.page;
       if (page.getScreenRecorder() !== null) {
         response.appendResponseLine(
@@ -107,7 +130,6 @@ export const startScreencast: PageToolFactory = definePageTool(
 
       // The built-in Chrome recorder (page.record) always produces mp4. The
       // legacy ffmpeg recorder (page.screencast) also supports WebM.
-      const useLegacy = Boolean(args?.experimentalScreencast);
       const extension = useLegacy ? getLegacyExtension(filePath) : '.mp4';
       const resolvedPath = await context.ensureExtension(filePath, extension);
 
@@ -122,14 +144,20 @@ export const startScreencast: PageToolFactory = definePageTool(
             fps: args?.screencastFps,
           });
         } else {
+          const browserWindow = Boolean(request.params.browserWindow);
           // Without explicit limits Chrome downscales frames to a small default
-          // size. Record at the actual device pixel size of the page instead.
-          const {maxWidth, maxHeight} = await getPagePixelSize(page.pptrPage);
+          // size. Record at the actual device pixel size of the capture area
+          // instead.
+          const {maxWidth, maxHeight} = await getCapturePixelSize(
+            page.pptrPage,
+            browserWindow,
+          );
           recorder = await page.pptrPage.record({
             path: resolvedPath,
             fps: args?.screencastFps,
             maxWidth,
             maxHeight,
+            ...(browserWindow ? {browserWindow: true} : {}),
           });
         }
       } catch (err) {
@@ -152,7 +180,10 @@ export const startScreencast: PageToolFactory = definePageTool(
               'Install ffmpeg (https://ffmpeg.org/) and ensure it is available in your PATH.',
           );
         }
-        if (message.includes('Page.startScreenRecording')) {
+        if (
+          message.includes('Page.startScreenRecording') &&
+          message.includes("wasn't found")
+        ) {
           throw new Error(
             'The connected Chrome does not support screen recording. Update Chrome to a newer version.',
           );

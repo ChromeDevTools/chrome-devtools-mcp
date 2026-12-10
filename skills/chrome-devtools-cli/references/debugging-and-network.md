@@ -46,6 +46,7 @@ chrome-devtools take_screenshot 1 --uid "id" --filePath "s.png" # Take a screens
 chrome-devtools take_snapshot 1 # Take a text snapshot of the page from the a11y tree
 chrome-devtools take_snapshot 1 --verbose true --filePath "s.txt" # Take a verbose snapshot and save to file
 chrome-devtools screencast_start 1 --filePath "screen.mp4" # Starts an mp4 screencast recording on page 1
+chrome-devtools screencast_start 1 --browserWindow true --filePath "window.mp4" # Records the browser window (including UI and docked DevTools)
 chrome-devtools screencast_stop 1 # Stops the active screencast on page 1
 ```
 

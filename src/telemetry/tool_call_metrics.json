@@ -557,6 +557,10 @@
       {
         "name": "page_id",
         "argType": "number"
+      },
+      {
+        "name": "browser_window",
+        "argType": "boolean"
       }
     ]
   },

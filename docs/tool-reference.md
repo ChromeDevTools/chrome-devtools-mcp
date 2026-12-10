@@ -519,11 +519,12 @@ Results are paginated (10 entries per page by default); use pageIdx to page thro
 
 ### `screencast_start`
 
-**Description:** Starts recording a screencast (video) of the target page.
+**Description:** Starts recording a screencast (video) of the target page, or of its browser window when browserWindow is true.
 
 **Parameters:**
 
 - **pageId** (number) **(required)**: Targets a specific page by ID.
+- **browserWindow** (boolean) _(optional)_: Set to true to record the browser window that shows the target page instead of only the page viewport, including browser UI and docked DevTools. Shows the active tab of the window. Requires Chrome 159 or later; older versions ignore this parameter and record only the page. Not supported in chrome-headless-shell or for undocked DevTools windows. Defaults to false.
 - **filePath** (string) _(optional)_: Output file path (.mp4). Uses mkdtemp to generate a unique path if not provided.
 
 ---
