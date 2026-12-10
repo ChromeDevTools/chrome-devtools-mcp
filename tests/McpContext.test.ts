@@ -23,9 +23,9 @@ import {TaskRunner} from '../src/utils/TaskRunner.js';
 import {TextSnapshot} from '../src/TextSnapshot.js';
 import {
   type Browser,
+  CdpScreenRecording,
   type HTTPResponse,
   Locator,
-  ScreenRecorder,
   type Target,
   TargetType,
 } from '../src/third_party/browser.js';
@@ -2137,7 +2137,7 @@ describe('McpContext', () => {
     it('stops and clears the screencast recording', async () => {
       const context = await createMockContext();
       const page = context.getSelectedMcpPage();
-      const recorder = sinon.createStubInstance(ScreenRecorder);
+      const recorder = sinon.createStubInstance(CdpScreenRecording);
       recorder.stop.resolves();
       page.setScreenRecorder({recorder, filePath: '/tmp/video.mp4'});
 
@@ -2150,8 +2150,8 @@ describe('McpContext', () => {
     it('clears the screencast recording when stopping fails', async () => {
       const context = await createMockContext();
       const page = context.getSelectedMcpPage();
-      const recorder = sinon.createStubInstance(ScreenRecorder);
-      recorder.stop.rejects(new Error('ffmpeg error'));
+      const recorder = sinon.createStubInstance(CdpScreenRecording);
+      recorder.stop.rejects(new Error('recorder error'));
       page.setScreenRecorder({recorder, filePath: '/tmp/video.mp4'});
 
       await context.releaseScreencasts();

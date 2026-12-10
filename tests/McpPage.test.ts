@@ -16,10 +16,10 @@ import {LogpointManager} from '../src/LogpointManager.js';
 import {McpPage, replaceHtmlElementsWithUids} from '../src/McpPage.js';
 import type {JSONSchema7Definition} from '../src/third_party/index.js';
 import {
+  CdpScreenRecording,
   DevTools,
   Frame,
   Locator,
-  ScreenRecorder,
 } from '../src/third_party/browser.js';
 import {TextSnapshot} from '../src/TextSnapshot.js';
 import type {TextSnapshotNode} from '../src/types.js';
@@ -559,7 +559,7 @@ describe('McpPage', () => {
         config: createMockServerConfig(),
         locatorClass: Locator,
       });
-      const recorder = sinon.createStubInstance(ScreenRecorder);
+      const recorder = sinon.createStubInstance(CdpScreenRecording);
       recorder.stop.resolves();
       mcpPage.setScreenRecorder({recorder, filePath: '/tmp/video.mp4'});
 

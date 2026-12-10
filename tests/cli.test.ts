@@ -70,7 +70,6 @@ describe('cli args parsing', () => {
     experimentalToonFormat: false,
     experimentalIncludeAllPages: false,
     experimentalInteropTools: false,
-    experimentalScreencast: false,
     memoryDebugging: false,
     experimentalStructuredContent: false,
     pageIdRouting: true,
@@ -431,7 +430,7 @@ describe('cli args parsing', () => {
     }
   });
 
-  it('parses screencast fps without requiring experimental screencast', async () => {
+  it('parses screencast fps', async () => {
     const args = parseConfig(['--screencast-fps=5']);
     assert.deepStrictEqual(args, {
       ...defaultArgs,

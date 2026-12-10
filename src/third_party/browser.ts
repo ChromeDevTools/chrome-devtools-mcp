@@ -26,7 +26,6 @@ export {
   CDPSession,
   CDPSessionEvent,
   Connection,
-  ScreenRecorder,
   Target,
   TargetType,
   TimeoutError,

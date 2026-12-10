@@ -38,7 +38,6 @@ import type {
   InstallPWAOptions,
   LaunchPWAOptions,
   PWAState,
-  ScreenRecorder,
   ScreenRecording,
   UninstallPWAOptions,
   Viewport,
@@ -371,7 +370,7 @@ export type SupportedExtensions =
  * Only add methods used by tools/*.
  */
 export interface ScreenRecorderData {
-  recorder: ScreenRecorder | ScreenRecording;
+  recorder: ScreenRecording;
   filePath: string;
 }
 
