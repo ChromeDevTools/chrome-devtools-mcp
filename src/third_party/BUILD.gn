@@ -68,12 +68,14 @@ template("third_party_bundle") {
     bundle_all = true
     platform = "node"
 
-    # Match the ES2023 target used by ts_library and tsconfig.json so newer
-    # syntax from DevTools frontend sources (such as `using`) is lowered.
-    es_target = "es2023"
+    # esbuild uses the options and the ES2023 target of the tsc type check of
+    # ":third_party". It thus lowers newer syntax from the DevTools frontend
+    # sources (such as `using`), which Node 20 and 22 cannot parse.
+    tsconfig = "$target_gen_dir/third_party-tsconfig.json"
     deps = [
       ":third_party",
       ":third_party_sources",
+      ":third_party_tsconfig",
     ]
     forward_variables_from(invoker,
                            [
