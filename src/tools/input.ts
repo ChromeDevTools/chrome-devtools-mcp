@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import {loadBrowser, zod} from '../third_party/index.js';
 import type {ElementHandle, KeyInput} from '../third_party/browser.js';
+import {loadBrowser, zod} from '../third_party/index.js';
 import type {TextSnapshotNode} from '../types.js';
 import {parseKey, throwIfInvalidKey} from '../utils/keyboard.js';
 import {logger} from '../utils/logger.js';

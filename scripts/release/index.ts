@@ -5,7 +5,6 @@
 import path from 'node:path';
 import process from 'node:process';
 import {parseArgs, type ParseArgsOptionsConfig} from 'node:util';
-
 import {z} from 'zod';
 
 import {runRelease} from './release.ts';

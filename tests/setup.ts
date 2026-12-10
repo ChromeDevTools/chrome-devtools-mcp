@@ -6,7 +6,6 @@
 
 import path from 'node:path';
 import {afterEach, it} from 'node:test';
-
 import sinon from 'sinon';
 
 // This module runs for every test file, so it must not import src code. Test

@@ -5,7 +5,6 @@
  */
 
 import {describe, it} from 'node:test';
-
 import sinon from 'sinon';
 
 import {

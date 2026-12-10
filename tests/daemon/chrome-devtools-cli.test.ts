@@ -6,13 +6,13 @@
 
 import assert from 'node:assert';
 import {describe, it} from 'node:test';
-
 import sinon from 'sinon';
 
 import {runCli} from '../../src/daemon/chrome-devtools-cli.js';
 import type {DaemonStatusResult} from '../../src/daemon/types.js';
 import type {CallToolResult} from '../../src/third_party/index.js';
 import {VERSION} from '../../src/version.js';
+
 import {createCliMocks} from './cli-mocks.js';
 
 const SESSION_ID = 'aabbccdd-1122-3344-5566-77889900aabb';

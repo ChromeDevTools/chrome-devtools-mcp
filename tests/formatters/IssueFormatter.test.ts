@@ -6,7 +6,6 @@
 
 import assert from 'node:assert';
 import {describe, it, beforeEach} from 'node:test';
-
 import sinon from 'sinon';
 
 import {ISSUE_UTILS} from '../../src/devtools/issueDescriptions.js';

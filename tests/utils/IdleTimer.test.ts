@@ -6,7 +6,6 @@
 
 import assert from 'node:assert';
 import {describe, it} from 'node:test';
-
 import sinon from 'sinon';
 
 import {MAX_SET_TIMEOUT_MS} from '../../src/utils/duration.js';

@@ -7,7 +7,6 @@
 import assert from 'node:assert';
 import crypto from 'node:crypto';
 import {describe, it, beforeEach} from 'node:test';
-
 import sinon from 'sinon';
 
 import {OsType, type LogRequest} from '../../../src/telemetry/types.js';
@@ -320,13 +319,10 @@ describe('ClearcutSender', () => {
     sender.enqueueEvent({
       tool_invocation: {tool_name: 'initial', success: true, latency_ms: 100},
     });
-    let resolveRequest: (value: Response) => void;
+    const {promise: requestPromise, resolve: resolveRequest} =
+      Promise.withResolvers<Response>();
 
-    fetchStub.onFirstCall().returns(
-      new Promise<Response>(resolve => {
-        resolveRequest = resolve;
-      }),
-    );
+    fetchStub.onFirstCall().returns(requestPromise);
 
     clock.tick(FLUSH_INTERVAL_MS);
 
@@ -342,7 +338,7 @@ describe('ClearcutSender', () => {
 
     assert.strictEqual(sender.bufferSizeForTesting, 1000);
 
-    resolveRequest!(new Response(JSON.stringify({}), {status: 200}));
+    resolveRequest(new Response(JSON.stringify({}), {status: 200}));
 
     assert.strictEqual(sender.bufferSizeForTesting, 1000);
 
@@ -359,18 +355,15 @@ describe('ClearcutSender', () => {
       },
     });
 
-    let resolveFirstRequest: (value: Response) => void;
-    fetchStub.onFirstCall().returns(
-      new Promise<Response>(resolve => {
-        resolveFirstRequest = resolve;
-      }),
-    );
+    const {promise: firstRequestPromise, resolve: resolveFirstRequest} =
+      Promise.withResolvers<Response>();
+    fetchStub.onFirstCall().returns(firstRequestPromise);
 
     clock.tick(FLUSH_INTERVAL_MS);
 
     const shutdownPromise = sender.sendShutdownEvent();
 
-    resolveFirstRequest!(new Response(JSON.stringify({}), {status: 200}));
+    resolveFirstRequest(new Response(JSON.stringify({}), {status: 200}));
     await shutdownPromise;
 
     sinon.assert.callCount(fetchStub, 2);

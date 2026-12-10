@@ -8,10 +8,9 @@
 
 import process from 'node:process';
 
+import {runCli} from '../daemon/chrome-devtools-cli.js';
 import {hideBin} from '../third_party/cli.js';
 import {checkForUpdates} from '../utils/check-for-updates.js';
-
-import {runCli} from '../daemon/chrome-devtools-cli.js';
 
 process.title = 'chrome-devtools';
 

@@ -5,13 +5,13 @@
  */
 
 import type {ParsedArguments} from '../config/mcp-options.js';
-import {zod} from '../third_party/index.js';
 import type {
   BoundingBox,
   ElementHandle,
   Page,
   ScreenshotClip,
 } from '../third_party/browser.js';
+import {zod} from '../third_party/index.js';
 
 import {ToolCategory} from './categories.js';
 import {definePageTool, type PageToolFactory} from './ToolDefinition.js';

@@ -4,9 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import fs from 'node:fs';
-
 import type {StdioClientTransport} from '@modelcontextprotocol/client/stdio';
+import fs from 'node:fs';
 
 import {isObject} from './utils.ts';
 

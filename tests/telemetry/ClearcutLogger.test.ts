@@ -7,7 +7,6 @@
 import assert from 'node:assert';
 import crypto from 'node:crypto';
 import {describe, it, afterEach, beforeEach} from 'node:test';
-
 import sinon from 'sinon';
 
 import {DAEMON_CLIENT_NAME} from '../../src/daemon/utils.js';

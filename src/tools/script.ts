@@ -7,8 +7,8 @@
 import {pathToFileURL} from 'node:url';
 
 import type {ParsedArguments} from '../config/mcp-options.js';
-import {zod} from '../third_party/index.js';
 import type {Frame, JSHandle, Page, WebWorker} from '../third_party/browser.js';
+import {zod} from '../third_party/index.js';
 import {raceWithSignal} from '../utils/raceWithSignal.js';
 
 import {ToolCategory} from './categories.js';

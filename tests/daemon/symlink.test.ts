@@ -13,7 +13,6 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import {describe, it, afterEach, beforeEach} from 'node:test';
-
 import sinon from 'sinon';
 
 import {sendCommand, startDaemon} from '../../src/daemon/client.js';

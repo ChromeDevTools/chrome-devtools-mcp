@@ -7,10 +7,10 @@
 import zlib from 'node:zlib';
 
 import type {ParsedArguments} from '../config/mcp-options.js';
-import {loadBrowser, zod} from '../third_party/index.js';
-import type {InsightName, TraceResult} from '../processors/PerformanceTrace.js';
-import {logger} from '../utils/logger.js';
 import {NetworkOverridesFormatter} from '../formatters/NetworkOverridesFormatter.js';
+import type {InsightName, TraceResult} from '../processors/PerformanceTrace.js';
+import {loadBrowser, zod} from '../third_party/index.js';
+import {logger} from '../utils/logger.js';
 
 import {ToolCategory} from './categories.js';
 import {

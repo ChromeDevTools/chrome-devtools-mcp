@@ -6,7 +6,6 @@
 
 import assert from 'node:assert';
 import {beforeEach, describe, it} from 'node:test';
-
 import sinon from 'sinon';
 
 import {DevToolsCommentBridge} from '../../src/devtools/DevToolsCommentBridge.js';

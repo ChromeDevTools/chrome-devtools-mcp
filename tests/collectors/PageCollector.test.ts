@@ -6,7 +6,6 @@
 
 import assert from 'node:assert';
 import {beforeEach, describe, it} from 'node:test';
-
 import sinon from 'sinon';
 
 import {
@@ -22,7 +21,6 @@ import {
   createRemoteException,
   type Protocol,
 } from '../../src/third_party/browser.js';
-
 import {
   createMockCDPSession,
   createMockCdpJSHandle,

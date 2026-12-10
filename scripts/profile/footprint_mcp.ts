@@ -13,6 +13,8 @@
  * tree has no telemetry watchdog: it starts on the first tool call.
  */
 
+import {Client} from '@modelcontextprotocol/client';
+import {StdioClientTransport} from '@modelcontextprotocol/client/stdio';
 import {execFile} from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -20,9 +22,6 @@ import type {AddressInfo} from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import {parseArgs, promisify} from 'node:util';
-
-import {Client} from '@modelcontextprotocol/client';
-import {StdioClientTransport} from '@modelcontextprotocol/client/stdio';
 
 import {
   formatBytes,

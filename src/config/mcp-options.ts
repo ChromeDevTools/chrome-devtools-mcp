@@ -4,12 +4,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import {DEFAULT_MAX_NAVIGATION_SAVED} from '../collectors/constants.js';
-import type {YargsOptions} from '../third_party/index.js';
-import {parseDurationMs} from '../utils/duration.js';
 import os from 'node:os';
 import path from 'node:path';
 
+import {DEFAULT_MAX_NAVIGATION_SAVED} from '../collectors/constants.js';
+import type {YargsOptions} from '../third_party/index.js';
+import {parseDurationMs} from '../utils/duration.js';
+
+import {getBrowserOptions, type BrowserArguments} from './browser-options.js';
 import {
   getCategoryOptions,
   getCategoryOptionsForViaCli,
@@ -17,7 +19,6 @@ import {
   type McpOption,
   type McpOptionsFor,
 } from './category-options.js';
-import {getBrowserOptions, type BrowserArguments} from './browser-options.js';
 import {
   puppeteerOptions,
   type PuppeteerArguments,

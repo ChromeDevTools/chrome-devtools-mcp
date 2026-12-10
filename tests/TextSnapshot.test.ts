@@ -6,7 +6,6 @@
 
 import assert from 'node:assert';
 import {afterEach, describe, it} from 'node:test';
-
 import sinon from 'sinon';
 
 import {TextSnapshot} from '../src/TextSnapshot.js';

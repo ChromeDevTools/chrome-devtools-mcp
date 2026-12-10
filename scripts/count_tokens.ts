@@ -4,10 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import {GoogleGenAI} from '@google/genai';
 import {readFileSync} from 'node:fs';
 import {parseArgs} from 'node:util';
-
-import {GoogleGenAI} from '@google/genai';
 
 // Keep v1beta so preview and -latest models passed via --model work on v3.
 const ai = new GoogleGenAI({

@@ -5,7 +5,6 @@
  */
 
 import {zod} from '../third_party/index.js';
-
 import type {CD4ACommentThread, CD4ARevealTarget} from '../types.js';
 
 import {ToolCategory} from './categories.js';

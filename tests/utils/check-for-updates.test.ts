@@ -10,7 +10,6 @@ import type {Stats} from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import {afterEach, beforeEach, describe, it} from 'node:test';
-
 import sinon from 'sinon';
 
 import {

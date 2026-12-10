@@ -5,6 +5,7 @@
  */
 
 import {describe, it} from 'node:test';
+
 import {
   type ContainerQuery,
   CssFormatter,

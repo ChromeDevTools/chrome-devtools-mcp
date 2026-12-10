@@ -6,8 +6,8 @@
 
 import sinon from 'sinon';
 
-import type {RunCliOptions} from '../../src/daemon/chrome-devtools-cli.js';
 import {ConfigLocator} from '../../src/config/ConfigLocator.js';
+import type {RunCliOptions} from '../../src/daemon/chrome-devtools-cli.js';
 import type {
   handleResponse,
   sendCommand,

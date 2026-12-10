@@ -11,7 +11,6 @@ import http from 'node:http';
 import path from 'node:path';
 import {afterEach, beforeEach, describe, it} from 'node:test';
 import type {TestEvent} from 'node:test/reporters';
-
 import sinon from 'sinon';
 
 import type * as ResultsDb from '../../test/conductor/resultsdb.js';

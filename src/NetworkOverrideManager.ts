@@ -6,17 +6,16 @@
 
 import path from 'node:path';
 
-import {URLPattern} from './third_party/cli.js';
 import type {ReadonlyServerConfig} from './config/ServerConfig.js';
+import type {HTTPRequest, Page, ResourceType} from './third_party/browser.js';
+import {URLPattern} from './third_party/cli.js';
+import {Mutex} from './third_party/index.js';
+import {logger, redactUrlForLogging} from './utils/logger.js';
 import {
   fetchWithValidatedRedirects,
   getRedirectHeaders,
   validateNetworkUrl,
 } from './utils/network.js';
-
-import type {HTTPRequest, Page, ResourceType} from './third_party/browser.js';
-import {Mutex} from './third_party/index.js';
-import {logger, redactUrlForLogging} from './utils/logger.js';
 import {getFilterableResourceType} from './utils/resourceType.js';
 
 interface BaseNetworkOverride {

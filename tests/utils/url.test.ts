@@ -7,7 +7,6 @@
 import assert from 'node:assert';
 import os from 'node:os';
 import {describe, it} from 'node:test';
-
 import sinon from 'sinon';
 
 import {

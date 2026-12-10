@@ -6,7 +6,6 @@
 
 import assert from 'node:assert';
 import {describe, it} from 'node:test';
-
 import sinon from 'sinon';
 
 import {UncaughtError} from '../src/collectors/PageCollector.js';
@@ -14,15 +13,16 @@ import type {ReadonlyServerConfig} from '../src/config/ServerConfig.js';
 import type {TargetUniverse} from '../src/devtools/DevtoolsUtils.js';
 import {LogpointManager} from '../src/LogpointManager.js';
 import {McpPage, replaceHtmlElementsWithUids} from '../src/McpPage.js';
-import type {JSONSchema7Definition} from '../src/third_party/index.js';
+import {TextSnapshot} from '../src/TextSnapshot.js';
 import {
   CdpScreenRecording,
   DevTools,
   Frame,
   Locator,
 } from '../src/third_party/browser.js';
-import {TextSnapshot} from '../src/TextSnapshot.js';
+import type {JSONSchema7Definition} from '../src/third_party/index.js';
 import type {TextSnapshotNode} from '../src/types.js';
+
 import {
   createMockCDPSession,
   createMockDialog,
@@ -1395,7 +1395,10 @@ describe('McpPage', () => {
 
         await page.evaluate(() => {
           setTimeout(() => {
-            document.getElementById('saved')!.style.display = 'block';
+            const el = document.getElementById('saved');
+            if (el) {
+              el.style.display = 'block';
+            }
           }, 250);
         });
         const element = await mcpPage.waitForTextOnPage(

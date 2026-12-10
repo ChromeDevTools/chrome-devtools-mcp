@@ -8,7 +8,6 @@ import assert from 'node:assert';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {describe, it, afterEach, beforeEach} from 'node:test';
-
 import sinon from 'sinon';
 
 import {ClearcutLogger} from '../../src/telemetry/ClearcutLogger.js';

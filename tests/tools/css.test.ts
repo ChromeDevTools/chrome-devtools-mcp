@@ -6,11 +6,10 @@
 
 import assert from 'node:assert';
 import {describe, it} from 'node:test';
-
 import sinon from 'sinon';
 
-import {zod} from '../../src/third_party/index.js';
 import {DevTools} from '../../src/third_party/browser.js';
+import {zod} from '../../src/third_party/index.js';
 import {getCssStyles} from '../../src/tools/css.js';
 import {createHandlerMocks} from '../mocks.js';
 

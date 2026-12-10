@@ -6,7 +6,6 @@
 
 import assert from 'node:assert';
 import {describe, it, after, before} from 'node:test';
-
 import sinon from 'sinon';
 
 import {
@@ -17,8 +16,8 @@ import {
   HeapSnapshot,
   HeapSnapshotManager,
 } from '../../src/processors/HeapSnapshotManager.js';
-import {TaskRunner} from '../../src/utils/TaskRunner.js';
 import {DevTools} from '../../src/third_party/browser.js';
+import {TaskRunner} from '../../src/utils/TaskRunner.js';
 
 describe('HeapSnapshotManager', () => {
   it('rejects when a file without .heapsnapshot or .heaptimeline extension is passed', async () => {

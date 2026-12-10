@@ -9,6 +9,7 @@ import process from 'node:process';
 
 import {DAEMON_CLIENT_NAME} from '../daemon/utils.js';
 import type {zod, ShapeOutput} from '../third_party/index.js';
+import type {DevToolsData} from '../tools/ToolDefinition.js';
 import {logger} from '../utils/logger.js';
 
 import type {ErrorCode} from './errors.js';
@@ -35,7 +36,6 @@ import {
   sendToClearcut,
 } from './watchdog/ClearcutSender.js';
 import {WatchdogClient} from './WatchdogClient.js';
-import type {DevToolsData} from '../tools/ToolDefinition.js';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 

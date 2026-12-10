@@ -10,7 +10,6 @@ import os from 'node:os';
 import path from 'node:path';
 import {finished} from 'node:stream/promises';
 import {describe, it} from 'node:test';
-
 import sinon from 'sinon';
 
 import {BrowserManager} from '../src/BrowserManager.js';

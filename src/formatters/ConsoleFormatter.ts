@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import {UncaughtError} from '../collectors/PageCollector.js';
 import {
   createStackTraceForConsoleMessage,
   type FormattableAsyncFragment,
@@ -14,7 +15,6 @@ import {
   type TargetUniverse,
   SymbolizedError,
 } from '../devtools/DevtoolsUtils.js';
-import {UncaughtError} from '../collectors/PageCollector.js';
 import * as DevTools from '../third_party/browser.js';
 import type {ConsoleMessage, Protocol} from '../third_party/browser.js';
 

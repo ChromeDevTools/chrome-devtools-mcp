@@ -6,6 +6,7 @@
 
 import {DevTools} from '../third_party/browser.js';
 import {logger} from '../utils/logger.js';
+
 import {parseTraceEventsFromBuffer} from './ChunkedTraceParser.js';
 
 /**

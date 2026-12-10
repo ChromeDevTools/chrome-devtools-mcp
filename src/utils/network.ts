@@ -5,6 +5,7 @@
  */
 
 import {URLPattern} from '../third_party/cli.js';
+
 import {redactUrlForLogging} from './logger.js';
 
 interface UrlAccessPolicy {

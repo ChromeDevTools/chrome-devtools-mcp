@@ -10,14 +10,13 @@ import os from 'node:os';
 import path from 'node:path';
 import {describe, it} from 'node:test';
 import {pathToFileURL} from 'node:url';
-
 import sinon from 'sinon';
 
 import type {McpContext} from '../src/McpContext.js';
 import {HeapSnapshotManager} from '../src/processors/HeapSnapshotManager.js';
-import {TaskRunner} from '../src/utils/TaskRunner.js';
 import {resolveCanonicalPath} from '../src/utils/files.js';
 import {escapeForLog} from '../src/utils/logger.js';
+import {TaskRunner} from '../src/utils/TaskRunner.js';
 
 import {createMockPuppeteerBrowser, createMockServerConfig} from './mocks.js';
 import {

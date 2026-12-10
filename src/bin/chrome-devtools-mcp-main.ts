@@ -9,18 +9,17 @@ import '../utils/polyfill.js';
 import process from 'node:process';
 
 import {BrowserManager} from '../BrowserManager.js';
+import {ConfigParser} from '../config/ConfigParser.js';
+import {mcpOptions} from '../config/mcp-options.js';
 import {McpServer} from '../index.js';
 import {ClearcutLogger} from '../telemetry/ClearcutLogger.js';
 import {computeFlagUsage} from '../telemetry/flagUtils.js';
 import {StdioServerTransport} from '../third_party/index.js';
 import {checkForUpdates} from '../utils/check-for-updates.js';
 import {logDisclaimers} from '../utils/disclaimers.js';
-import {logger, saveLogsToFile} from '../utils/logger.js';
 import {setupUnhandledRejectionHandler} from '../utils/errorHandling.js';
+import {logger, saveLogsToFile} from '../utils/logger.js';
 import {VERSION} from '../version.js';
-
-import {mcpOptions} from '../config/mcp-options.js';
-import {ConfigParser} from '../config/ConfigParser.js';
 
 await checkForUpdates(
   'Run `npm install chrome-devtools-mcp@latest` to update.',

@@ -26,7 +26,6 @@ import './setupDevTools.js';
 
 import {ChildProcess} from 'node:child_process';
 import {PassThrough} from 'node:stream';
-
 import sinon from 'sinon';
 
 import type {ParsedArguments} from '../src/config/mcp-options.js';
@@ -36,7 +35,6 @@ import {McpContext} from '../src/McpContext.js';
 import {McpPage} from '../src/McpPage.js';
 import {McpResponse} from '../src/McpResponse.js';
 import {McpWorker, type WorkerType} from '../src/McpWorker.js';
-import {TaskRunner, type TaskQueue} from '../src/utils/TaskRunner.js';
 import type {
   DuplicateStringGroup,
   HeapSnapshotAggregate,
@@ -47,7 +45,6 @@ import type {
   HeapSnapshotDiff,
   HeapSnapshotDiffObject,
 } from '../src/processors/HeapSnapshotManager.js';
-import type {Result, RunnerResult} from '../src/third_party/index.js';
 import {
   Accessibility,
   CdpBrowser,
@@ -85,6 +82,8 @@ import {
   type Realm,
   type SerializedAXNode,
 } from '../src/third_party/browser.js';
+import type {Result, RunnerResult} from '../src/third_party/index.js';
+import {TaskRunner, type TaskQueue} from '../src/utils/TaskRunner.js';
 
 export type MockPuppeteerPage = sinon.SinonStubbedInstance<Page> & {
   webmcp: sinon.SinonStubbedInstance<WebMCP>;
@@ -391,6 +390,7 @@ export class MockTarget extends Target {
   override close(): Promise<void> {
     throw new Error('Not implemented');
   }
+  // eslint-disable-next-line @devtools/no-underscored-properties -- Matches Puppeteer Target._getTargetInfo.
   _getTargetInfo(): Protocol.Target.TargetInfo {
     throw new Error('Not implemented');
   }

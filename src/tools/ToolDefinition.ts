@@ -6,6 +6,21 @@
 
 import {categoryToFlagName} from '../config/category-options.js';
 import type {ParsedArguments} from '../config/mcp-options.js';
+import type {DevToolsCommentBridge} from '../devtools/DevToolsCommentBridge.js';
+import type {
+  CssFormatterOptions,
+  ElementCssStyles,
+} from '../formatters/CssFormatter.js';
+import type {
+  ContextFilterOptions,
+  HeapSnapshotFormatOptions,
+} from '../formatters/HeapSnapshotFormatter.js';
+import type {McpWorker} from '../McpWorker.js';
+import type {
+  NetworkOverride,
+  NetworkMockFilter,
+  NetworkMockInput,
+} from '../NetworkOverrideManager.js';
 import type {
   HeapSnapshotAggregateData,
   HeapSnapshotDiff,
@@ -14,22 +29,7 @@ import type {
   HeapEdgesQueryOptions,
   HeapQueryOptions,
 } from '../processors/HeapSnapshotManager.js';
-import type {Logpoint, LogpointOptions} from '../utils/logpoint.js';
-import type {DevToolsCommentBridge} from '../devtools/DevToolsCommentBridge.js';
-import type {
-  CssFormatterOptions,
-  ElementCssStyles,
-} from '../formatters/CssFormatter.js';
-import type {
-  NetworkOverride,
-  NetworkMockFilter,
-  NetworkMockInput,
-} from '../NetworkOverrideManager.js';
-import type {
-  ContextFilterOptions,
-  HeapSnapshotFormatOptions,
-} from '../formatters/HeapSnapshotFormatter.js';
-import {zod, type Flags, type RunnerResult} from '../third_party/index.js';
+import type {InsightName, TraceResult} from '../processors/PerformanceTrace.js';
 import type {
   Dialog,
   ElementHandle,
@@ -46,7 +46,7 @@ import type {
   Page,
   WebMCPTool,
 } from '../third_party/browser.js';
-import type {InsightName, TraceResult} from '../processors/PerformanceTrace.js';
+import {zod, type Flags, type RunnerResult} from '../third_party/index.js';
 import type {
   TextSnapshotNode,
   GeolocationOptions,
@@ -56,7 +56,7 @@ import type {
   PrefersContrast,
   PrefersReducedMotion,
 } from '../types.js';
-import type {McpWorker} from '../McpWorker.js';
+import type {Logpoint, LogpointOptions} from '../utils/logpoint.js';
 import type {
   WaitForEventsResult,
   DialogAction,

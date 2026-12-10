@@ -4,7 +4,6 @@
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
-
 import semver from 'semver';
 
 import {generateChangelogSection, insertChangelogEntry} from './changelog.ts';

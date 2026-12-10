@@ -7,11 +7,10 @@
 import assert from 'node:assert';
 import fs from 'node:fs/promises';
 import {describe, it} from 'node:test';
-
 import sinon from 'sinon';
 
-import type {NetworkOverride} from '../../src/NetworkOverrideManager.js';
 import {NetworkOverridesFormatter} from '../../src/formatters/NetworkOverridesFormatter.js';
+import type {NetworkOverride} from '../../src/NetworkOverrideManager.js';
 import {
   mockNetwork,
   removeNetworkMock,

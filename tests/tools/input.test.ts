@@ -6,13 +6,12 @@
 
 import assert from 'node:assert';
 import {describe, it} from 'node:test';
-
 import sinon from 'sinon';
 
 import {McpResponse} from '../../src/McpResponse.js';
 import {TextSnapshot} from '../../src/TextSnapshot.js';
-import {zod} from '../../src/third_party/index.js';
 import {TimeoutError} from '../../src/third_party/browser.js';
+import {zod} from '../../src/third_party/index.js';
 import {
   click,
   hover,
@@ -740,7 +739,7 @@ describe('input', () => {
         );
         assert.ok(response.includeSnapshot);
         const selectedValue = await page.evaluate(
-          () => document.querySelector('select')!.value,
+          () => document.querySelector('select')?.value,
         );
         assert.strictEqual(selectedValue, 'v2');
       });
@@ -812,7 +811,7 @@ describe('input', () => {
           'Successfully filled out the element',
         );
         const selectedValue = await page.evaluate(
-          () => document.querySelector('select')!.value,
+          () => document.querySelector('select')?.value,
         );
         assert.strictEqual(selectedValue, '');
       });

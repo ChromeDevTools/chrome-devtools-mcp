@@ -6,7 +6,6 @@
 
 import assert from 'node:assert';
 import {describe, it} from 'node:test';
-
 import sinon from 'sinon';
 
 import type {McpContext} from '../../src/McpContext.js';

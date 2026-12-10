@@ -8,7 +8,6 @@ import assert from 'node:assert';
 import os from 'node:os';
 import process from 'node:process';
 import {afterEach, beforeEach, describe, it, mock} from 'node:test';
-
 import sinon from 'sinon';
 
 import {

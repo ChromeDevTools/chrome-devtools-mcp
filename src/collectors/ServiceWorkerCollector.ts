@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import {disposeConsoleMessageArgs, UncaughtError} from './PageCollector.js';
+import type {McpWorker} from '../McpWorker.js';
 import type {
   ConsoleMessage,
   WebWorker,
@@ -13,13 +13,14 @@ import type {
   HTTPRequest,
   RemoteException,
 } from '../third_party/browser.js';
-import type {McpWorker} from '../McpWorker.js';
 import {
   createIdGenerator,
   stableIdSymbol,
   type WithSymbolId,
 } from '../utils/id.js';
 import {logger} from '../utils/logger.js';
+
+import {disposeConsoleMessageArgs, UncaughtError} from './PageCollector.js';
 
 const CHROME_EXTENSION_PREFIX = 'chrome-extension://';
 

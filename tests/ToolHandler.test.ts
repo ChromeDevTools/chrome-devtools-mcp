@@ -10,7 +10,6 @@ import {getEventListeners} from 'node:events';
 import path from 'node:path';
 import {afterEach, describe, it} from 'node:test';
 import {pathToFileURL} from 'node:url';
-
 import sinon from 'sinon';
 
 import {ConfigLocator} from '../src/config/ConfigLocator.js';
@@ -32,6 +31,9 @@ import {TOOL_CALL_TIMEOUT_MS, ToolHandler} from '../src/ToolHandler.js';
 import {ToolCategory} from '../src/tools/categories.js';
 import {emulate} from '../src/tools/emulation.js';
 import {pressKey, typeText} from '../src/tools/input.js';
+import {mockNetwork} from '../src/tools/network.js';
+import {selectPage} from '../src/tools/pages.js';
+import {evaluateScript} from '../src/tools/script.js';
 import {
   defineBrowserlessTool,
   definePageTool,
@@ -43,11 +45,9 @@ import {
   type ToolDefinition,
   type ToolConcurrency,
 } from '../src/tools/ToolDefinition.js';
-import {evaluateScript} from '../src/tools/script.js';
-import {mockNetwork} from '../src/tools/network.js';
-import {selectPage} from '../src/tools/pages.js';
 import {createTools} from '../src/tools/tools.js';
 import {TaskRunner, type TaskQueue} from '../src/utils/TaskRunner.js';
+
 import {createMockMcpContext, createMockMcpPage} from './mocks.js';
 import {getMockBrowser, settle, withMcpContext} from './utils.js';
 

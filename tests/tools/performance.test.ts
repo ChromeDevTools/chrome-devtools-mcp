@@ -7,20 +7,19 @@
 import assert from 'node:assert';
 import {describe, it, beforeEach} from 'node:test';
 import zlib from 'node:zlib';
-
 import sinon from 'sinon';
 
-import {
-  analyzeInsight,
-  startTrace,
-  stopTrace,
-} from '../../src/tools/performance.js';
 import {
   parseRawTraceBuffer,
   type TraceResult,
   traceResultIsSuccess,
 } from '../../src/processors/PerformanceTrace.js';
 import {DevTools} from '../../src/third_party/browser.js';
+import {
+  analyzeInsight,
+  startTrace,
+  stopTrace,
+} from '../../src/tools/performance.js';
 import {createHandlerMocks} from '../mocks.js';
 import {loadTraceAsBuffer} from '../trace-processing/fixtures/load.js';
 import {withMcpContext} from '../utils.js';

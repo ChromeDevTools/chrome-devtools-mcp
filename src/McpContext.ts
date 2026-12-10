@@ -10,7 +10,13 @@ import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {isDeepStrictEqual} from 'node:util';
 
+import type {UncaughtError} from './collectors/PageCollector.js';
+import {ServiceWorkerCollector} from './collectors/ServiceWorkerCollector.js';
+import type {ParsedArguments} from './config/mcp-options.js';
+import type {ReadonlyServerConfig} from './config/ServerConfig.js';
 import {overrideDevToolsGlobals} from './devtools/DevtoolsUtils.js';
+import {McpPage} from './McpPage.js';
+import {McpWorker} from './McpWorker.js';
 import type {
   HeapSnapshotManager,
   HeapSnapshotAggregateData,
@@ -20,10 +26,7 @@ import type {
   HeapEdgesQueryOptions,
   HeapQueryOptions,
 } from './processors/HeapSnapshotManager.js';
-import {McpPage} from './McpPage.js';
-import type {UncaughtError} from './collectors/PageCollector.js';
-import {ServiceWorkerCollector} from './collectors/ServiceWorkerCollector.js';
-import {Mutex, type Root} from './third_party/index.js';
+import type {TraceResult} from './processors/PerformanceTrace.js';
 import {
   Locator,
   type Browser,
@@ -42,8 +45,7 @@ import {
   type Extension,
   type DevTools,
 } from './third_party/browser.js';
-import type {ParsedArguments} from './config/mcp-options.js';
-import type {ReadonlyServerConfig} from './config/ServerConfig.js';
+import {Mutex, type Root} from './third_party/index.js';
 import {ToolCategory} from './tools/categories.js';
 import {
   CLOSE_PAGE_ERROR,
@@ -54,9 +56,7 @@ import {
   type DevToolsData,
   type SupportedExtensions,
 } from './tools/ToolDefinition.js';
-import type {TraceResult} from './processors/PerformanceTrace.js';
 import type {Logger} from './types.js';
-import {McpWorker} from './McpWorker.js';
 import {
   fileUrlToPathWithPosixFallback,
   getTempFilePath,

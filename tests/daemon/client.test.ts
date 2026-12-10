@@ -12,7 +12,6 @@ import fs, {existsSync, mkdirSync, rmSync, writeFileSync} from 'node:fs';
 import net from 'node:net';
 import {dirname} from 'node:path';
 import {describe, it, afterEach, beforeEach} from 'node:test';
-
 import sinon from 'sinon';
 
 import {

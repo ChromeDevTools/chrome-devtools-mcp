@@ -8,7 +8,6 @@ import assert from 'node:assert';
 import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {after, describe, it} from 'node:test';
-
 import sinon from 'sinon';
 
 import type {ParsedArguments} from '../src/config/mcp-options.js';
@@ -16,10 +15,13 @@ import type {TargetUniverse} from '../src/devtools/DevtoolsUtils.js';
 import {ConsoleFormatter} from '../src/formatters/ConsoleFormatter.js';
 import type {McpContext} from '../src/McpContext.js';
 import {McpResponse} from '../src/McpResponse.js';
+import {
+  parseRawTraceBuffer,
+  traceResultIsSuccess,
+  type InsightName,
+} from '../src/processors/PerformanceTrace.js';
 import {TextSnapshot} from '../src/TextSnapshot.js';
 import {DevTools} from '../src/third_party/browser.js';
-import type {TextSnapshotNode} from '../src/types.js';
-import {parseByteSizeRange} from '../src/utils/bytes.js';
 import {
   closePage,
   listPages,
@@ -27,14 +29,9 @@ import {
   newPage,
   selectPage,
 } from '../src/tools/pages.js';
-import {
-  parseRawTraceBuffer,
-  traceResultIsSuccess,
-  type InsightName,
-} from '../src/processors/PerformanceTrace.js';
+import type {TextSnapshotNode} from '../src/types.js';
+import {parseByteSizeRange} from '../src/utils/bytes.js';
 
-import {serverHooks} from './server.js';
-import {loadTraceAsBuffer} from './trace-processing/fixtures/load.js';
 import {
   createHandlerMocks,
   createMockConsoleMessage,
@@ -65,6 +62,8 @@ import {
   createMockWebMCPTool,
   type MockMcpPage,
 } from './mocks.js';
+import {serverHooks} from './server.js';
+import {loadTraceAsBuffer} from './trace-processing/fixtures/load.js';
 import {
   createTempDir,
   getImageContent,

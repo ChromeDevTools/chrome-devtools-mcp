@@ -13,6 +13,7 @@ import type {
   Frame,
 } from '../third_party/browser.js';
 import type {PredefinedNetworkConditions} from '../third_party/index.js';
+
 import {logger} from './logger.js';
 
 export type DialogAction = 'accept' | 'dismiss' | string;

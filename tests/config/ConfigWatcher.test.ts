@@ -7,7 +7,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {describe, it} from 'node:test';
-
 import sinon from 'sinon';
 
 import {ConfigWatcher} from '../../src/config/ConfigWatcher.js';

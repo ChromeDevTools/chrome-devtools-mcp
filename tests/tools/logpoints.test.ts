@@ -6,11 +6,10 @@
 
 import assert from 'node:assert';
 import {describe, it} from 'node:test';
-
 import sinon from 'sinon';
 
-import {type Logpoint, LogpointError} from '../../src/utils/logpoint.js';
 import {setLogpoints} from '../../src/tools/logpoints.js';
+import {type Logpoint, LogpointError} from '../../src/utils/logpoint.js';
 import {createHandlerMocks} from '../mocks.js';
 
 const BOUND_LOGPOINT: Logpoint = {

@@ -4,12 +4,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import {pathToFileURL} from 'node:url';
+import {isDeepStrictEqual} from 'node:util';
+
+import {categoryToFlagName} from './config/category-options.js';
 import type {ParsedArguments} from './config/mcp-options.js';
 import type {ReadonlyServerConfig} from './config/ServerConfig.js';
 import type {McpContext} from './McpContext.js';
 import type {McpPage} from './McpPage.js';
 import type {McpResponse, DataFormat} from './McpResponse.js';
 import {ClearcutLogger} from './telemetry/ClearcutLogger.js';
+import type {Browser} from './third_party/browser.js';
 import {
   DisposableStack,
   ProtocolError,
@@ -17,9 +22,7 @@ import {
   zod,
   type CallToolResult,
 } from './third_party/index.js';
-import type {Browser} from './third_party/browser.js';
 import {labels} from './tools/categories.js';
-import {categoryToFlagName} from './config/category-options.js';
 import {
   isAvailableInMode,
   isBrowserlessTool,
@@ -38,8 +41,6 @@ import {logger} from './utils/logger.js';
 import {raceWithSignal} from './utils/raceWithSignal.js';
 import {raceWithTimeout} from './utils/raceWithTimeout.js';
 import type {TaskQueue} from './utils/TaskRunner.js';
-import {pathToFileURL} from 'node:url';
-import {isDeepStrictEqual} from 'node:util';
 import {isLocalBrowserEndpoint} from './utils/url.js';
 
 /**

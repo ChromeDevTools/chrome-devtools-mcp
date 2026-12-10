@@ -6,6 +6,7 @@
 
 import os from 'node:os';
 import process from 'node:process';
+
 import {logger} from './logger.js';
 
 type PermissionErrorCode = 'EPERM' | 'EACCES';

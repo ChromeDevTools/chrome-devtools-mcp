@@ -7,7 +7,6 @@
 import assert from 'node:assert';
 import type {IncomingMessage, ServerResponse} from 'node:http';
 import {describe, it} from 'node:test';
-
 import ts from 'typescript';
 
 import {validateExpression} from '../src/LogpointManager.js';
@@ -18,6 +17,7 @@ import {
   type LogpointOptions,
   parseLogpoint,
 } from '../src/utils/logpoint.js';
+
 import {serverHooks} from './server.js';
 import {html, waitExecutionFor, withMcpContext} from './utils.js';
 

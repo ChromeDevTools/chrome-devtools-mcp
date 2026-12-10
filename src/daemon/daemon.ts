@@ -14,9 +14,8 @@ import path from 'node:path';
 import process from 'node:process';
 
 import {BrowserManager} from '../BrowserManager.js';
-import {mcpOptions} from '../config/mcp-options.js';
-
 import {ConfigParser} from '../config/ConfigParser.js';
+import {mcpOptions} from '../config/mcp-options.js';
 import {McpServer} from '../index.js';
 import {ClearcutLogger} from '../telemetry/ClearcutLogger.js';
 import {computeFlagUsage} from '../telemetry/flagUtils.js';

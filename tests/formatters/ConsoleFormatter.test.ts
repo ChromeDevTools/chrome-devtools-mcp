@@ -6,12 +6,11 @@
 
 import assert from 'node:assert';
 import {describe, it} from 'node:test';
-
 import sinon from 'sinon';
 
+import {UncaughtError} from '../../src/collectors/PageCollector.js';
 import {SymbolizedError} from '../../src/devtools/DevtoolsUtils.js';
 import {ConsoleFormatter} from '../../src/formatters/ConsoleFormatter.js';
-import {UncaughtError} from '../../src/collectors/PageCollector.js';
 import type {
   ConsoleMessage,
   Protocol,

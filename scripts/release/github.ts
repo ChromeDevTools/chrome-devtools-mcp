@@ -3,7 +3,6 @@
 // found in the LICENSE file.
 
 import {execFileSync} from 'node:child_process';
-
 import {z} from 'zod';
 
 import {GITHUB_REPO} from './changelog.ts';
