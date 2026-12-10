@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "Test Tab Discard Extension",
+  "version": "1.0",
+  "permissions": ["tabs"],
+  "background": {
+    "service_worker": "sw.js"
+  }
+}

@@ -47,6 +47,7 @@ for_agents_test_module("root_tests") {
     "browser.test.ts",
     "cli-imports.test.ts",
     "cli.test.ts",
+    "discarded_tabs.test.ts",
     "index.test.ts",
     "network_blocking.test.ts",
     "network_overrides.test.ts",
