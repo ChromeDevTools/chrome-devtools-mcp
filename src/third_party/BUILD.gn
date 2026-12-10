@@ -45,6 +45,8 @@ for_agents_module("third_party") {
   ]
 
   ts_deps = [
+    "../../../front_end/core/common",
+    "../../../front_end/core/platform",
     "../../../front_end/core/root:bundle",
     "../../../front_end/entrypoints/formatter_worker:worker_entrypoint",
     "../../../front_end/entrypoints/heap_snapshot_worker:worker_entrypoint",
