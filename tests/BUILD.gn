@@ -67,6 +67,8 @@ for_agents_test_module("root_tests") {
     "../src/collectors",
     "../src/collectors:constants",
     "../src/config",
+    "../src/config:cli_commands",
+    "../src/config:cli_options",
     "../src/devtools",
     "../src/formatters",
     "../src/processors",

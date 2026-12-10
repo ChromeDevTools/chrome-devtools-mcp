@@ -86,6 +86,8 @@ group("all") {
     "collectors",
     "collectors:constants",
     "config",
+    "config:cli_commands",
+    "config:cli_options",
     "daemon",
     "daemon:utils",
     "devtools",

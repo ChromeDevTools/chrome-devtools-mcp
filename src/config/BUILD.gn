@@ -11,8 +11,6 @@ for_agents_module("config") {
     "ServerConfig.ts",
     "browser-options.ts",
     "category-options.ts",
-    "cli-commands.ts",
-    "cli-options.ts",
     "mcp-options.ts",
     "puppeteer-options.ts",
     "tool-options.ts",
@@ -24,4 +22,50 @@ for_agents_module("config") {
     "../tools:categories",
     "../utils",
   ]
+}
+
+action("generate_cli_options") {
+  script = "//third_party/node/node.py"
+  _script = "../../scripts/generate-cli.ts"
+  _src_gen_dir = get_label_info("..", "target_gen_dir")
+
+  # `ts_library` emits JS in `*_checked` (via `data_deps`, not `public_deps`),
+  # so depend directly on the `*_checked` targets for all runtime imports
+  # (direct and transitive) to ensure build ordering and incremental rebuilds.
+  deps = [
+    ":config_checked",
+    "..:types_checked",
+    "../collectors:constants_checked",
+    "../formatters:base_checked",
+    "../formatters:formatters_checked",
+    "../third_party:third_party_cli_bundle",
+    "../third_party:third_party_index_bundle",
+    "../tools:categories_checked",
+    "../tools:definition_checked",
+    "../tools:tools_checked",
+    "../tools/slim:slim_checked",
+    "../utils:utils_checked",
+  ]
+  inputs = [ _script ]
+  outputs = [ "$target_gen_dir/cli-options.ts" ]
+
+  args = [
+    rebase_path(_script, root_build_dir),
+    "--src-gen-dir",
+    rebase_path(_src_gen_dir, root_build_dir),
+    "--output",
+    rebase_path(outputs[0], root_build_dir),
+  ]
+}
+
+for_agents_module("cli_options") {
+  rootdir = target_gen_dir
+  sources = [ "$target_gen_dir/cli-options.ts" ]
+  deps = [ ":generate_cli_options" ]
+}
+
+for_agents_module("cli_commands") {
+  sources = [ "cli-commands.ts" ]
+
+  ts_deps = [ ":cli_options" ]
 }

@@ -17,6 +17,8 @@ for_agents_module("daemon") {
     "..:mcp_lib",
     "..:types",
     "../config",
+    "../config:cli_commands",
+    "../config:cli_options",
     "../telemetry",
     "../third_party",
     "../utils",
