@@ -582,7 +582,8 @@ describe('performance', () => {
     });
 
     it('does not fetch CrUX data if performanceCrux is false', async () => {
-      const rawData = loadTraceAsBuffer('basic-trace.json.gz');
+      // Needs a trace with insight sets so the field-data line is rendered.
+      const rawData = loadTraceAsBuffer('web-dev-with-commit.json.gz');
       await withMcpContext(
         async (response, context, args) => {
           context.getSelectedMcpPage().setIsRunningPerformanceTrace(true);
@@ -604,6 +605,21 @@ describe('performance', () => {
             cruxCall,
             undefined,
             'CrUX fetch should not have been called',
+          );
+
+          const result = await response.handle(context);
+          const fullOutput = result.content
+            .map(c => (c.type === 'text' ? c.text : ''))
+            .join('\n');
+          assert.ok(
+            fullOutput.includes(
+              'Metrics (field / real users): n/a – field data not fetched',
+            ),
+            'Summary should say field data was not fetched',
+          );
+          assert.ok(
+            !fullOutput.includes('no data for this page in CrUX'),
+            'Summary should not claim CrUX has no data',
           );
         },
         {performanceCrux: false},
