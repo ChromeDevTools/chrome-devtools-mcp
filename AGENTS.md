@@ -58,7 +58,7 @@ and `git cl` commands **from the `devtools-frontend` repository root**.
 ## TypeScript & Design Rules
 
 - Use the Chromium BSD-3-Clause copyright header with the current year (2026) on
-  all new source files (existing files may keep their legacy Apache-2.0 header).
+  all source files.
 - Do not use `any`, `as` type casts, `!` non-null assertions, or
   `@ts-ignore` / `@ts-nocheck` / `@ts-expect-error`.
 - Prefer `for..of` over `forEach`.
