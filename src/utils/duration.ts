@@ -1,8 +1,6 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
 
 // Node's `setTimeout` (2 ** 31 - 1 ms) fires immediately for longer delays.
 export const MAX_SET_TIMEOUT_MS = 2_147_483_647;

@@ -1,8 +1,8 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- *
  * Eval scenario: user asks to fix issues with their webpage (no URL given).
  * When no URL is provided, the model should pick the current frontend and run
  * and inspect it. Verifies the MCP server is invoked and the model opens the

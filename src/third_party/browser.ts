@@ -1,8 +1,6 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
 
 // The heavy bundle with Puppeteer, @puppeteer/browsers and the DevTools
 // frontend. Only code that runs once a tool call needs a browser or DevTools
