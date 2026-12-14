@@ -47,7 +47,7 @@
   ],
   "repository": "ChromeDevTools/chrome-devtools-mcp",
   "author": "Google LLC",
-  "license": "Apache-2.0",
+  "license": "BSD-3-Clause",
   "bugs": {
     "url": "https://issues.chromium.org/issues?q=componentid:2369434"
   },
