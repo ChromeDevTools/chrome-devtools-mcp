@@ -78,8 +78,9 @@ export interface McpContextOptions {
   // Creates the context queue and the page queues.
   taskRunner: TaskRunner;
   // Returns the browser to use. Called by ensureBrowser(), so the browser
-  // connection is only established once a tool needs it.
-  getBrowser: () => Promise<Browser>;
+  // connection is only established once a tool needs it. The deadline, when
+  // provided, is a performance.now() timestamp.
+  getBrowser: (deadline?: number) => Promise<Browser>;
 }
 
 interface OptionGate {
@@ -389,8 +390,8 @@ export class McpContext implements Context, BrowserlessContext {
    * changed since the last call (e.g. after a reconnect), all
    * browser-dependent state is rebuilt for the new browser.
    */
-  async ensureBrowser(): Promise<Browser> {
-    const browser = await this.#options.getBrowser();
+  async ensureBrowser(deadline?: number): Promise<Browser> {
+    const browser = await this.#options.getBrowser(deadline);
     if (browser === this.#browser && this.#browserReady) {
       // Joins a still pending initialization instead of handing out
       // half-initialized state.

@@ -4,6 +4,8 @@
 
 import type {McpOptionsFor} from './category-options.js';
 
+export const BROWSER_CONNECTION_TIMEOUT_MS = 60_000;
+
 export interface BrowserArguments {
   autoConnect: boolean;
   browserUrl?: string;

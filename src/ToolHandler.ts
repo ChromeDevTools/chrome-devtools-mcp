@@ -5,6 +5,7 @@
 import {pathToFileURL} from 'node:url';
 import {isDeepStrictEqual} from 'node:util';
 
+import {BROWSER_CONNECTION_TIMEOUT_MS as TOOL_CALL_TIMEOUT_MS} from './config/browser-options.js';
 import {categoryToFlagName} from './config/category-options.js';
 import type {ParsedArguments} from './config/mcp-options.js';
 import type {ReadonlyServerConfig} from './config/ServerConfig.js';
@@ -54,7 +55,7 @@ import {isLocalBrowserEndpoint} from './utils/url.js';
  * WebSocket keep-alive configured in BrowserManager#connect(), which rejects
  * the in-flight CDP calls and fires `disconnected`.
  */
-export const TOOL_CALL_TIMEOUT_MS = 60_000;
+export {TOOL_CALL_TIMEOUT_MS};
 
 class ToolCallTimeoutError extends Error {}
 
@@ -394,14 +395,11 @@ export class ToolHandler {
       pageUrl: string | undefined,
     ) => void,
   ): ReturnType<McpResponse['handle']> {
-    // ensureBrowser() has no cancellation mechanism, so this timeout only
-    // stops us from waiting — the attempt itself keeps running abandoned.
-    // abandonPendingBrowserAttemptOnTimeout() tells BrowserManager to
-    // discard that attempt if it succeeds later instead of handing it to a
-    // subsequent caller — see BrowserManager#abandonPendingAttempt()'s doc
-    // comment for the full mechanism.
-    const browser = await raceWithTimeout(context.ensureBrowser(), {
-      timeoutMs: TOOL_CALL_TIMEOUT_MS,
+    // The manager uses the same deadline for the opening WebSocket handshake.
+    // If other initialization work outlives it, discard the abandoned attempt.
+    const deadline = performance.now() + TOOL_CALL_TIMEOUT_MS;
+    const browser = await raceWithTimeout(context.ensureBrowser(deadline), {
+      timeoutMs: Math.ceil(deadline - performance.now()),
       createError: () => this.#connectionTimeoutError(),
       signal,
       onTimeout: () => this.abandonPendingBrowserAttemptOnTimeout(),

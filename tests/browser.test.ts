@@ -3,9 +3,12 @@
 // found in the LICENSE file.
 
 import assert from 'node:assert';
+import {once} from 'node:events';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import type {Duplex} from 'node:stream';
 import {finished} from 'node:stream/promises';
 import {describe, it} from 'node:test';
 import sinon from 'sinon';
@@ -13,6 +16,7 @@ import sinon from 'sinon';
 import {BrowserManager} from '../src/BrowserManager.js';
 import {puppeteer, type Browser} from '../src/third_party/browser.js';
 import {flushLogs, saveLogsToFile} from '../src/utils/logger.js';
+import {raceWithSignal} from '../src/utils/raceWithSignal.js';
 
 import {
   createMockChildProcess,
@@ -270,6 +274,66 @@ describe('browser', () => {
       const transient = (code = 'ECONNREFUSED') =>
         Object.assign(new Error(`connect ${code} 127.0.0.1:9222`), {code});
 
+      it('rejects the handshake when endpoint discovery exhausts the deadline', async () => {
+        const now = sinon.stub(performance, 'now').returns(0);
+        sinon.stub(globalThis, 'fetch').callsFake(async () => {
+          now.returns(1_000);
+          return Response.json({
+            webSocketDebuggerUrl: 'ws://127.0.0.1:9222/devtools/browser/test',
+          });
+        });
+        const manager = new BrowserManager(
+          createMockServerConfig({browserUrl: 'http://127.0.0.1:9222'}),
+        );
+
+        await assert.rejects(manager.ensureBrowser(1_000), error => {
+          assert.ok(error instanceof Error && error.cause instanceof Error);
+          assert.strictEqual(
+            error.cause.message,
+            'Browser connection timed out before starting the WebSocket handshake.',
+          );
+          return true;
+        });
+      });
+
+      it('skips backoff when the delay would reach the deadline', async () => {
+        const clock = sinon.useFakeTimers({
+          toFake: ['setTimeout', 'clearTimeout', 'performance'],
+        });
+        const failure = transient();
+        const connect = sinon.stub(puppeteer, 'connect').rejects(failure);
+        const manager = new BrowserManager(
+          createMockServerConfig({browserUrl: 'http://127.0.0.1:9222'}),
+        );
+
+        const rejection = assert.rejects(manager.ensureBrowser(250), {
+          cause: failure,
+        });
+        await clock.tickAsync(0);
+        assert.strictEqual(clock.countTimers(), 0);
+        await rejection;
+        sinon.assert.calledOnce(connect);
+      });
+
+      it('skips endpoint discovery when backoff wakes up after the deadline', async () => {
+        const clock = sinon.useFakeTimers({
+          toFake: ['setTimeout', 'clearTimeout'],
+        });
+        const now = sinon.stub(performance, 'now').returns(0);
+        const fetch = sinon.stub(globalThis, 'fetch').rejects(transient());
+        const manager = new BrowserManager(
+          createMockServerConfig({browserUrl: 'http://127.0.0.1:9222'}),
+        );
+
+        const rejection = assert.rejects(manager.ensureBrowser(300));
+        await clock.tickAsync(0);
+        assert.strictEqual(clock.countTimers(), 1);
+        now.returns(301);
+        await clock.tickAsync(250);
+        await rejection;
+        sinon.assert.calledOnce(fetch);
+      });
+
       it('retries a --browserUrl fetch failure and then succeeds', async () => {
         const clock = sinon.useFakeTimers({
           toFake: ['setTimeout', 'clearTimeout'],
@@ -434,6 +498,71 @@ describe('browser', () => {
         await rejection;
         sinon.assert.calledOnce(connectStub);
       });
+    });
+
+    it('closes an unanswered autoConnect handshake at the deadline and opens a new one on the next call', async () => {
+      using userDataDir = createTempDir('auto-connect-deadline-');
+      await using endpoint = http.createServer();
+      const sockets = new Set<Duplex>();
+      const firstSocketClosed = Promise.withResolvers<void>();
+      const signal = AbortSignal.timeout(10_000);
+      let upgrades = 0;
+      async function expectHandshakeError(
+        connection: Promise<Browser>,
+        message: string,
+      ): Promise<void> {
+        await assert.rejects(raceWithSignal(connection, signal), error => {
+          assert.ok(error instanceof Error);
+          const cause: unknown = error.cause;
+          assert.ok(cause && typeof cause === 'object' && 'message' in cause);
+          assert.strictEqual(cause.message, message);
+          return true;
+        });
+      }
+      endpoint.on('upgrade', (_request, socket) => {
+        sockets.add(socket);
+        socket.once('close', () => sockets.delete(socket));
+        if (++upgrades === 1) {
+          // Leave the upgrade unanswered, as if the consent prompt is open.
+          socket.once('end', () => socket.end());
+          socket.once('close', firstSocketClosed.resolve);
+          socket.resume();
+          return;
+        }
+        socket.end('HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n');
+      });
+
+      try {
+        endpoint.listen(0, '127.0.0.1');
+        await once(endpoint, 'listening', {signal});
+        const address = endpoint.address();
+        assert.ok(address && typeof address === 'object');
+        await fs.promises.writeFile(
+          path.join(userDataDir.path, 'DevToolsActivePort'),
+          `${address.port}\n/devtools/browser/test`,
+        );
+        const manager = new BrowserManager(
+          createMockServerConfig({
+            autoConnect: true,
+            userDataDir: userDataDir.path,
+          }),
+        );
+
+        await expectHandshakeError(
+          manager.ensureBrowser(performance.now() + 1_000),
+          'Opening handshake has timed out',
+        );
+        await raceWithSignal(firstSocketClosed.promise, signal);
+        await expectHandshakeError(
+          manager.ensureBrowser(),
+          'Unexpected server response: 403',
+        );
+        assert.strictEqual(upgrades, 2);
+      } finally {
+        for (const socket of sockets) {
+          socket.destroy();
+        }
+      }
     });
 
     it('enables WebSocket keep-alive and passes wsHeaders when connecting', async () => {

@@ -2770,6 +2770,7 @@ describe('ToolHandler', () => {
     );
 
     const clock = sinon.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
+    sinon.stub(performance, 'now').returns(1_000);
     try {
       const resultPromise = toolHandler.handle({});
       await clock.tickAsync(TOOL_CALL_TIMEOUT_MS);
@@ -2779,6 +2780,10 @@ describe('ToolHandler', () => {
       assert.match(
         result.content[0].type === 'text' ? result.content[0].text : '',
         /timed out/,
+      );
+      sinon.assert.calledOnceWithExactly(
+        mockContext.ensureBrowser,
+        1_000 + TOOL_CALL_TIMEOUT_MS,
       );
       sinon.assert.calledOnce(abandonPendingBrowserAttemptSpy);
     } finally {
