@@ -20,7 +20,7 @@ import {
   type TraceResult,
 } from '../src/processors/PerformanceTrace.js';
 import {TextSnapshot} from '../src/TextSnapshot.js';
-import {DevTools} from '../src/third_party/browser.js';
+import {DevTools, TargetType} from '../src/third_party/browser.js';
 import {
   closePage,
   listPages,
@@ -165,6 +165,121 @@ describe('McpResponse', () => {
         },
       ],
     });
+  });
+
+  it('renders [unloaded] and unloaded: true only for unloaded tabs', async () => {
+    const loadedTarget = createMockPuppeteerTarget({
+      type: TargetType.TAB,
+      url: 'https://example.com/loaded',
+      title: 'Loaded',
+    });
+    const unloadedTarget = createMockPuppeteerTarget({
+      type: TargetType.TAB,
+      url: 'https://example.com/unloaded',
+      title: 'Unloaded',
+      isUnloaded: true,
+    });
+    const loadedPage = createMockMcpPage({id: 1, target: loadedTarget});
+    loadedPage.url.returns('https://example.com/loaded');
+    loadedPage.getTitle.returns('Loaded');
+    const unloadedPage = createMockMcpPage({id: 2, target: unloadedTarget});
+    unloadedPage.url.returns('https://example.com/unloaded');
+    unloadedPage.getTitle.returns('Unloaded');
+
+    const context = createMockMcpContext({selectedPage: loadedPage});
+    context.getPages.returns([loadedPage, unloadedPage]);
+    context.isPageSelected.callsFake(p => p === loadedPage);
+    const response = new McpResponse(createMockServerConfig());
+    response.setIncludePages(true);
+
+    const result = await response.handle(context);
+    const text = getTextContent(result.content[0]);
+
+    assert.ok(
+      text.includes('1: Loaded (https://example.com/loaded) [selected]'),
+      text,
+    );
+    assert.ok(
+      !text.includes(
+        '1: Loaded (https://example.com/loaded) [selected] [unloaded]',
+      ),
+      text,
+    );
+    assert.ok(
+      text.includes('2: Unloaded (https://example.com/unloaded) [unloaded]'),
+      text,
+    );
+    assert.deepStrictEqual(result.structuredContent, {
+      pages: [
+        {
+          id: 1,
+          url: 'https://example.com/loaded',
+          title: 'Loaded',
+          selected: true,
+        },
+        {
+          id: 2,
+          url: 'https://example.com/unloaded',
+          title: 'Unloaded',
+          selected: false,
+          unloaded: true,
+        },
+      ],
+    });
+  });
+
+  it('skips page-bound tool discovery when the selected page is unloaded', async () => {
+    const unloadedTarget = createMockPuppeteerTarget({
+      type: TargetType.TAB,
+      url: 'https://example.com/unloaded',
+      isUnloaded: true,
+    });
+    const unloadedPage = createMockMcpPage({id: 1, target: unloadedTarget});
+    unloadedPage.url.returns('https://example.com/unloaded');
+
+    const context = createMockMcpContext({selectedPage: unloadedPage});
+    context.getPages.returns([unloadedPage]);
+    context.isPageSelected.returns(true);
+    const response = new McpResponse(
+      createMockServerConfig({
+        categoryExperimentalThirdParty: true,
+        categoryExperimentalWebmcp: true,
+      }),
+    );
+    response.setIncludePages(true);
+    response.setListThirdPartyDeveloperTools();
+    response.setListWebMcpTools();
+
+    const result = await response.handle(context);
+
+    sinon.assert.notCalled(unloadedPage.discoverThirdPartyDeveloperTools);
+    sinon.assert.notCalled(unloadedPage.getWebMcpTools);
+    assert.ok(
+      getTextContent(result.content[0]).includes(
+        '1: https://example.com/unloaded [selected] [unloaded]',
+      ),
+    );
+  });
+
+  it('skips console error collection when the page is discarded during a tool call', async () => {
+    const target = createMockPuppeteerTarget({
+      type: TargetType.TAB,
+      url: 'https://example.com',
+    });
+    const page = createMockMcpPage({id: 1, target});
+    const context = createMockMcpContext({selectedPage: page});
+    const response = new McpResponse(createMockServerConfig());
+    response.includeConsoleErrorsFrom(page);
+
+    target.isUnloaded.returns(true);
+    page.getConsoleDataAfter.throws(
+      new Error('McpPage (id=1) is not initialized. Call init() first.'),
+    );
+
+    const result = await response.handle(context);
+
+    sinon.assert.notCalled(page.getConsoleDataAfter);
+    assert.ok(!('consoleErrors' in result.structuredContent));
   });
 
   it('reports a same-document navigation by the attached action', async () => {

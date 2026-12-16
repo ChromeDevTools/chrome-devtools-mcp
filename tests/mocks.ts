@@ -401,17 +401,26 @@ export function createMockPuppeteerTarget(
     title?: string;
     type?: TargetType;
     subtype?: string;
+    isUnloaded?: boolean;
     parent?: Target;
   } = {},
 ): sinon.SinonStubbedInstance<MockTarget> {
   const target = sinon.createStubInstance(MockTarget);
+  const isUnloaded = options.isUnloaded ?? false;
+  const subtype = options.subtype ?? (isUnloaded ? 'unloaded' : undefined);
   const page = options.page ?? createMockPuppeteerPage();
   page.target.returns(target);
-  target.page.resolves(page);
-  target.asPage.resolves(page);
+  target.page.resolves(isUnloaded ? null : page);
+  if (isUnloaded) {
+    target.asPage.rejects(new Error('The tab target has no page.'));
+  } else {
+    target.asPage.resolves(page);
+  }
+  target.load.resolves(page);
   target.close.resolves();
   target.type.returns(options.type ?? TargetType.PAGE);
-  target.subtype.returns(options.subtype);
+  target.subtype.returns(subtype);
+  target.isUnloaded.returns(isUnloaded);
   target.parent.returns(options.parent);
   target.url.returns(options.url ?? 'https://example.com');
   target._getTargetInfo.returns({
@@ -421,7 +430,7 @@ export function createMockPuppeteerTarget(
     url: options.url ?? 'https://example.com',
     attached: true,
     canAccessOpener: false,
-    ...(options.subtype ? {subtype: options.subtype} : {}),
+    ...(subtype ? {subtype} : {}),
   });
   return target;
 }
@@ -447,6 +456,7 @@ export function createMockMcpPage(
   });
   page.url.callsFake(() => pptrPage.url());
   page.getTitle.returns('');
+  page.isUnloaded.callsFake(() => target.isUnloaded());
   page.isClosed.callsFake(() => Boolean(pptrPage.isClosed()));
   page.waitForEventsAfterAction.callsFake(async action => {
     await action(new AbortController().signal);

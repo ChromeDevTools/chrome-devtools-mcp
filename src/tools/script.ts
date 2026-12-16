@@ -142,21 +142,25 @@ Example with arguments: \`(el) => el.innerText\`
           }
 
           const worker = await getWebWorker(context, serviceWorkerId);
-          const result = await context
-            .getSelectedMcpPage()
-            .waitForEventsAfterAction(
-              async () => {
-                await performEvaluation(worker, source, format, [], response, {
-                  filePath,
-                  context,
-                  signal: request.signal,
-                });
-              },
-              // Service workers cannot interact with the DOM, so never wait for it.
-              {handleDialog: dialogAction ?? 'accept', waitForStableDom: false},
-            );
+          const evaluate = async (): Promise<void> => {
+            await performEvaluation(worker, source, format, [], response, {
+              filePath,
+              context,
+              signal: request.signal,
+            });
+          };
+          const selectedPage = context.getSelectedMcpPage();
+          if (selectedPage.isUnloaded()) {
+            await evaluate();
+            return;
+          }
+          const result = await selectedPage.waitForEventsAfterAction(
+            evaluate,
+            // Service workers cannot interact with the DOM, so never wait for it.
+            {handleDialog: dialogAction ?? 'accept', waitForStableDom: false},
+          );
           if (result.dialogHandled) {
-            context.getSelectedMcpPage().clearDialog();
+            selectedPage.clearDialog();
           }
           response.attachWaitForResult(result);
           return;

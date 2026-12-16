@@ -775,7 +775,7 @@ export class McpContext implements Context, BrowserlessContext {
 
   async getDevToolsData(page?: McpPage): Promise<DevToolsData | undefined> {
     const targetPage = page ?? this.#selectedPage;
-    if (!targetPage) {
+    if (!targetPage || targetPage.isUnloaded()) {
       return undefined;
     }
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
@@ -1026,7 +1026,8 @@ export class McpContext implements Context, BrowserlessContext {
       this.#selectedPage.isClosed() ||
       !this.#isPageTarget(this.#selectedPage.target)
     ) {
-      if (pages[0]) {
+      const fallbackPage = pages.find(p => !p.isUnloaded()) ?? pages[0];
+      if (fallbackPage) {
         // Record the automatic change so the response can surface it. Skipped on
         // first connect, when there was no prior selection to replace.
         if (this.#selectedPage) {
@@ -1034,7 +1035,7 @@ export class McpContext implements Context, BrowserlessContext {
             wasClosed: this.#selectedPage.isClosed(),
           };
         }
-        this.#selectPage(pages[0]);
+        this.#selectPage(fallbackPage);
       } else if (this.#selectedPage) {
         const wasClosed = Boolean(this.#selectedPage.isClosed());
         if (!wasClosed) {
@@ -1045,7 +1046,11 @@ export class McpContext implements Context, BrowserlessContext {
       }
     }
 
-    if (this.#selectedPage && !this.#selectedPage.isClosed()) {
+    if (
+      this.#selectedPage &&
+      !this.#selectedPage.isClosed() &&
+      !this.#selectedPage.isUnloaded()
+    ) {
       // Automatic page snapshots must preserve real focus on untouched tabs.
       await this.#selectedPage.init({emulateFocus: false});
     }
@@ -1054,7 +1059,7 @@ export class McpContext implements Context, BrowserlessContext {
   }
 
   #isPageTarget(target: Target): boolean {
-    if (target.subtype()) {
+    if (target.subtype() && !target.isUnloaded()) {
       return false;
     }
     const type = target.type();
@@ -1191,8 +1196,9 @@ export class McpContext implements Context, BrowserlessContext {
     if (!extension) {
       throw new Error(`Extension with ID ${id} not found.`);
     }
-    const page = this.getSelectedMcpPage().pptrPage;
-    await extension.triggerAction(page);
+    const selectedPage = this.getSelectedMcpPage();
+    await selectedPage.init({emulateFocus: true});
+    await extension.triggerAction(selectedPage.pptrPage);
   }
 
   listExtensions(): Promise<Map<string, Extension>> {

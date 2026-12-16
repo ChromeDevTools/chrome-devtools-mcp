@@ -748,7 +748,8 @@ export class McpResponse implements Response {
       !errorsFrom ||
       this.#consoleDataOptions?.include ||
       this.#attachedConsoleMessageId !== undefined ||
-      errorsFrom.page.isClosed()
+      errorsFrom.page.isClosed() ||
+      errorsFrom.page.isUnloaded()
     ) {
       return undefined;
     }
@@ -901,6 +902,9 @@ export class McpResponse implements Response {
       } catch {
         this.#page = undefined;
       }
+    }
+    if (this.#page?.isUnloaded()) {
+      this.#page = undefined;
     }
 
     const [
@@ -1259,49 +1263,48 @@ Call ${handleDialog(this.#config.resolved).name} to handle it before continuing.
         (this.#includeExtensionPages && extensionPages.length)
           ? await context.getTargetInfos()
           : new Map<string, Protocol.Target.TargetInfo>();
+      const formatPageEntry = (
+        mcpPage: McpPage,
+      ): {
+        text: string;
+        structured: ReturnType<typeof createStructuredPage>;
+      } => {
+        const isolatedContextName = mcpPage.isolatedContextName;
+        const contextLabel = isolatedContextName
+          ? ` isolatedContext=${isolatedContextName}`
+          : '';
+        const unloadedLabel = mcpPage.isUnloaded() ? ' [unloaded]' : '';
+        const page = formatPage(
+          mcpPage,
+          context,
+          targetInfos.get(mcpPage.targetId),
+        );
+        return {
+          text: `${page.text}${context.isPageSelected(mcpPage) ? ' [selected]' : ''}${unloadedLabel}${contextLabel}${formatWebAuthnLabel(mcpPage)}`,
+          structured: page.structured,
+        };
+      };
       if (regularPages.length) {
         const parts = [`## Pages`];
         const structuredPages = [];
         for (const mcpPage of regularPages) {
-          const isolatedContextName = mcpPage.isolatedContextName;
-          const contextLabel = isolatedContextName
-            ? ` isolatedContext=${isolatedContextName}`
-            : '';
-          const page = formatPage(
-            mcpPage,
-            context,
-            targetInfos.get(mcpPage.targetId),
-          );
-          parts.push(
-            `${page.text}${context.isPageSelected(mcpPage) ? ' [selected]' : ''}${contextLabel}${formatWebAuthnLabel(mcpPage)}`,
-          );
-          structuredPages.push(page.structured);
+          const entry = formatPageEntry(mcpPage);
+          parts.push(entry.text);
+          structuredPages.push(entry.structured);
         }
         response.push(...parts);
         structuredContent.pages = structuredPages;
       }
 
-      if (this.#includeExtensionPages) {
-        if (extensionPages.length) {
-          response.push(`## Extension Pages`);
-          const structuredExtensionPages = [];
-          for (const mcpPage of extensionPages) {
-            const isolatedContextName = mcpPage.isolatedContextName;
-            const contextLabel = isolatedContextName
-              ? ` isolatedContext=${isolatedContextName}`
-              : '';
-            const page = formatPage(
-              mcpPage,
-              context,
-              targetInfos.get(mcpPage.targetId),
-            );
-            response.push(
-              `${page.text}${context.isPageSelected(mcpPage) ? ' [selected]' : ''}${contextLabel}${formatWebAuthnLabel(mcpPage)}`,
-            );
-            structuredExtensionPages.push(page.structured);
-          }
-          structuredContent.extensionPages = structuredExtensionPages;
+      if (this.#includeExtensionPages && extensionPages.length) {
+        response.push(`## Extension Pages`);
+        const structuredExtensionPages = [];
+        for (const mcpPage of extensionPages) {
+          const entry = formatPageEntry(mcpPage);
+          response.push(entry.text);
+          structuredExtensionPages.push(entry.structured);
         }
+        structuredContent.extensionPages = structuredExtensionPages;
       }
     }
 
@@ -2090,6 +2093,7 @@ function createStructuredPage(
   url: string;
   title: string;
   selected: boolean;
+  unloaded?: true;
   isolatedContext?: string;
   webauthn?: string;
 } {
@@ -2100,6 +2104,7 @@ function createStructuredPage(
     url: string;
     title: string;
     selected: boolean;
+    unloaded?: true;
     isolatedContext?: string;
     webauthn?: string;
   } = {
@@ -2108,6 +2113,9 @@ function createStructuredPage(
     title,
     selected: context.isPageSelected(mcpPage),
   };
+  if (mcpPage.isUnloaded()) {
+    entry.unloaded = true;
+  }
   if (isolatedContextName) {
     entry.isolatedContext = isolatedContextName;
   }

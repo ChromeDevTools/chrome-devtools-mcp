@@ -2444,7 +2444,7 @@ describe('McpContext', () => {
     });
   });
 
-  describe('tab targets', () => {
+  describe('tab targets and unloaded tabs', () => {
     it('deduplicates a tab target and its child page target', async () => {
       const pptrPage = createMockPuppeteerPage();
       const tabTarget = createMockPuppeteerTarget({
@@ -2508,6 +2508,51 @@ describe('McpContext', () => {
         context.getPages().filter(p => p.target === newTabTarget).length,
         1,
       );
+      context.dispose();
+    });
+
+    it('exposes unloaded tab targets and prefers a loaded page for fallback selection', async () => {
+      const unloadedTab = createMockPuppeteerTarget({
+        type: TargetType.TAB,
+        url: 'https://unloaded.example.com',
+        isUnloaded: true,
+      });
+      const loadedTab = createMockPuppeteerTarget({
+        type: TargetType.TAB,
+        url: 'https://loaded.example.com',
+      });
+      const context = await createMockContext({
+        targets: [unloadedTab, loadedTab],
+      });
+
+      const pages = context.getPages();
+      assert.strictEqual(pages.length, 2);
+      assert.strictEqual(pages[0].target, unloadedTab);
+      assert.strictEqual(pages[0].isUnloaded(), true);
+      assert.strictEqual(pages[1].target, loadedTab);
+      assert.strictEqual(pages[1].isUnloaded(), false);
+      assert.strictEqual(context.getSelectedMcpPage().target, loadedTab);
+      sinon.assert.notCalled(unloadedTab.load);
+      sinon.assert.notCalled(unloadedTab.page);
+      context.dispose();
+    });
+
+    it('does not call init() on an unloaded tab during createPagesSnapshot()', async () => {
+      const unloadedTab = createMockPuppeteerTarget({
+        type: TargetType.TAB,
+        url: 'https://unloaded.example.com',
+        isUnloaded: true,
+      });
+      const context = await createMockContext({
+        targets: [unloadedTab],
+      });
+
+      assert.strictEqual(context.getPages().length, 1);
+      assert.strictEqual(context.getSelectedMcpPage().target, unloadedTab);
+      assert.strictEqual(context.getSelectedMcpPage().isUnloaded(), true);
+      sinon.assert.notCalled(unloadedTab.load);
+      sinon.assert.notCalled(unloadedTab.page);
+      sinon.assert.notCalled(unloadedTab.asPage);
       context.dispose();
     });
 
