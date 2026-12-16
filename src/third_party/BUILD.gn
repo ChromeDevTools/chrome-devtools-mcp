@@ -5,9 +5,16 @@
 import("../../../scripts/build/ninja/bundle.gni")
 import("../../for_agents.gni")
 
+# The targets in this file write files that the server loads at run time. They
+# list those files as `data`. GN then counts the files as runtime dependencies
+# of every target that depends on these targets, and not only of the targets
+# that name them in `data_deps`. A test that runs on Swarming gets no other
+# files.
+
 copy("lighthouse_bundle") {
   sources = [ "../../../front_end/third_party/lighthouse/lighthouse-devtools-mcp-bundle.js" ]
   outputs = [ "$target_gen_dir/{{source_file_part}}" ]
+  data = [ "$target_gen_dir/lighthouse-devtools-mcp-bundle.js" ]
 }
 
 action("issue_descriptions") {
@@ -22,6 +29,7 @@ action("issue_descriptions") {
   deps = [ _descriptions_target ]
   inputs = [ _script ]
   outputs = [ _stamp ]
+  data = [ "$_dest_dir/" ]
 
   args = [
     rebase_path(_script, root_build_dir),
@@ -65,6 +73,7 @@ template("third_party_bundle") {
   bundle(target_name) {
     entrypoint = "${invoker.entrypoint_name}.ts"
     output_file_location = "$target_gen_dir/${invoker.entrypoint_name}.js"
+    data = [ output_file_location ]
     metafile = "$target_gen_dir/$target_name.meta.json"
     bundle_all = true
     platform = "node"
@@ -159,6 +168,7 @@ action("third_party_notices") {
     "$target_gen_dir/THIRD_PARTY_NOTICES",
     "$target_gen_dir/bundled-packages.json",
   ]
+  data = [ "$target_gen_dir/THIRD_PARTY_NOTICES" ]
 
   args = [ rebase_path(_script, root_build_dir) ]
   foreach(_bundle, _bundles) {

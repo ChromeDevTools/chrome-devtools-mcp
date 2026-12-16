@@ -409,13 +409,10 @@ export function resolveTestSelection(
   };
 }
 
-function resolveDefaultChromePath(
+export function resolveDefaultChromePath(
   devtoolsRoot: string,
   targetBuildDir: string,
 ): string | undefined {
-  if (!fs.existsSync(path.join(devtoolsRoot, 'front_end'))) {
-    return undefined;
-  }
   const platform = os.platform();
   let cftRel: string | undefined;
   if (platform === 'linux') {

@@ -3,7 +3,13 @@
 # found in the LICENSE file.
 
 import("../../scripts/build/ninja/script_test.gni")
+import("../../scripts/build/ninja/vars.gni")
 import("../for_agents.gni")
+
+if (build_with_chromium) {
+  import("//build/config/cast.gni")
+  import("//build/config/chromeos/args.gni")
+}
 
 for_agents_test_module("helpers") {
   sources = [
@@ -117,7 +123,7 @@ generated_file("test_inputs") {
   deps = [ ":tests" ]
 }
 
-node_script_test("chrome_devtools_mcp_tests") {
+node_script_test("devtools_for_agents_tests") {
   script = "$target_gen_dir/run-tests.js"
   data = [
     "../../test/TestExpectations",
@@ -131,4 +137,15 @@ node_script_test("chrome_devtools_mcp_tests") {
     "..:devtools_deps",
     "../src:all",
   ]
+
+  # The tests start a browser: the one that Chromium builds, or the Chrome for
+  # Testing binary that a standalone checkout downloads.
+  if (build_with_chromium) {
+    if (!is_ios && !is_android && !is_castos && !is_fuchsia &&
+        !is_chromeos_device) {
+      data_deps += [ "//chrome" ]
+    }
+  } else {
+    data += [ devtools_location_prepend + "third_party/chrome/" ]
+  }
 }

@@ -8,7 +8,7 @@ group("for_agents") {
     ":devtools_deps",
     "src:all",
     "tests",
-    "tests:chrome_devtools_mcp_tests",
+    "tests:devtools_for_agents_tests",
   ]
 }
 

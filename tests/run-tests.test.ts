@@ -20,6 +20,7 @@ import {
   parseShardConfig,
   parseTestIdToken,
   reconcileExitCode,
+  resolveDefaultChromePath,
   resolveTestSelection,
 } from './run-tests.js';
 import {createTempDir} from './utils.js';
@@ -43,7 +44,76 @@ function compilePattern(pattern: string): RegExp {
   return match ? new RegExp(match[1], match[2]) : new RegExp(pattern);
 }
 
+function createEmptyFiles(root: string, files: string[][]): string[] {
+  return files.map(parts => {
+    const file = path.join(root, ...parts);
+    fs.mkdirSync(path.dirname(file), {recursive: true});
+    fs.writeFileSync(file, '');
+    return file;
+  });
+}
+
 describe('run-tests', () => {
+  describe('resolveDefaultChromePath', () => {
+    // A test that runs on Swarming only gets the files that the GN target
+    // lists as runtime dependencies. These do not include the sources.
+    it('finds Chrome for Testing in a checkout without the sources', () => {
+      using dir = createTempDir('run-tests-chrome-');
+      const macApp = [
+        'Google Chrome for Testing.app',
+        'Contents',
+        'MacOS',
+        'Google Chrome for Testing',
+      ];
+      const browsers = createEmptyFiles(
+        path.join(dir.path, 'third_party', 'chrome'),
+        [
+          ['chrome-linux', 'chrome-linux64', 'chrome'],
+          ['chrome-mac-arm64', 'chrome-mac-arm64', ...macApp],
+          ['chrome-mac-x64', 'chrome-mac-x64', ...macApp],
+          ['chrome-win', 'chrome-win64', 'chrome.exe'],
+        ],
+      );
+
+      const chromePath = resolveDefaultChromePath(
+        dir.path,
+        path.join(dir.path, 'out', 'Default'),
+      );
+
+      assert.ok(chromePath);
+      assert.ok(browsers.includes(chromePath));
+    });
+
+    it('finds the browser that a Chromium build puts in the build directory', () => {
+      using dir = createTempDir('run-tests-chrome-');
+      const buildDir = path.join(dir.path, 'out', 'Default');
+      const browsers = createEmptyFiles(buildDir, [
+        ['chrome'],
+        ['Chromium.app', 'Contents', 'MacOS', 'Chromium'],
+        ['chrome.exe'],
+      ]);
+
+      const chromePath = resolveDefaultChromePath(
+        path.join(dir.path, 'third_party', 'devtools-frontend', 'src'),
+        buildDir,
+      );
+
+      assert.ok(chromePath);
+      assert.ok(browsers.includes(chromePath));
+    });
+
+    it('returns undefined when there is no browser', () => {
+      using dir = createTempDir('run-tests-chrome-');
+
+      assert.strictEqual(
+        resolveDefaultChromePath(
+          dir.path,
+          path.join(dir.path, 'out', 'Default'),
+        ),
+        undefined,
+      );
+    });
+  });
   describe('loadTestManifest', () => {
     it('parses, normalizes, and deduplicates tests.txt entries', () => {
       using dir = createTempDir('run-tests-manifest-');
