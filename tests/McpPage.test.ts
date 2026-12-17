@@ -17,11 +17,13 @@ import {
   DevTools,
   Frame,
   Locator,
+  TargetType,
 } from '../src/third_party/browser.js';
 import type {JSONSchema7Definition} from '../src/third_party/index.js';
 import type {TextSnapshotNode} from '../src/types.js';
 
 import {
+  createMockAXNode,
   createMockCDPSession,
   createMockDialog,
   createMockMcpResponse,
@@ -534,7 +536,7 @@ describe('McpPage', () => {
       sinon.assert.notCalled(target.page);
     });
 
-    it('closes the underlying page without running init()', async () => {
+    it('closes the underlying target without running init()', async () => {
       const pptrPage = createMockPuppeteerPage();
       const target = createMockPuppeteerTarget({page: pptrPage});
       const mcpPage = new McpPage(target, 1, {
@@ -545,9 +547,8 @@ describe('McpPage', () => {
       await mcpPage.close();
 
       assert.strictEqual(mcpPage.isClosed(), true);
-      sinon.assert.calledOnceWithExactly(pptrPage.close, {
-        runBeforeUnload: false,
-      });
+      sinon.assert.calledOnceWithExactly(target.close);
+      sinon.assert.notCalled(target.page);
       sinon.assert.notCalled(pptrPage.emulateFocusedPage);
     });
 
@@ -2885,5 +2886,46 @@ describe('McpPage logpoints', () => {
     mcpPage.dispose();
 
     sinon.assert.calledOnce(dispose);
+  });
+});
+
+describe('McpPage tab targets', () => {
+  it('reads _targetId from the page target in resolveUidToBackendNodeId()', async () => {
+    const pptrPage = createMockPuppeteerPage();
+    const tabTarget = createMockPuppeteerTarget({
+      page: pptrPage,
+      type: TargetType.TAB,
+      url: 'https://example.com',
+    });
+    Object.defineProperty(tabTarget, '_targetId', {value: 'tab-target-id'});
+    const childPageTarget = createMockPuppeteerTarget({
+      page: pptrPage,
+      type: TargetType.PAGE,
+      url: 'https://example.com',
+      parent: tabTarget,
+    });
+    Object.defineProperty(childPageTarget, '_targetId', {
+      value: 'page-target-id',
+    });
+    pptrPage.target.returns(childPageTarget);
+    const mcpPage = new McpPage(tabTarget, 1, {
+      config: createMockServerConfig(),
+      locatorClass: Locator,
+    });
+
+    await mcpPage.init();
+    const axNode: TextSnapshotNode = {
+      ...createMockAXNode('button', {backendNodeId: 42}),
+      id: '1_0',
+      children: [],
+    };
+    sinon.stub(mcpPage, 'getAXNodeByUid').withArgs('1_0').returns(axNode);
+
+    const resolved = await mcpPage.resolveUidToBackendNodeId('1_0');
+
+    assert.deepStrictEqual(resolved, {
+      backendNodeId: 42,
+      targetId: 'page-target-id',
+    });
   });
 });

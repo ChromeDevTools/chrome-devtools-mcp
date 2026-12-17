@@ -401,6 +401,7 @@ export function createMockPuppeteerTarget(
     title?: string;
     type?: TargetType;
     subtype?: string;
+    parent?: Target;
   } = {},
 ): sinon.SinonStubbedInstance<MockTarget> {
   const target = sinon.createStubInstance(MockTarget);
@@ -408,8 +409,10 @@ export function createMockPuppeteerTarget(
   page.target.returns(target);
   target.page.resolves(page);
   target.asPage.resolves(page);
+  target.close.resolves();
   target.type.returns(options.type ?? TargetType.PAGE);
   target.subtype.returns(options.subtype);
+  target.parent.returns(options.parent);
   target.url.returns(options.url ?? 'https://example.com');
   target._getTargetInfo.returns({
     targetId: '<mock-target-id>',

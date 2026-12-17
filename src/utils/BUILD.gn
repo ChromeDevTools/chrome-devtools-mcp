@@ -30,6 +30,7 @@ for_agents_module("utils") {
     "raceWithSignal.ts",
     "raceWithTimeout.ts",
     "resourceType.ts",
+    "target.ts",
     "text.ts",
     "timeout.ts",
     "url.ts",

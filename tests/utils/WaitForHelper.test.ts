@@ -6,6 +6,7 @@ import assert from 'node:assert';
 import {describe, it} from 'node:test';
 import sinon from 'sinon';
 
+import {TargetType} from '../../src/third_party/browser.js';
 import {WaitForHelper} from '../../src/utils/WaitForHelper.js';
 import {
   createMockDialog,
@@ -299,6 +300,35 @@ describe('WaitForHelper', () => {
     );
 
     assert.strictEqual(result.openedPages?.has(popupTarget), true);
+    assert.strictEqual(pptrPage.listenerCount('popup'), 0);
+  });
+
+  it('normalizes popup targets to their tab parent', async () => {
+    const pptrPage = createMockPuppeteerPage();
+    pptrPage.url.returns('https://example.com');
+    pptrPage.waitForNavigation.returns(Promise.withResolvers<null>().promise);
+    const popupPage = createMockPuppeteerPage();
+    const popupTabTarget = createMockPuppeteerTarget({
+      page: popupPage,
+      type: TargetType.TAB,
+    });
+    const popupPageTarget = createMockPuppeteerTarget({
+      page: popupPage,
+      type: TargetType.PAGE,
+      parent: popupTabTarget,
+    });
+    popupPage.target.returns(popupPageTarget);
+    const helper = new WaitForHelper(pptrPage, 1, 1);
+
+    const result = await helper.waitForEventsAfterAction(
+      async () => {
+        pptrPage.emit('popup', popupPage);
+      },
+      {waitForStableDom: false, expectNavigationIn: 0},
+    );
+
+    assert.strictEqual(result.openedPages?.has(popupTabTarget), true);
+    assert.strictEqual(result.openedPages?.has(popupPageTarget), false);
     assert.strictEqual(pptrPage.listenerCount('popup'), 0);
   });
 

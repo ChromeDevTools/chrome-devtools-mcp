@@ -66,6 +66,7 @@ import {
   validateUrlNotBlocked,
 } from './utils/network.js';
 import {raceWithTimeout} from './utils/raceWithTimeout.js';
+import {normalizePageTarget} from './utils/target.js';
 import type {TaskQueue, TaskRunner} from './utils/TaskRunner.js';
 import {isAllowedUrl} from './utils/url.js';
 
@@ -656,7 +657,7 @@ export class McpContext implements Context, BrowserlessContext {
     } else {
       page = await this.browser.newPage({background});
     }
-    const mcpPage = this.#createMcpPage(page.target());
+    const mcpPage = this.#createMcpPage(normalizePageTarget(page.target()));
     await mcpPage.init({emulateFocus: true});
     this.selectPage(mcpPage);
     await this.createPagesSnapshot();
@@ -734,7 +735,9 @@ export class McpContext implements Context, BrowserlessContext {
     try {
       // @ts-expect-error use existing browser connection (internal Puppeteer API).
       const connection: Connection = this.browser._connection;
-      const {targetInfos} = await connection.send('Target.getTargets');
+      const {targetInfos} = await connection.send('Target.getTargets', {
+        filter: [{type: 'tab', exclude: false}, {}],
+      });
       return new Map(targetInfos.map(info => [info.targetId, info]));
     } catch (err) {
       this.logger?.('Failed to fetch target infos', err);
@@ -1054,6 +1057,10 @@ export class McpContext implements Context, BrowserlessContext {
     if (target.subtype()) {
       return false;
     }
+    const type = target.type();
+    if (type === 'page' && normalizePageTarget(target) !== target) {
+      return false;
+    }
     const existingMcpPage =
       this.#mcpPages.get(target) ??
       (this.#selectedPage?.target === target ? this.#selectedPage : undefined);
@@ -1071,8 +1078,7 @@ export class McpContext implements Context, BrowserlessContext {
     ) {
       return false;
     }
-    const type = target.type();
-    if (type === 'page') {
+    if (type === 'tab' || type === 'page') {
       return true;
     }
     if (

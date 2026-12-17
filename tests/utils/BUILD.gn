@@ -22,6 +22,7 @@ for_agents_test_module("utils") {
     "raceWithSignal.test.ts",
     "raceWithTimeout.test.ts",
     "resourceType.test.ts",
+    "target.test.ts",
     "text.test.ts",
     "timeout.test.ts",
     "url.test.ts",

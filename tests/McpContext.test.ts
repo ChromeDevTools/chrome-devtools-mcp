@@ -33,6 +33,7 @@ import {
 } from '../src/third_party/browser.js';
 import {resolveCanonicalPath} from '../src/utils/files.js';
 import {stableIdSymbol} from '../src/utils/id.js';
+import {normalizePageTarget} from '../src/utils/target.js';
 import {TaskRunner} from '../src/utils/TaskRunner.js';
 
 import {
@@ -761,25 +762,27 @@ describe('McpContext', () => {
     });
   });
 
-  it('ignores prerender page targets and tab targets in createPagesSnapshot', async () => {
-    const regularTarget = createMockPuppeteerTarget({
-      url: 'https://example.com/',
-    });
-    const prerenderTarget = createMockPuppeteerTarget({
-      url: 'https://example.com/prerendered',
-      subtype: 'prerender',
-    });
+  it('ignores prerender page targets and child page targets of a tab in createPagesSnapshot', async () => {
     const tabTarget = createMockPuppeteerTarget({
       url: 'https://example.com/',
       type: TargetType.TAB,
     });
+    const childPageTarget = createMockPuppeteerTarget({
+      url: 'https://example.com/',
+      parent: tabTarget,
+    });
+    const prerenderTarget = createMockPuppeteerTarget({
+      url: 'https://example.com/prerendered',
+      subtype: 'prerender',
+      parent: tabTarget,
+    });
     const context = await createMockContext({
-      targets: [tabTarget, prerenderTarget, regularTarget],
+      targets: [tabTarget, prerenderTarget, childPageTarget],
     });
 
     const pages = context.getPages();
     assert.strictEqual(pages.length, 1);
-    assert.strictEqual(pages[0].target, regularTarget);
+    assert.strictEqual(pages[0].target, tabTarget);
     assert.ok(context.isPageSelected(pages[0]));
   });
 
@@ -871,7 +874,7 @@ describe('McpContext', () => {
     await withMcpContext(async (_response, context) => {
       const selectedPage = context.getSelectedMcpPage();
       const unselectedPptrPage = await context.browser.newPage();
-      const unselectedTarget = unselectedPptrPage.target();
+      const unselectedTarget = normalizePageTarget(unselectedPptrPage.target());
 
       await context.createPagesSnapshot();
 
@@ -2438,6 +2441,107 @@ describe('McpContext', () => {
           categoryExtensions: true,
         },
       );
+    });
+  });
+
+  describe('tab targets', () => {
+    it('deduplicates a tab target and its child page target', async () => {
+      const pptrPage = createMockPuppeteerPage();
+      const tabTarget = createMockPuppeteerTarget({
+        page: pptrPage,
+        type: TargetType.TAB,
+        url: 'https://example.com',
+      });
+      const childPageTarget = createMockPuppeteerTarget({
+        page: pptrPage,
+        type: TargetType.PAGE,
+        url: 'https://example.com',
+        parent: tabTarget,
+      });
+      const context = await createMockContext({
+        targets: [tabTarget, childPageTarget],
+      });
+
+      const pages = context.getPages();
+      assert.strictEqual(pages.length, 1);
+      assert.strictEqual(pages[0].target, tabTarget);
+      context.dispose();
+    });
+
+    it('reuses the tab target key in newPage() without creating duplicates', async () => {
+      const existingTab = createMockPuppeteerTarget({
+        type: TargetType.TAB,
+        url: 'https://existing.example.com',
+      });
+      const newPptrPage = createMockPuppeteerPage();
+      const newTabTarget = createMockPuppeteerTarget({
+        page: newPptrPage,
+        type: TargetType.TAB,
+        url: 'https://new.example.com',
+      });
+      const newChildPageTarget = createMockPuppeteerTarget({
+        page: newPptrPage,
+        type: TargetType.PAGE,
+        url: 'https://new.example.com',
+        parent: newTabTarget,
+      });
+      const browser = createMockPuppeteerBrowser();
+      const targets: Target[] = [existingTab];
+      browser.targets.callsFake(() => targets);
+      browser.newPage.callsFake(async () => {
+        targets.push(newTabTarget, newChildPageTarget);
+        browser.emit('targetcreated', newTabTarget);
+        browser.emit('targetcreated', newChildPageTarget);
+        return newPptrPage;
+      });
+
+      const context = await createMockContext({
+        browser,
+        targets,
+      });
+
+      const created = await context.newPage();
+
+      assert.strictEqual(created.target, newTabTarget);
+      assert.strictEqual(context.getPages().length, 2);
+      assert.strictEqual(
+        context.getPages().filter(p => p.target === newTabTarget).length,
+        1,
+      );
+      context.dispose();
+    });
+
+    it('requests tab targets in getTargetInfos()', async () => {
+      const browser = createMockPuppeteerBrowser();
+      const send = sinon.stub().resolves({
+        targetInfos: [
+          {
+            targetId: 'tab-1',
+            type: 'tab',
+            title: 'Live Title',
+            url: 'https://example.com',
+            attached: true,
+            canAccessOpener: false,
+          },
+        ],
+      });
+      Object.defineProperty(browser, '_connection', {value: {send}});
+      const tabTarget = createMockPuppeteerTarget({
+        type: TargetType.TAB,
+        url: 'https://example.com',
+      });
+      const context = await createMockContext({
+        browser,
+        targets: [tabTarget],
+      });
+
+      const infos = await context.getTargetInfos();
+
+      sinon.assert.calledOnceWithExactly(send, 'Target.getTargets', {
+        filter: [{type: 'tab', exclude: false}, {}],
+      });
+      assert.strictEqual(infos.get('tab-1')?.title, 'Live Title');
+      context.dispose();
     });
   });
 });

@@ -332,12 +332,8 @@ export class McpPage implements ContextPage {
 
   async close(): Promise<void> {
     this.#closed = true;
-    const page =
-      this.#pptrPage ??
-      (await this.target.page()) ??
-      (await this.target.asPage());
     this.dispose();
-    await page?.close({runBeforeUnload: false});
+    await this.target.close();
   }
 
   async init(options?: {emulateFocus?: boolean}): Promise<void> {
@@ -1289,11 +1285,9 @@ export class McpPage implements ContextPage {
   async resolveUidToBackendNodeId(
     uid: string,
   ): Promise<{backendNodeId: number; targetId?: string} | undefined> {
-    const target = this.target;
+    const target = this.#pptrPage?.target();
     const targetId =
-      Boolean(target) &&
-      '_targetId' in target &&
-      typeof target._targetId === 'string'
+      target && '_targetId' in target && typeof target._targetId === 'string'
         ? target._targetId
         : undefined;
     const node = this.getAXNodeByUid(uid);
