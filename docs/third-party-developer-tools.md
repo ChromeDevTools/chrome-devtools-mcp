@@ -82,6 +82,6 @@ Once discovered, MCP clients can execute your tools through Chrome DevTools for 
 - **Experimental Status:** This feature is currently experimental. APIs may change, and there are no guarantees regarding stability.
 - **Security & Scope:**
   - **Context:** Third-party developer tools execute only within the context of the page that defines them. They do not persist across origins.
-  - **Capabilities:** These tools do not grant expanded privileges; they can only execute code that an attacker would already be able to run on that page.
+  - **Capabilities:** The tools themselves run in the page, with the page's privileges. But the MCP server also handles data that the page supplies, such as tool names, descriptions, and input schemas, in its own process. The server accepts only draft-07 input schemas, checks them against the draft-07 meta-schema, and then compiles them to validate parameters. Use third-party developer tools only with pages that you trust.
 - **DOM Elements:** If your tools require DOM elements as inputs or outputs, they are handled via special UIDs referenced in the accessibility tree.
 - **Flags:** The implementation is gated behind the `--categoryExperimentalThirdParty=true` command-line flag.

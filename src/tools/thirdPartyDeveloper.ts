@@ -26,6 +26,8 @@ export interface ToolGroup<T extends ToolDefinition> {
 
 export type ToolGroups = Array<ToolGroup<ToolDefinition>>;
 
+const DRAFT_07_META_SCHEMA = 'http://json-schema.org/draft-07/schema';
+
 declare global {
   interface Window {
     // eslint-disable-next-line @typescript-eslint/naming-convention
@@ -106,22 +108,45 @@ export const executeThirdPartyDeveloperTool: PageToolFactory = definePageTool(
       if (!tool) {
         throw new Error(`Tool ${toolName} not found`);
       }
-      const ajvInstance = new ajv();
-      // The schema comes from the inspected page. Check it against the fixed
-      // draft-07 meta-schema before compiling it: ajv would otherwise let a
-      // schema with `$id === $schema` act as its own meta-schema and reach
-      // the validator code generator unchecked.
-      if (
-        !ajvInstance.validate(
-          'http://json-schema.org/draft-07/schema',
-          tool.inputSchema,
-        )
-      ) {
+      // The schema comes from the inspected page, so the page must not choose
+      // the meta-schema: check the schema against the fixed draft-07
+      // meta-schema, accept only draft-07, and only then compile it. Use a new
+      // strict ajv instance per call so that no `$id` stays registered across
+      // pages.
+      // Strict mode rejects unknown keywords. Type checks stay lax, because
+      // page schemas often omit `type: 'object'` next to `properties`.
+      // Formats are not validated, as the bundle includes no format plugin.
+      const ajvInstance = new ajv({
+        strict: true,
+        strictTypes: false,
+        validateFormats: false,
+      });
+      // Marks parameters that take a DOM element (see McpPage).
+      ajvInstance.addKeyword({keyword: 'x-mcp-type', schemaType: 'string'});
+      // This also rejects a schema that is not an object or boolean, and a
+      // `$schema` that is not a string.
+      if (!ajvInstance.validate(DRAFT_07_META_SCHEMA, tool.inputSchema)) {
         throw new Error(
           `Invalid input schema for tool ${toolName}: ${ajvInstance.errorsText()}`,
         );
       }
-      const validate = ajvInstance.compile(tool.inputSchema);
+      const schemaVersion = tool.inputSchema.$schema;
+      if (
+        schemaVersion !== undefined &&
+        schemaVersion.replace(/#$/, '') !== DRAFT_07_META_SCHEMA
+      ) {
+        throw new Error(
+          `Invalid input schema for tool ${toolName}: unsupported $schema ${schemaVersion}`,
+        );
+      }
+      let validate;
+      try {
+        validate = ajvInstance.compile(tool.inputSchema);
+      } catch (error) {
+        throw new Error(
+          `Invalid input schema for tool ${toolName}: ${error.message}`,
+        );
+      }
       const valid = validate(params);
       if (!valid) {
         throw new Error(

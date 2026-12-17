@@ -51,7 +51,9 @@ export type ShapeOutput<T extends zod.ZodRawShape> = zod.output<
   zod.ZodObject<T>
 >;
 
-export {default as ajv} from 'ajv';
+// Reuse the ajv 8 that the MCP SDK already bundles, so that the server ships
+// only one ajv.
+export {Ajv as ajv} from '@modelcontextprotocol/server/validators/ajv';
 export type {JSONSchema7, JSONSchema7Definition} from 'json-schema';
 export {
   DisposableStack,

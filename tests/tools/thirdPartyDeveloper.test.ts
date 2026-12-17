@@ -617,6 +617,113 @@ describe('thirdPartyDeveloperTools', () => {
           {msg: 'hi'},
         );
       });
+
+      it('rejects schemas that choose a meta-schema other than draft-07', async () => {
+        const {page, context, response, args} = createHandlerMocks({
+          categoryExperimentalThirdParty: true,
+        });
+        page.discoverThirdPartyDeveloperTools.resolves(
+          toolGroupsWithSchema({
+            ...benignSchema,
+            $schema: 'https://json-schema.org/draft/2020-12/schema',
+          }),
+        );
+
+        await assert.rejects(
+          async () => {
+            await executeThirdPartyDeveloperTool(args).handler(
+              {params: {toolName: 'test-tool', params: {msg: 'hi'}}, page},
+              response,
+              context,
+            );
+          },
+          {message: /Invalid input schema for tool test-tool: unsupported/},
+        );
+        sinon.assert.notCalled(page.executeThirdPartyDeveloperTool);
+      });
+
+      it('rejects a null schema and a $schema that is not a string', async () => {
+        const {page, context, response, args} = createHandlerMocks({
+          categoryExperimentalThirdParty: true,
+        });
+        // JSON round-tripping keeps the invalid values out of the type checker.
+        const schemas: JSONSchema7[] = [
+          JSON.parse('null'),
+          JSON.parse(JSON.stringify({$schema: 123})),
+          JSON.parse(JSON.stringify({$schema: null})),
+        ];
+        for (const schema of schemas) {
+          page.discoverThirdPartyDeveloperTools.resolves(
+            toolGroupsWithSchema(schema),
+          );
+          await assert.rejects(
+            async () => {
+              await executeThirdPartyDeveloperTool(args).handler(
+                {params: {toolName: 'test-tool', params: {}}, page},
+                response,
+                context,
+              );
+            },
+            {message: /Invalid input schema for tool test-tool/},
+          );
+        }
+        sinon.assert.notCalled(page.executeThirdPartyDeveloperTool);
+      });
+
+      it('rejects schemas with unknown keywords', async () => {
+        const {page, context, response, args} = createHandlerMocks({
+          categoryExperimentalThirdParty: true,
+        });
+        const unknownKeywordSchema: JSONSchema7 = JSON.parse(
+          JSON.stringify({type: 'object', unknownKeyword: true}),
+        );
+        page.discoverThirdPartyDeveloperTools.resolves(
+          toolGroupsWithSchema(unknownKeywordSchema),
+        );
+
+        await assert.rejects(
+          async () => {
+            await executeThirdPartyDeveloperTool(args).handler(
+              {params: {toolName: 'test-tool', params: {}}, page},
+              response,
+              context,
+            );
+          },
+          {message: /Invalid input schema for tool test-tool/},
+        );
+        sinon.assert.notCalled(page.executeThirdPartyDeveloperTool);
+      });
+
+      it('accepts the x-mcp-type keyword', async () => {
+        const {page, context, response, args} = createHandlerMocks({
+          categoryExperimentalThirdParty: true,
+        });
+        const elementSchema: JSONSchema7 = JSON.parse(
+          JSON.stringify({
+            type: 'object',
+            properties: {
+              element: {
+                'x-mcp-type': 'HTMLElement',
+                properties: {uid: {type: 'string'}},
+                required: ['uid'],
+              },
+            },
+          }),
+        );
+        page.discoverThirdPartyDeveloperTools.resolves(
+          toolGroupsWithSchema(elementSchema),
+        );
+
+        await executeThirdPartyDeveloperTool(args).handler(
+          {
+            params: {toolName: 'test-tool', params: {element: {uid: 'a'}}},
+            page,
+          },
+          response,
+          context,
+        );
+        sinon.assert.calledOnce(page.executeThirdPartyDeveloperTool);
+      });
     });
 
     it('handles JSON result', async () => {
