@@ -107,6 +107,20 @@ export const executeThirdPartyDeveloperTool: PageToolFactory = definePageTool(
         throw new Error(`Tool ${toolName} not found`);
       }
       const ajvInstance = new ajv();
+      // The schema comes from the inspected page. Check it against the fixed
+      // draft-07 meta-schema before compiling it: ajv would otherwise let a
+      // schema with `$id === $schema` act as its own meta-schema and reach
+      // the validator code generator unchecked.
+      if (
+        !ajvInstance.validate(
+          'http://json-schema.org/draft-07/schema',
+          tool.inputSchema,
+        )
+      ) {
+        throw new Error(
+          `Invalid input schema for tool ${toolName}: ${ajvInstance.errorsText()}`,
+        );
+      }
       const validate = ajvInstance.compile(tool.inputSchema);
       const valid = validate(params);
       if (!valid) {

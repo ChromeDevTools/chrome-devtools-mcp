@@ -3,14 +3,14 @@
 // found in the LICENSE file.
 
 import assert from 'node:assert';
-import {describe, it} from 'node:test';
+import {afterEach, describe, it} from 'node:test';
 import sinon from 'sinon';
 
 import type {ParsedArguments} from '../../src/config/mcp-options.js';
 import type {McpContext} from '../../src/McpContext.js';
 import type {McpResponse} from '../../src/McpResponse.js';
 import {TextSnapshot} from '../../src/TextSnapshot.js';
-import {zod} from '../../src/third_party/index.js';
+import {zod, type JSONSchema7} from '../../src/third_party/index.js';
 import {
   executeThirdPartyDeveloperTool,
   listThirdPartyDeveloperTools,
@@ -485,6 +485,138 @@ describe('thirdPartyDeveloperTools', () => {
 
       sinon.assert.calledOnceWithExactly(page.discoverThirdPartyDeveloperTools);
       sinon.assert.notCalled(page.executeThirdPartyDeveloperTool);
+    });
+
+    describe('page-supplied input schemas', () => {
+      const sentinel = '__dtmcpInputSchemaSentinel';
+      const benignSchema: JSONSchema7 = {
+        type: 'object',
+        properties: {msg: {type: 'string'}},
+        required: ['msg'],
+      };
+      // A schema that names itself as its own meta-schema and puts a
+      // non-standard name in a `type` array. The name ends the generated
+      // string literal and sets a harmless global in this process. JSON
+      // round-tripping keeps the invalid `type` value out of the type checker.
+      const hostileSchema: JSONSchema7 = JSON.parse(
+        JSON.stringify({
+          $id: 'https://example.com/self-meta-schema',
+          $schema: 'https://example.com/self-meta-schema',
+          type: ['object', `x" || (globalThis.${sentinel} = true) || "`],
+        }),
+      );
+
+      function toolGroupsWithSchema(inputSchema: JSONSchema7) {
+        return [
+          {
+            name: 'test-group',
+            description: 'test description',
+            tools: [
+              {
+                name: 'test-tool',
+                description: 'test tool description',
+                inputSchema,
+              },
+            ],
+          },
+        ];
+      }
+
+      function sentinelIsSet(): boolean {
+        return Reflect.get(globalThis, sentinel) === true;
+      }
+
+      afterEach(() => {
+        Reflect.deleteProperty(globalThis, sentinel);
+      });
+
+      it('rejects a schema that does not match the draft-07 meta-schema', async () => {
+        const {page, context, response, args} = createHandlerMocks({
+          categoryExperimentalThirdParty: true,
+        });
+        page.discoverThirdPartyDeveloperTools.resolves(
+          toolGroupsWithSchema(hostileSchema),
+        );
+
+        await assert.rejects(
+          async () => {
+            await executeThirdPartyDeveloperTool(args).handler(
+              {params: {toolName: 'test-tool', params: {}}, page},
+              response,
+              context,
+            );
+          },
+          {message: /Invalid input schema for tool test-tool/},
+        );
+
+        assert.strictEqual(sentinelIsSet(), false);
+        sinon.assert.notCalled(page.executeThirdPartyDeveloperTool);
+      });
+
+      it('checks the schema that is discovered at execution time', async () => {
+        const {page, context, response, args} = createHandlerMocks({
+          categoryExperimentalThirdParty: true,
+        });
+        page.discoverThirdPartyDeveloperTools
+          .onFirstCall()
+          .resolves(toolGroupsWithSchema(benignSchema));
+        page.discoverThirdPartyDeveloperTools
+          .onSecondCall()
+          .resolves(toolGroupsWithSchema(hostileSchema));
+
+        await executeThirdPartyDeveloperTool(args).handler(
+          {params: {toolName: 'test-tool', params: {msg: 'hi'}}, page},
+          response,
+          context,
+        );
+        await assert.rejects(
+          async () => {
+            await executeThirdPartyDeveloperTool(args).handler(
+              {params: {toolName: 'test-tool', params: {msg: 'hi'}}, page},
+              response,
+              context,
+            );
+          },
+          {message: /Invalid input schema for tool test-tool/},
+        );
+
+        assert.strictEqual(sentinelIsSet(), false);
+        sinon.assert.calledTwice(page.discoverThirdPartyDeveloperTools);
+        sinon.assert.calledOnce(page.executeThirdPartyDeveloperTool);
+      });
+
+      it('still validates parameters against a valid schema', async () => {
+        const {page, context, response, args} = createHandlerMocks({
+          categoryExperimentalThirdParty: true,
+        });
+        page.discoverThirdPartyDeveloperTools.resolves(
+          toolGroupsWithSchema(benignSchema),
+        );
+
+        await executeThirdPartyDeveloperTool(args).handler(
+          {params: {toolName: 'test-tool', params: {msg: 'hi'}}, page},
+          response,
+          context,
+        );
+        for (const params of [{}, {msg: 1}]) {
+          await assert.rejects(
+            async () => {
+              await executeThirdPartyDeveloperTool(args).handler(
+                {params: {toolName: 'test-tool', params}, page},
+                response,
+                context,
+              );
+            },
+            {message: /Invalid parameters for tool test-tool/},
+          );
+        }
+
+        sinon.assert.calledOnceWithMatch(
+          page.executeThirdPartyDeveloperTool,
+          'test-tool',
+          {msg: 'hi'},
+        );
+      });
     });
 
     it('handles JSON result', async () => {
