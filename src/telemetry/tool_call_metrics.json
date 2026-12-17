@@ -651,7 +651,8 @@
       },
       {
         "name": "selector_length",
-        "argType": "number"
+        "argType": "number",
+        "isDeprecated": true
       }
     ]
   },
