@@ -35,7 +35,7 @@ chrome-devtools uninstall_pwa "https://example.com/" # Uninstall PWA and close w
 
 ## Experimental Features
 
-`click_at` requires starting the daemon with `--experimentalVision=true`. WebMCP and third-party developer tools are enabled by default in the CLI (WebMCP still requires Chrome 150+ with `--enable-features=WebMCP`).
+`click_at` requires `--experimentalVision=true` on `start`. The other tools below are available by default (WebMCP requires Chrome 150+ with `--enable-features=WebMCP`); run `chrome-devtools start --help` for category flags and defaults.
 
 ```bash
 chrome-devtools click_at 1 100 200 # Clicks at the provided coordinates on page 1 (requires --experimentalVision=true on start)
