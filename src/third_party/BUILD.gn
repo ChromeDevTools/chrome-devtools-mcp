@@ -2,6 +2,7 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("../../../front_end/models/issues_manager/descriptions.gni")
 import("../../../scripts/build/ninja/bundle.gni")
 import("../../for_agents.gni")
 
@@ -17,26 +18,23 @@ copy("lighthouse_bundle") {
   data = [ "$target_gen_dir/lighthouse-devtools-mcp-bundle.js" ]
 }
 
-action("issue_descriptions") {
-  script = "//third_party/node/node.py"
-  _script = "../../scripts/copy-issue-descriptions.ts"
+# `data` names each description and not the directory that holds them. A
+# directory in the build output can keep files from an earlier build, so the
+# Chromium bots refuse one as a runtime dependency of a test.
+copy("issue_descriptions") {
   _descriptions_target = "../../../front_end/models/issues_manager:descriptions"
   _src_dir =
       get_label_info(_descriptions_target, "target_gen_dir") + "/descriptions"
   _dest_dir = "$target_gen_dir/issue-descriptions"
-  _stamp = "$target_gen_dir/issue-descriptions.stamp"
 
+  sources = []
+  data = []
+  foreach(_file, devtools_issue_description_files) {
+    sources += [ "$_src_dir/$_file" ]
+    data += [ "$_dest_dir/$_file" ]
+  }
+  outputs = [ "$_dest_dir/{{source_file_part}}" ]
   deps = [ _descriptions_target ]
-  inputs = [ _script ]
-  outputs = [ _stamp ]
-  data = [ "$_dest_dir/" ]
-
-  args = [
-    rebase_path(_script, root_build_dir),
-    rebase_path(_src_dir, root_build_dir),
-    rebase_path(_dest_dir, root_build_dir),
-    rebase_path(_stamp, root_build_dir),
-  ]
 }
 
 for_agents_module("third_party") {
