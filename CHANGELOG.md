@@ -2,6 +2,31 @@
 
 <!-- release-notes-start -->
 
+## [1.17.0](https://github.com/ChromeDevTools/chrome-devtools-mcp/compare/chrome-devtools-mcp-v1.16.0...chrome-devtools-mcp-v1.17.0) (2026-12-17)
+
+
+### 🎉 Features
+
+* add `performance_analyze_custom_track` tool ([823d5ba](https://chromium.googlesource.com/devtools/devtools-frontend/+/823d5ba3e4b12a3dfcfad3fa0fdaeb02306298e6))
+* support recording the browser window in `screencast_start` ([f26094c](https://chromium.googlesource.com/devtools/devtools-frontend/+/f26094c44f6c5c2c1f900a078ad803edcea6b8ab))
+* forward MCP abort signal to WebMCP tool execution ([4cea5dd](https://chromium.googlesource.com/devtools/devtools-frontend/+/4cea5dd49d5c4adfd821aad54b006052d11903e4))
+
+
+### 🛠️ Fixes
+
+* validate third-party developer tool schemas against draft-07 using ajv 8 ([aa1a45e](https://chromium.googlesource.com/devtools/devtools-frontend/+/aa1a45eac6d0ee7d4d013fa65972103c21fd5bbd), [039df1d](https://chromium.googlesource.com/devtools/devtools-frontend/+/039df1db957337ca391988a7d360584214ac1e90))
+* bound the browser WebSocket opening handshake ([6241e04](https://chromium.googlesource.com/devtools/devtools-frontend/+/6241e0438a533da89c117ef5b74064d8a5898077))
+* don't claim missing CrUX data when data was not fetched ([46f575c](https://chromium.googlesource.com/devtools/devtools-frontend/+/46f575c952ad2a7cad952c154f0741c477a44ff7))
+* target ES2023 when bundling for Node 20/22 compatibility ([d3e0d3d](https://chromium.googlesource.com/devtools/devtools-frontend/+/d3e0d3dc471d86af5a4247b5ede5465ff1169010))
+
+
+### ♻️ Chores
+
+* remove `selector` parameter from `take_snapshot` ([73bd8de](https://chromium.googlesource.com/devtools/devtools-frontend/+/73bd8de7e08da198c065db862f3c24f98e987151))
+* remove deprecated `--experimentalScreencast` flag ([355a1a8](https://chromium.googlesource.com/devtools/devtools-frontend/+/355a1a846712422d1b3e2ef3a8e1e7af15c00b48))
+* switch published license to BSD-3-Clause ([2e21bec](https://chromium.googlesource.com/devtools/devtools-frontend/+/2e21becee65323eb5ca238e8ae1405377740b04f))
+* update Puppeteer to 26.3.0 ([71adcce](https://chromium.googlesource.com/devtools/devtools-frontend/+/71adccecbfb33195ef7233f1b5f53c7093d74ddf)) and Lighthouse to 13.8.0 ([d0283d2](https://chromium.googlesource.com/devtools/devtools-frontend/+/d0283d2742e8f0942d904224247962c2f10897b4))
+
 ## [1.16.0](https://github.com/ChromeDevTools/chrome-devtools-mcp/compare/chrome-devtools-mcp-v1.15.0...chrome-devtools-mcp-v1.16.0) (2026-12-09)
 
 
