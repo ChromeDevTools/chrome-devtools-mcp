@@ -1871,6 +1871,55 @@ describe('third-party developer tools', () => {
     t.assert.snapshot(stabilizeStructuredContent(structuredContent));
   });
 
+  it('ignores errors during passive third-party developer tool discovery', async () => {
+    const response = new McpResponse(
+      createMockServerConfig({categoryExperimentalThirdParty: true}),
+    );
+    const page = createMockMcpPage({id: 1});
+    page.url.returns('https://example.com');
+    page.discoverThirdPartyDeveloperTools.rejects(
+      new Error(
+        'Execution context was destroyed, most likely because of a navigation.',
+      ),
+    );
+    response.setPage(page);
+    response.setIncludePages(true);
+    response.setListThirdPartyDeveloperTools({ignoreErrors: true});
+
+    const context = createMockMcpContext({selectedPage: page});
+    context.getPages.returns([page]);
+    context.isPageSelected.returns(true);
+
+    const {content, structuredContent} = await response.handle(context);
+    const text = getTextContent(content[0]);
+
+    sinon.assert.calledOnceWithExactly(page.discoverThirdPartyDeveloperTools);
+    assert.ok(text.includes('1: https://example.com [selected]'));
+    assert.ok(!text.includes('## Third-party developer tools'));
+    assert.ok(!('thirdPartyDeveloperTools' in structuredContent));
+  });
+
+  it('propagates errors during explicit third-party developer tool discovery', async () => {
+    const response = new McpResponse(
+      createMockServerConfig({categoryExperimentalThirdParty: true}),
+    );
+    const page = createMockMcpPage({id: 1});
+    page.discoverThirdPartyDeveloperTools.rejects(
+      new Error(
+        'Execution context was destroyed, most likely because of a navigation.',
+      ),
+    );
+    response.setPage(page);
+    response.setListThirdPartyDeveloperTools();
+
+    const context = createMockMcpContext({selectedPage: page});
+
+    await assert.rejects(
+      response.handle(context),
+      /Execution context was destroyed/,
+    );
+  });
+
   async function testIncludesThirdPartyDeveloperTools(
     handlerAction: (
       response: McpResponse,

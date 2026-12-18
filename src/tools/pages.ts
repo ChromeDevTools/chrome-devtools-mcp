@@ -33,7 +33,7 @@ export const listPages: ToolFactory = defineTool((args: ParsedArguments) => {
     verifyFilesSchema: {},
     handler: async (_request, response) => {
       response.setIncludePages(true);
-      response.setListThirdPartyDeveloperTools();
+      response.setListThirdPartyDeveloperTools({ignoreErrors: true});
       response.setListWebMcpTools();
     },
   };
@@ -65,7 +65,7 @@ export const selectPage: ToolFactory = defineTool((args: ParsedArguments) => ({
     await page.init({emulateFocus: true});
     context.selectPage(page);
     response.setIncludePages(true);
-    response.setListThirdPartyDeveloperTools();
+    response.setListThirdPartyDeveloperTools({ignoreErrors: true});
     response.setListWebMcpTools();
     if (request.params.bringToFront) {
       await page.pptrPage.bringToFront();
@@ -99,7 +99,7 @@ export const closePage: ToolFactory = defineTool(() => ({
       }
     }
     response.setIncludePages(true);
-    response.setListThirdPartyDeveloperTools();
+    response.setListThirdPartyDeveloperTools({ignoreErrors: true});
   },
 }));
 
@@ -193,7 +193,7 @@ export const newPage: ToolFactory = defineTool((args: ParsedArguments) => {
       }
 
       response.setIncludePages(true);
-      response.setListThirdPartyDeveloperTools();
+      response.setListThirdPartyDeveloperTools({ignoreErrors: true});
     },
   };
 });
@@ -355,7 +355,7 @@ export const navigatePage: PageToolFactory = definePageTool(
         }
 
         response.setIncludePages(true);
-        response.setListThirdPartyDeveloperTools();
+        response.setListThirdPartyDeveloperTools({ignoreErrors: true});
         response.setListWebMcpTools();
       },
     };

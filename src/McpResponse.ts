@@ -77,6 +77,7 @@ import type {
 import {LIST_CONSOLE_MESSAGES_TOOL_NAME} from './tools/toolNames.js';
 import type {CD4ACommentThread, PaginationOptions} from './types.js';
 import {stableIdSymbol, type WithSymbolId} from './utils/id.js';
+import {logger} from './utils/logger.js';
 import {paginate} from './utils/pagination.js';
 import {getFilterableResourceType} from './utils/resourceType.js';
 import {truncateText} from './utils/text.js';
@@ -162,7 +163,7 @@ export class McpResponse implements Response {
     options: CssFormatterOptions & PaginationOptions;
   };
   #listExtensions?: boolean;
-  #listThirdPartyDeveloperTools?: boolean;
+  #listThirdPartyDeveloperTools?: {ignoreErrors: boolean};
   #listWebMcpTools?: boolean;
   #devToolsData?: DevToolsData;
   #tabId?: string;
@@ -226,8 +227,10 @@ export class McpResponse implements Response {
     this.#listExtensions = true;
   }
 
-  setListThirdPartyDeveloperTools(): void {
-    this.#listThirdPartyDeveloperTools = true;
+  setListThirdPartyDeveloperTools(options?: {ignoreErrors?: boolean}): void {
+    this.#listThirdPartyDeveloperTools = {
+      ignoreErrors: options?.ignoreErrors ?? false,
+    };
   }
 
   setListWebMcpTools(): void {
@@ -692,7 +695,14 @@ export class McpResponse implements Response {
       this.#listThirdPartyDeveloperTools &&
       this.#page
     ) {
-      return await this.#page.discoverThirdPartyDeveloperTools();
+      try {
+        return await this.#page.discoverThirdPartyDeveloperTools();
+      } catch (err) {
+        if (!this.#listThirdPartyDeveloperTools.ignoreErrors) {
+          throw err;
+        }
+        logger?.('Failed to discover third-party developer tools', err);
+      }
     }
     return undefined;
   }

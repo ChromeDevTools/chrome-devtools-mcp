@@ -48,6 +48,7 @@ describe('pages', () => {
       sinon.assert.calledOnceWithExactly(response.setIncludePages, true);
       sinon.assert.calledOnceWithExactly(
         response.setListThirdPartyDeveloperTools,
+        {ignoreErrors: true},
       );
       sinon.assert.calledOnceWithExactly(response.setListWebMcpTools);
     });
@@ -248,6 +249,7 @@ describe('pages', () => {
       sinon.assert.calledOnceWithExactly(response.setIncludePages, true);
       sinon.assert.calledOnceWithExactly(
         response.setListThirdPartyDeveloperTools,
+        {ignoreErrors: true},
       );
       sinon.assert.calledOnceWithExactly(
         response.includeConsoleErrorsFrom,
@@ -920,6 +922,7 @@ describe('pages', () => {
       sinon.assert.calledOnceWithExactly(response.setIncludePages, true);
       sinon.assert.calledOnceWithExactly(
         response.setListThirdPartyDeveloperTools,
+        {ignoreErrors: true},
       );
       sinon.assert.calledOnceWithExactly(response.setListWebMcpTools);
     });
