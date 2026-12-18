@@ -26,6 +26,7 @@ import {
   createMockAXNode,
   createMockCDPSession,
   createMockDialog,
+  createMockElementHandle,
   createMockMcpResponse,
   createMockPuppeteerPage,
   createMockPuppeteerTarget,
@@ -534,6 +535,23 @@ describe('McpPage', () => {
         /McpPage \(id=1\) has already been disposed/,
       );
       sinon.assert.notCalled(target.page);
+    });
+
+    it('clears retained snapshot handles even if their disposal fails', async () => {
+      const target = createMockPuppeteerTarget();
+      const page = new McpPage(target, 1, {
+        config: createMockServerConfig(),
+        locatorClass: Locator,
+      });
+      const {handle} = createMockElementHandle();
+      handle.dispose.rejects(new Error('Session closed'));
+      page.extraHandles = [handle];
+
+      page.dispose();
+      await new Promise<void>(resolve => setImmediate(resolve));
+
+      sinon.assert.calledOnceWithExactly(handle.dispose);
+      assert.deepStrictEqual(page.extraHandles, []);
     });
 
     it('closes the underlying target without running init()', async () => {

@@ -317,13 +317,11 @@ export class TextSnapshot {
   ): Promise<void> {
     const {uniqueBackendNodeIdToMcpId} = page;
 
-    const createExtraNode = async (
+    const createExtraNode = (
       handle: ElementHandle,
-    ): Promise<TextSnapshotNode | null> => {
-      const backendNodeId = await handle.backendNodeId();
-      if (!backendNodeId || seenBackendNodeIds.has(backendNodeId)) {
-        return null;
-      }
+      backendNodeId: number,
+      tagValue: string,
+    ): TextSnapshotNode | null => {
       const uniqueBackendId = `custom_${backendNodeId}`;
       if (seenUniqueIds.has(uniqueBackendId)) {
         return null;
@@ -340,8 +338,6 @@ export class TextSnapshot {
       }
       seenUniqueIds.add(uniqueBackendId);
 
-      const tagHandle = await handle.getProperty('localName');
-      const tagValue = await tagHandle.jsonValue();
       const extraNode: TextSnapshotNode = {
         role: tagValue,
         id,
@@ -421,13 +417,49 @@ export class TextSnapshot {
       descendantIds: Set<number>;
     }> = [];
 
+    const discardHandle = async (handle: ElementHandle): Promise<void> => {
+      page.extraHandles = page.extraHandles.filter(item => item !== handle);
+      try {
+        await handle.dispose();
+      } catch (error) {
+        logger?.('Failed to dispose a retained snapshot element', error);
+      }
+    };
+
     for (const handle of page.extraHandles) {
-      const extraNode = await createExtraNode(handle);
+      // An iframe can disappear even when the main document stays alive.
+      // Resolve the handle before recording any IDs for this snapshot.
+      let backendNodeId: number;
+      let tagValue: string;
+      let attachTarget: TextSnapshotNode;
+      try {
+        backendNodeId = await handle.backendNodeId();
+        const {isConnected, localName} = await handle.evaluate(element => ({
+          isConnected: element.isConnected,
+          localName: element.localName,
+        }));
+        if (!isConnected && !extraHandles.length) {
+          await discardHandle(handle);
+          continue;
+        }
+        if (!backendNodeId || seenBackendNodeIds.has(backendNodeId)) {
+          continue;
+        }
+        tagValue = localName;
+        attachTarget = (await findAncestorNode(handle)) ?? rootNodeWithId;
+      } catch (error) {
+        if (extraHandles.length) {
+          throw error;
+        }
+        logger?.('Failed to read a retained snapshot element', error);
+        await discardHandle(handle);
+        continue;
+      }
+      const extraNode = createExtraNode(handle, backendNodeId, tagValue);
       if (!extraNode) {
         continue;
       }
       idToNode.set(extraNode.id, extraNode);
-      const attachTarget = (await findAncestorNode(handle)) || rootNodeWithId;
       const descendantIds = await findDescendantNodes(
         page,
         extraNode.backendNodeId,
