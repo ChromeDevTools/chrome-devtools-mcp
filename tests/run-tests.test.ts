@@ -610,6 +610,80 @@ describe('run-tests', () => {
       assert.ok(badRetries.stderr.includes("Invalid --retries value '-1'"));
     });
 
+    it('runs multiple iterations with --isolated-script-test-repeat', async () => {
+      const {exitCode, stdout, stderr} = await runRunner([
+        '--isolated-script-test-repeat=2',
+        '--isolated-script-test-filter=tests/utils/bytes.test.ts:parseByteSize:should parse bytes units',
+      ]);
+
+      assert.strictEqual(exitCode, 0, stderr);
+      assert.ok(stdout.includes('Repeat 1/2...'), stdout);
+      assert.ok(stdout.includes('Repeat 2/2...'), stdout);
+    });
+
+    it('runs a failed test again with --isolated-script-test-launcher-retry-limit', async () => {
+      const failingTest =
+        'tests/run-tests.test.ts:run-tests:expected-failure-fixture:fails when requested';
+      const {exitCode, stdout, stderr} = await runRunner(
+        [
+          '--isolated-script-test-launcher-retry-limit=1',
+          `--isolated-script-test-filter=${failingTest}`,
+        ],
+        {FOR_AGENTS_RUN_TESTS_FORCE_FAIL: '1'},
+      );
+
+      assert.strictEqual(exitCode, 1, `${stdout}\n${stderr}`);
+      assert.ok(stdout.includes('Run attempt 2...'), stdout);
+      assert.strictEqual(stdout.includes('Run attempt 3...'), false, stdout);
+    });
+
+    it('uses the option that comes last when both names of an option are given', async () => {
+      const failingTest =
+        'tests/run-tests.test.ts:run-tests:expected-failure-fixture:fails when requested';
+      const env = {FOR_AGENTS_RUN_TESTS_FORCE_FAIL: '1'};
+
+      const chromiumNameLast = await runRunner(
+        [
+          '--retries=0',
+          '--isolated-script-test-launcher-retry-limit=1',
+          `--isolated-script-test-filter=${failingTest}`,
+        ],
+        env,
+      );
+      assert.ok(
+        chromiumNameLast.stdout.includes('Run attempt 2...'),
+        chromiumNameLast.stdout,
+      );
+
+      const chromiumNameFirst = await runRunner(
+        [
+          '--isolated-script-test-launcher-retry-limit=1',
+          '--retries=0',
+          `--isolated-script-test-filter=${failingTest}`,
+        ],
+        env,
+      );
+      assert.strictEqual(
+        chromiumNameFirst.stdout.includes('Run attempt 2...'),
+        false,
+        chromiumNameFirst.stdout,
+      );
+    });
+
+    it('names --isolated-script-test-launcher-retry-limit in the error for an invalid value', async () => {
+      const {exitCode, stderr} = await runRunner([
+        '--isolated-script-test-launcher-retry-limit=abc',
+      ]);
+
+      assert.notStrictEqual(exitCode, 0);
+      assert.ok(
+        stderr.includes(
+          "Invalid --isolated-script-test-launcher-retry-limit value 'abc'",
+        ),
+        stderr,
+      );
+    });
+
     it('skips tests listed in --expectations-file', async () => {
       using dir = createTempDir('run-tests-e2e-expectations-');
       const outputPath = path.join(dir.path, 'output.json');

@@ -474,6 +474,18 @@ export function parseNonNegativeInt(
   return Number.parseInt(raw, 10);
 }
 
+// Parses the option in `names` that comes last on the command line. An option
+// can have a second name, e.g. the one that Chromium's test infrastructure
+// uses for it.
+function parseNonNegativeIntOption(
+  optionTokens: ReadonlyArray<{name: string; value: string | undefined}>,
+  names: string[],
+  fallback: number,
+): number {
+  const last = optionTokens.findLast(token => names.includes(token.name));
+  return last ? parseNonNegativeInt(last.name, last.value, fallback) : fallback;
+}
+
 export interface ExecuteTestRunsOptions {
   repeat: number;
   retries: number;
@@ -610,6 +622,14 @@ async function main(): Promise<void> {
     repeat: {
       type: 'string',
     },
+    // Chromium's test infrastructure uses these names for --repeat and
+    // --retries. Its bots pass them when they run failed tests again.
+    'isolated-script-test-repeat': {
+      type: 'string',
+    },
+    'isolated-script-test-launcher-retry-limit': {
+      type: 'string',
+    },
     'expectations-file': {
       type: 'string',
     },
@@ -640,13 +660,21 @@ async function main(): Promise<void> {
     tokens: true,
   });
 
+  const optionTokens = tokens.filter(token => token.kind === 'option');
   const shouldRetry = values.retry === true;
-  const retries = parseNonNegativeInt(
-    'retries',
-    values.retries,
+  const retries = parseNonNegativeIntOption(
+    optionTokens,
+    ['retries', 'isolated-script-test-launcher-retry-limit'],
     shouldRetry ? 2 : 0,
   );
-  const repeat = Math.max(1, parseNonNegativeInt('repeat', values.repeat, 1));
+  const repeat = Math.max(
+    1,
+    parseNonNegativeIntOption(
+      optionTokens,
+      ['repeat', 'isolated-script-test-repeat'],
+      1,
+    ),
+  );
   const isolatedScriptTestOutput =
     typeof values['isolated-script-test-output'] === 'string'
       ? path.resolve(callerCwd, values['isolated-script-test-output'])
