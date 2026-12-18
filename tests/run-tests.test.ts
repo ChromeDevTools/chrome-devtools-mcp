@@ -324,6 +324,33 @@ describe('run-tests', () => {
       assert.strictEqual(specialPattern.test('handles (a+b) [1]'), true);
       assert.strictEqual(specialPattern.test('handles aaab 1'), false);
     });
+
+    it('unescapes shell metacharacter tokens back to literal characters', () => {
+      const arrowPattern = compilePattern(
+        caseNameToPattern('suite:resolves_let_-_gt__var'),
+      );
+      assert.strictEqual(arrowPattern.test('resolves let -> var'), true);
+      assert.strictEqual(arrowPattern.test('resolves let -_gt_ var'), true);
+      assert.strictEqual(arrowPattern.test('resolves let - var'), false);
+
+      const tagPattern = compilePattern(
+        caseNameToPattern('suite:inline__lt_script_gt__tags'),
+      );
+      assert.strictEqual(tagPattern.test('inline <script> tags'), true);
+      assert.strictEqual(tagPattern.test('inline script tags'), false);
+
+      const allMetaPattern = compilePattern(
+        caseNameToPattern(
+          'suite:handles_a__amp__b__pipe__c__caret__d__pct___dblquote_e_dblquote_',
+        ),
+      );
+      assert.strictEqual(
+        allMetaPattern.test('handles a & b | c ^ d % "e"'),
+        true,
+      );
+      assert.strictEqual(allMetaPattern.test('handles a & b'), false);
+      assert.strictEqual(allMetaPattern.test('c'), false);
+    });
   });
 
   describe('parseShardConfig', () => {

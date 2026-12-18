@@ -10,6 +10,7 @@ import process from 'node:process';
 import {pathToFileURL} from 'node:url';
 import {parseArgs, type ParseArgsOptionsConfig} from 'node:util';
 
+import {SHELL_META_REPLACEMENTS} from '../../front_end/testing/TestIdGeneration.js';
 import {platform} from '../../test/conductor/platform.js';
 import {writeIsolatedScriptTestOutput} from '../../test/conductor/resultsdb.js';
 import {shardFilter} from '../../test/conductor/sharding.js';
@@ -23,6 +24,16 @@ import {
 const TEST_ID_REGEX = /^(.*?\.[tj]s):(.*)$/;
 const GLOB_CHAR_REGEX = /[*?[\]{}]/;
 const REGEXP_SPECIAL_CHARS_REGEX = /[.+?^${}()|[\]\\]/g;
+const ESCAPED_TOKEN_TO_PATTERN = new Map<string, string>(
+  Object.entries(SHELL_META_REPLACEMENTS).map(([char, token]) => {
+    const escapedChar = char.replace(REGEXP_SPECIAL_CHARS_REGEX, '\\$&');
+    return [token, `(?:${escapedChar}|${token})`];
+  }),
+);
+const CASE_NAME_TOKEN_REGEX = new RegExp(
+  `${[...ESCAPED_TOKEN_TO_PATTERN.keys()].join('|')}|_`,
+  'g',
+);
 
 export interface ParsedTestIdToken {
   negated: boolean;
@@ -230,8 +241,9 @@ export function caseNameToPattern(caseName: string): string {
       .replace(REGEXP_SPECIAL_CHARS_REGEX, '\\$&')
       .replaceAll('/', '\\/')
       .replaceAll('*', '.*')
-      .replace(/_dblquote_|_/g, match =>
-        match === '_dblquote_' ? '(?:"|_dblquote_)' : '(?:\\s+|[_:])',
+      .replace(
+        CASE_NAME_TOKEN_REGEX,
+        match => ESCAPED_TOKEN_TO_PATTERN.get(match) ?? '(?:\\s+|[_:])',
       );
     alternatives.add(escaped);
   };
