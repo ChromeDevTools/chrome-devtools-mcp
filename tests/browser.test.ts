@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 import assert from 'node:assert';
+import crypto from 'node:crypto';
 import {once} from 'node:events';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -13,8 +14,13 @@ import {finished} from 'node:stream/promises';
 import {describe, it} from 'node:test';
 import sinon from 'sinon';
 
+import {AUTH_TOKEN_HEADER} from '../src/AuthTokenStore.js';
 import {BrowserManager} from '../src/BrowserManager.js';
-import {puppeteer, type Browser} from '../src/third_party/browser.js';
+import {
+  puppeteer,
+  type Browser,
+  type ConnectOptions,
+} from '../src/third_party/browser.js';
 import {flushLogs, saveLogsToFile} from '../src/utils/logger.js';
 import {raceWithSignal} from '../src/utils/raceWithSignal.js';
 
@@ -1613,6 +1619,360 @@ describe('browser', () => {
         filterWithoutExtensions(mockTarget('about:blank')),
         true,
       );
+    });
+  });
+
+  describe('autoConnect auth tokens', () => {
+    async function withAutoConnectManager(
+      prefix: string,
+      fn: (manager: BrowserManager, userDataDir: string) => Promise<void>,
+      port = 9222,
+    ): Promise<void> {
+      using dir = createTempDir(prefix);
+      fs.writeFileSync(
+        path.join(dir.path, 'DevToolsActivePort'),
+        `${port}\n/devtools/browser/test`,
+      );
+      const manager = new BrowserManager(
+        createMockServerConfig({autoConnect: true, userDataDir: dir.path}),
+      );
+      await fn(manager, dir.path);
+    }
+
+    function sendWebSocketTextFrame(socket: Duplex, text: string): void {
+      const payload = Buffer.from(text, 'utf8');
+      const header =
+        payload.length < 126
+          ? Buffer.from([0x81, payload.length])
+          : Buffer.from([
+              0x81,
+              126,
+              (payload.length >> 8) & 0xff,
+              payload.length & 0xff,
+            ]);
+      socket.write(Buffer.concat([header, payload]));
+    }
+
+    function attachMinimalCdpWebSocket(
+      request: http.IncomingMessage,
+      socket: Duplex,
+      responseToken?: string,
+    ): void {
+      const key = request.headers['sec-websocket-key'];
+      assert.ok(typeof key === 'string');
+      const accept = crypto
+        .createHash('sha1')
+        .update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
+        .digest('base64');
+      const tokenHeader = responseToken
+        ? `${AUTH_TOKEN_HEADER}: ${responseToken}\r\n`
+        : '';
+      socket.write(
+        'HTTP/1.1 101 Switching Protocols\r\n' +
+          'Upgrade: websocket\r\n' +
+          'Connection: Upgrade\r\n' +
+          `Sec-WebSocket-Accept: ${accept}\r\n` +
+          tokenHeader +
+          '\r\n',
+      );
+
+      let buffer = Buffer.alloc(0);
+      socket.on('data', (chunk: Buffer) => {
+        buffer = Buffer.concat([buffer, chunk]);
+        while (buffer.length >= 2) {
+          const opcode = buffer[0] & 0x0f;
+          const masked = (buffer[1] & 0x80) !== 0;
+          let payloadLength = buffer[1] & 0x7f;
+          let offset = 2;
+          if (payloadLength === 126) {
+            if (buffer.length < 4) {
+              return;
+            }
+            payloadLength = buffer.readUInt16BE(2);
+            offset = 4;
+          }
+          const maskLength = masked ? 4 : 0;
+          if (buffer.length < offset + maskLength + payloadLength) {
+            return;
+          }
+          const mask = masked ? buffer.subarray(offset, offset + 4) : undefined;
+          const payload = Buffer.from(
+            buffer.subarray(
+              offset + maskLength,
+              offset + maskLength + payloadLength,
+            ),
+          );
+          buffer = buffer.subarray(offset + maskLength + payloadLength);
+          if (mask) {
+            for (let i = 0; i < payload.length; i++) {
+              payload[i] ^= mask[i % 4];
+            }
+          }
+          if (opcode === 0x8) {
+            socket.end();
+            return;
+          }
+          if (opcode === 0x1) {
+            const msg: unknown = JSON.parse(payload.toString('utf8'));
+            if (
+              typeof msg === 'object' &&
+              msg !== null &&
+              'id' in msg &&
+              'method' in msg
+            ) {
+              const result =
+                msg.method === 'Target.getBrowserContexts'
+                  ? {browserContextIds: []}
+                  : {};
+              sendWebSocketTextFrame(
+                socket,
+                JSON.stringify({id: msg.id, result}),
+              );
+            }
+          }
+        }
+      });
+    }
+
+    it('captures, reuses, rotates, and clears auth tokens over HTTP upgrade', async () => {
+      await using endpoint = http.createServer();
+      const sockets = new Set<Duplex>();
+      const signal = AbortSignal.timeout(10_000);
+      const receivedTokens: Array<string | string[] | undefined> = [];
+      let upgrades = 0;
+
+      endpoint.on('upgrade', (request, socket) => {
+        sockets.add(socket);
+        socket.once('close', () => sockets.delete(socket));
+        receivedTokens.push(request.headers['x-devtools-auth-token']);
+        upgrades++;
+        if (upgrades === 1) {
+          attachMinimalCdpWebSocket(request, socket, 'real-token-1');
+          return;
+        }
+        if (upgrades === 2) {
+          attachMinimalCdpWebSocket(request, socket);
+          return;
+        }
+        if (upgrades === 3) {
+          attachMinimalCdpWebSocket(request, socket, 'real-token-2');
+          return;
+        }
+        if (upgrades === 4) {
+          socket.end('HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n');
+          return;
+        }
+        attachMinimalCdpWebSocket(request, socket, 'real-token-3');
+      });
+
+      try {
+        endpoint.listen(0, '127.0.0.1');
+        await once(endpoint, 'listening', {signal});
+        const address = endpoint.address();
+        assert.ok(address && typeof address === 'object');
+        await withAutoConnectManager(
+          'auto-connect-real-upgrade-',
+          async manager => {
+            await raceWithSignal(manager.ensureBrowser(), signal);
+            await manager.close();
+
+            await raceWithSignal(manager.ensureBrowser(), signal);
+            await manager.close();
+
+            await raceWithSignal(manager.ensureBrowser(), signal);
+            await manager.close();
+
+            await assert.rejects(
+              raceWithSignal(manager.ensureBrowser(), signal),
+              /Could not connect/,
+            );
+
+            await raceWithSignal(manager.ensureBrowser(), signal);
+            await manager.close();
+          },
+          address.port,
+        );
+
+        assert.deepStrictEqual(receivedTokens, [
+          undefined,
+          'real-token-1',
+          'real-token-1',
+          'real-token-2',
+          undefined,
+        ]);
+      } finally {
+        for (const socket of sockets) {
+          socket.destroy();
+        }
+      }
+    });
+
+    it('handles Chrome without auth token support gracefully', async () => {
+      const sentHeaders: Array<Record<string, string> | undefined> = [];
+      sinon
+        .stub(puppeteer, 'connect')
+        .callsFake(async (options: ConnectOptions) => {
+          sentHeaders.push(options.wsOptions?.headers);
+          options.wsOptions?.onResponseHeaders?.({});
+          return createMockPuppeteerBrowser();
+        });
+
+      await withAutoConnectManager('auto-connect-no-token-', async manager => {
+        await manager.ensureBrowser();
+        await manager.close();
+        await manager.ensureBrowser();
+        await manager.close();
+      });
+
+      assert.deepStrictEqual(sentHeaders, [undefined, undefined]);
+    });
+
+    it('keeps cached token across non-403 connect errors', async () => {
+      const sentTokens: Array<string | undefined> = [];
+      let callCount = 0;
+      sinon
+        .stub(puppeteer, 'connect')
+        .callsFake(async (options: ConnectOptions) => {
+          callCount++;
+          sentTokens.push(options.wsOptions?.headers?.[AUTH_TOKEN_HEADER]);
+          if (callCount === 1) {
+            options.wsOptions?.onResponseHeaders?.({
+              'x-devtools-auth-token': 'token-keep',
+            });
+            return createMockPuppeteerBrowser();
+          }
+          if (callCount === 2) {
+            throw new Error('Opening handshake has timed out');
+          }
+          return createMockPuppeteerBrowser();
+        });
+
+      await withAutoConnectManager(
+        'auto-connect-transient-error-',
+        async manager => {
+          await manager.ensureBrowser();
+          await manager.close();
+          await assert.rejects(manager.ensureBrowser(), /Could not connect/);
+          await manager.ensureBrowser();
+          await manager.close();
+        },
+      );
+
+      assert.deepStrictEqual(sentTokens, [
+        undefined,
+        'token-keep',
+        'token-keep',
+      ]);
+    });
+
+    it('stores and clears tokens for channel-based autoConnect including wrapped 403 errors', async () => {
+      using fakeHome = createTempDir('auto-connect-channel-home-');
+      sinon.stub(os, 'homedir').returns(fakeHome.path);
+      sinon.stub(fs, 'realpathSync').callsFake(p => path.resolve(String(p)));
+      const sentTokens: Array<string | undefined> = [];
+      let callCount = 0;
+      sinon
+        .stub(puppeteer, 'connect')
+        .callsFake(async (options: ConnectOptions) => {
+          callCount++;
+          sentTokens.push(options.wsOptions?.headers?.[AUTH_TOKEN_HEADER]);
+          if (callCount === 1) {
+            options.wsOptions?.onResponseHeaders?.({
+              'x-devtools-auth-token': 'channel-token-1',
+            });
+            return createMockPuppeteerBrowser();
+          }
+          if (callCount === 2) {
+            throw new Error(
+              'Could not find DevToolsActivePort for chrome at /tmp/DevToolsActivePort',
+              {cause: new Error('Unexpected server response: 403')},
+            );
+          }
+          return createMockPuppeteerBrowser();
+        });
+
+      const manager = new BrowserManager(
+        createMockServerConfig({
+          autoConnect: true,
+          channel: 'stable',
+        }),
+      );
+
+      await manager.ensureBrowser();
+      await manager.close();
+      await assert.rejects(manager.ensureBrowser(), /Could not connect/);
+      await manager.ensureBrowser();
+      await manager.close();
+
+      assert.deepStrictEqual(sentTokens, [
+        undefined,
+        'channel-token-1',
+        undefined,
+      ]);
+    });
+
+    it('redacts X-DevTools-Auth-Token in connection logs', async () => {
+      const secretToken = 'AUTH_TOKEN_SECRET_987654';
+      let callCount = 0;
+      sinon
+        .stub(puppeteer, 'connect')
+        .callsFake(async (options: ConnectOptions) => {
+          callCount++;
+          if (callCount === 1) {
+            options.wsOptions?.onResponseHeaders?.({
+              'x-devtools-auth-token': secretToken,
+            });
+          }
+          return createMockPuppeteerBrowser();
+        });
+
+      await withAutoConnectManager(
+        'auto-connect-token-log-',
+        async (manager, dirPath) => {
+          const logPath = path.join(dirPath, 'connect.log');
+          const logFile = saveLogsToFile(logPath);
+          try {
+            await manager.ensureBrowser();
+            await manager.close();
+            await manager.ensureBrowser();
+            await manager.close();
+          } finally {
+            await flushLogs(logFile);
+          }
+
+          const logContent = fs.readFileSync(logPath, 'utf8');
+          assert.ok(logContent.includes(`"${AUTH_TOKEN_HEADER}":"[REDACTED]"`));
+          assert.ok(!logContent.includes(secretToken));
+        },
+      );
+    });
+
+    it('does not attach onResponseHeaders for wsEndpoint or browserUrl connections', async () => {
+      const seenCallbacks: unknown[] = [];
+      sinon
+        .stub(puppeteer, 'connect')
+        .callsFake(async (options: ConnectOptions) => {
+          seenCallbacks.push(options.wsOptions?.onResponseHeaders);
+          return createMockPuppeteerBrowser();
+        });
+
+      const wsManager = new BrowserManager(
+        createMockServerConfig({
+          wsEndpoint: 'ws://127.0.0.1:9222/devtools/browser/abc',
+        }),
+      );
+      await wsManager.ensureBrowser();
+      await wsManager.close();
+
+      const urlManager = new BrowserManager(
+        createMockServerConfig({
+          browserUrl: 'http://127.0.0.1:9222',
+        }),
+      );
+      await urlManager.ensureBrowser();
+      await urlManager.close();
+
+      assert.deepStrictEqual(seenCallbacks, [undefined, undefined]);
     });
   });
 });

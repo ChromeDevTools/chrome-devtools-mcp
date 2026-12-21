@@ -53,7 +53,7 @@ export {
   resolveDefaultUserDataDir,
   detectBrowserPlatform,
   Browser as BrowserEnum,
-  type ChromeReleaseChannel as BrowsersChromeReleaseChannel,
+  ChromeReleaseChannel as BrowsersChromeReleaseChannel,
 } from '@puppeteer/browsers';
 
 DevToolsRoot.Runtime.experiments.register({
