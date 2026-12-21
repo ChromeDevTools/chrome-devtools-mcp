@@ -197,6 +197,21 @@ function isBackendNodeId(
   return typeof id === 'number';
 }
 
+function normalizedTextSelector(value: string): string | undefined {
+  // Puppeteer's selector parser drops U+2028/U+2029 to an empty string,
+  // which would match any element on the page.
+  if (/[\u2028\u2029]/.test(value)) {
+    return undefined;
+  }
+  // Replace raw line breaks with spaces because Puppeteer's selector parser
+  // breaks on \r/\n, and Puppeteer collapses ASCII spaces on its own.
+  const singleLine = value.replace(/[\r\n]/g, ' ');
+  // Escape only \ and " instead of using JSON.stringify, because Puppeteer
+  // strips backslashes literally and does not decode JSON escapes like \b.
+  const escaped = singleLine.replace(/[\\"]/g, '\\$&');
+  return `::-p-text-normalized("${escaped}")`;
+}
+
 /**
  * Per-page state wrapper. Consolidates dialog, snapshot, emulation,
  * and metadata that were previously scattered across Maps in McpContext.
@@ -1779,6 +1794,10 @@ export class McpPage implements ContextPage {
               frame.locator(`aria/${value}`),
               frame.locator(`text/${value}`),
             ];
+            const normalizedSelector = normalizedTextSelector(value);
+            if (normalizedSelector) {
+              locators.push(frame.locator(normalizedSelector));
+            }
             return visible
               ? locators.map(locator => locator.setVisibility('visible'))
               : locators;

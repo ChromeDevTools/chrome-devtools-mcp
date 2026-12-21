@@ -62,9 +62,7 @@ export const waitFor: PageToolFactory = definePageTool(() => ({
       .describe(
         'Non-empty list of texts. Resolves when any value matches an ' +
           'accessible name exactly or is a substring of DOM text. Matching ' +
-          'is case-sensitive. DOM text preserves spaces and newlines, unlike ' +
-          'snapshot text which may normalize whitespace. Use the original ' +
-          'whitespace or a shorter distinctive substring.',
+          'is case-sensitive and normalizes ASCII whitespace.',
       ),
     ...timeoutSchema,
     visible: zod
@@ -89,9 +87,8 @@ export const waitFor: PageToolFactory = definePageTool(() => ({
       const {TimeoutError} = await loadBrowser();
       if (error instanceof TimeoutError) {
         throw new TimeoutError(
-          `${error.message}. Text matching is case-sensitive. DOM text must ` +
-            'preserve spaces and newlines, whereas snapshot text may ' +
-            'normalize whitespace. Try a shorter distinctive substring.',
+          `${error.message}. Text matching is case-sensitive. Try a shorter ` +
+            'distinctive substring.',
           {cause: error},
         );
       }

@@ -1545,12 +1545,145 @@ describe('McpPage', () => {
         lateFrame.locator.secondCall,
         'text/Saved',
       );
-      sinon.assert.calledTwice(frameLocator.setVisibility);
+      sinon.assert.calledWithExactly(
+        lateFrame.locator.thirdCall,
+        '::-p-text-normalized("Saved")',
+      );
+      sinon.assert.calledThrice(frameLocator.setVisibility);
       sinon.assert.alwaysCalledWithExactly(
         frameLocator.setVisibility,
         'visible',
       );
       sinon.assert.calledOnceWithExactly(lateRaceSetTimeout, 0);
+    });
+
+    async function createMockWaitForPage() {
+      const {mcpPage, pptrPage} = await createMcpPage();
+      const frame = sinon.createStubInstance(Frame);
+      const frameLocator = sinon.createStubInstance<Locator<Element>>(Locator);
+      frame.locator.returns(frameLocator);
+      pptrPage.frames.returns([frame]);
+      const race = Locator.race([]);
+      sinon.stub(race, 'wait').resolves();
+      sinon.stub(Locator, 'race').returns(race);
+      return {mcpPage, frame};
+    }
+
+    it('replaces line breaks with spaces in the normalized text selector', async () => {
+      const {mcpPage, frame} = await createMockWaitForPage();
+
+      await mcpPage.waitForTextOnPage(['Order\r\nconfirmed']);
+
+      sinon.assert.calledThrice(frame.locator);
+      sinon.assert.calledWithExactly(
+        frame.locator.thirdCall,
+        '::-p-text-normalized("Order  confirmed")',
+      );
+    });
+
+    it('preserves non-breaking spaces in the normalized text selector', async () => {
+      const {mcpPage, frame} = await createMockWaitForPage();
+
+      await mcpPage.waitForTextOnPage(['Hello\u00A0world\nnow']);
+
+      sinon.assert.calledThrice(frame.locator);
+      sinon.assert.calledWithExactly(
+        frame.locator.thirdCall,
+        '::-p-text-normalized("Hello\u00A0world now")',
+      );
+    });
+
+    it('escapes quotes and backslashes in the normalized text selector', async () => {
+      const {mcpPage, frame} = await createMockWaitForPage();
+
+      await mcpPage.waitForTextOnPage(['Say "hi" \\ bye']);
+
+      sinon.assert.calledThrice(frame.locator);
+      sinon.assert.calledWithExactly(
+        frame.locator.thirdCall,
+        '::-p-text-normalized("Say \\"hi\\" \\\\ bye")',
+      );
+    });
+
+    it('preserves control characters in the normalized text selector', async () => {
+      const {mcpPage, frame} = await createMockWaitForPage();
+
+      await mcpPage.waitForTextOnPage(['bs\bhere\u000B']);
+
+      sinon.assert.calledThrice(frame.locator);
+      sinon.assert.calledWithExactly(
+        frame.locator.thirdCall,
+        '::-p-text-normalized("bs\bhere\u000B")',
+      );
+    });
+
+    it('omits the normalized text selector for Unicode line separators', async () => {
+      const {mcpPage, frame} = await createMockWaitForPage();
+
+      await mcpPage.waitForTextOnPage(['Line\u2028break']);
+
+      sinon.assert.calledTwice(frame.locator);
+      sinon.assert.calledWithExactly(
+        frame.locator.firstCall,
+        'aria/Line\u2028break',
+      );
+      sinon.assert.calledWithExactly(
+        frame.locator.secondCall,
+        'text/Line\u2028break',
+      );
+    });
+
+    it('omits the normalized text selector for Unicode paragraph separators', async () => {
+      const {mcpPage, frame} = await createMockWaitForPage();
+
+      await mcpPage.waitForTextOnPage(['Line\u2029break']);
+
+      sinon.assert.calledTwice(frame.locator);
+      sinon.assert.calledWithExactly(
+        frame.locator.firstCall,
+        'aria/Line\u2029break',
+      );
+      sinon.assert.calledWithExactly(
+        frame.locator.secondCall,
+        'text/Line\u2029break',
+      );
+    });
+
+    it('matches text with line breaks in HTML source', async () => {
+      await withMcpContext(async (_response, context) => {
+        const mcpPage = context.getSelectedMcpPage();
+        await mcpPage.pptrPage.setContent('<p>Order\n    confirmed</p>');
+
+        const element = await mcpPage.waitForTextOnPage(['Order confirmed']);
+        assert.ok(element);
+      });
+    });
+
+    it('matches text with repeated spaces in HTML source', async () => {
+      await withMcpContext(async (_response, context) => {
+        const mcpPage = context.getSelectedMcpPage();
+        await mcpPage.pptrPage.setContent('<p>Multi   spaced    words</p>');
+
+        const element = await mcpPage.waitForTextOnPage(['Multi spaced words']);
+        assert.ok(element);
+      });
+    });
+
+    it('times out on hidden text with line breaks when visible is true', async () => {
+      await withMcpContext(async (_response, context) => {
+        const mcpPage = context.getSelectedMcpPage();
+        await mcpPage.pptrPage.setContent(
+          '<p style="display:none">Order\n    confirmed</p>',
+        );
+
+        await assert.rejects(
+          mcpPage.waitForTextOnPage(['Order confirmed'], {
+            timeout: 300,
+            visible: true,
+          }),
+          /Timed out/,
+        );
+      });
     });
   });
 

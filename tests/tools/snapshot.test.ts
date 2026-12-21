@@ -43,7 +43,7 @@ describe('snapshot', () => {
   });
 
   describe('wait_for', () => {
-    it('explains whitespace matching when the wait times out', async () => {
+    it('explains case-sensitive matching when the wait times out', async () => {
       const {page, context, response, args} = createHandlerMocks();
       const error = new TimeoutError('Timed out after waiting 2000ms');
       page.waitForTextOnPage.rejects(error);
@@ -59,9 +59,8 @@ describe('snapshot', () => {
           assert.strictEqual(thrown.cause, error);
           assert.strictEqual(
             thrown.message,
-            `${error.message}. Text matching is case-sensitive. DOM text must ` +
-              'preserve spaces and newlines, whereas snapshot text may ' +
-              'normalize whitespace. Try a shorter distinctive substring.',
+            `${error.message}. Text matching is case-sensitive. Try a shorter ` +
+              'distinctive substring.',
           );
           return true;
         },
@@ -89,9 +88,8 @@ describe('snapshot', () => {
       );
       const result = await response.handle(context);
       const message =
-        `${error.message}. Text matching is case-sensitive. DOM text must ` +
-        'preserve spaces and newlines, whereas snapshot text may ' +
-        'normalize whitespace. Try a shorter distinctive substring.';
+        `${error.message}. Text matching is case-sensitive. Try a shorter ` +
+        'distinctive substring.';
       assert.deepStrictEqual(result.content, [
         {type: 'text', text: `Error: ${message}`},
       ]);
