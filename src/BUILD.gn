@@ -6,6 +6,7 @@ import("../for_agents.gni")
 
 for_agents_module("core") {
   sources = [
+    "AuthTokenFile.ts",
     "AuthTokenStore.ts",
     "BrowserManager.ts",
     "LogpointManager.ts",

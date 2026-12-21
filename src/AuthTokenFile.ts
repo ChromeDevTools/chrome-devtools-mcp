@@ -1,0 +1,210 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import process from 'node:process';
+
+import {logger} from './utils/logger.js';
+
+const TOKEN_FILE_VERSION = 1;
+const CONFIG_DIR_NAME = 'chrome-devtools-mcp';
+const TOKEN_FILE_NAME = 'auth-tokens.json';
+
+export interface StoredAuthToken {
+  token: string;
+  issuedAt: string;
+}
+
+export interface AuthTokensFilePathOptions {
+  env?: NodeJS.ProcessEnv;
+  platform?: NodeJS.Platform;
+  homedir?: string;
+}
+
+class AuthTokenFileError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'AuthTokenFileError';
+  }
+}
+
+function formatSafeErrorForLog(error: unknown): string {
+  if (error instanceof AuthTokenFileError) {
+    return error.message;
+  }
+  if (error instanceof Error) {
+    if ('code' in error && typeof error.code === 'string') {
+      return error.code;
+    }
+    return error.name;
+  }
+  return 'UnknownError';
+}
+
+/**
+ * Returns the platform-appropriate path for `auth-tokens.json`:
+ * - Unix: `$XDG_CONFIG_HOME/chrome-devtools-mcp/auth-tokens.json` (falling back
+ *   to `~/.config/chrome-devtools-mcp/auth-tokens.json`).
+ * - Windows: `%LOCALAPPDATA%/chrome-devtools-mcp/auth-tokens.json` (falling
+ *   back to `%USERPROFILE%/AppData/Local/chrome-devtools-mcp/auth-tokens.json`).
+ */
+export function getAuthTokensFilePath(
+  options: AuthTokensFilePathOptions = {},
+): string {
+  const env = options.env ?? process.env;
+  const platform = options.platform ?? os.platform();
+  const pathModule = platform === 'win32' ? path.win32 : path.posix;
+  if (platform === 'win32') {
+    const localAppData = env['LOCALAPPDATA'];
+    const baseDir =
+      localAppData && pathModule.isAbsolute(localAppData)
+        ? localAppData
+        : pathModule.join(options.homedir ?? os.homedir(), 'AppData', 'Local');
+    return pathModule.join(baseDir, CONFIG_DIR_NAME, TOKEN_FILE_NAME);
+  }
+  const xdgConfigHome = env['XDG_CONFIG_HOME'];
+  const baseDir =
+    xdgConfigHome && pathModule.isAbsolute(xdgConfigHome)
+      ? xdgConfigHome
+      : pathModule.join(options.homedir ?? os.homedir(), '.config');
+  return pathModule.join(baseDir, CONFIG_DIR_NAME, TOKEN_FILE_NAME);
+}
+
+function openSecurePosixDir(
+  dirPath: string,
+  create: boolean,
+): {fd: number; stats: fs.Stats} {
+  if (create) {
+    fs.mkdirSync(dirPath, {recursive: true, mode: 0o700});
+  }
+  const flags =
+    fs.constants.O_RDONLY |
+    (fs.constants.O_DIRECTORY ?? 0) |
+    (fs.constants.O_NOFOLLOW ?? 0);
+  const fd = fs.openSync(dirPath, flags);
+  try {
+    const stats = fs.fstatSync(fd);
+    if (!stats.isDirectory()) {
+      throw new AuthTokenFileError(
+        `Auth token directory ${dirPath} is not a directory.`,
+      );
+    }
+    const currentUid = process.geteuid?.();
+    if (currentUid !== undefined && stats.uid !== currentUid) {
+      throw new AuthTokenFileError(
+        `Auth token directory ${dirPath} is not owned by the current user.`,
+      );
+    }
+    if ((stats.mode & 0o077) !== 0) {
+      if (create) {
+        fs.fchmodSync(fd, 0o700);
+      } else {
+        throw new AuthTokenFileError(
+          `Auth token directory ${dirPath} has insecure permissions.`,
+        );
+      }
+    }
+    return {fd, stats};
+  } catch (error) {
+    fs.closeSync(fd);
+    throw error;
+  }
+}
+
+function assertSameInode(dirPath: string, expected: fs.Stats): void {
+  const current = fs.lstatSync(dirPath);
+  if (
+    current.isSymbolicLink() ||
+    !current.isDirectory() ||
+    current.dev !== expected.dev ||
+    current.ino !== expected.ino
+  ) {
+    throw new AuthTokenFileError(
+      `Auth token directory ${dirPath} changed during file operation.`,
+    );
+  }
+}
+
+function serializeTokenFile(entries: Map<string, StoredAuthToken>): string {
+  const tokens: Record<string, StoredAuthToken> = Object.create(null);
+  for (const [key, entry] of entries) {
+    tokens[key] = entry;
+  }
+  return JSON.stringify({version: TOKEN_FILE_VERSION, tokens}, null, 2) + '\n';
+}
+
+/**
+ * Atomically writes `auth-tokens.json` with `0700` directory and `0600` file
+ * permissions using an exclusive temp file and rename.
+ */
+export function writeAuthTokenFile(
+  filePath: string,
+  entries: Map<string, StoredAuthToken>,
+): void {
+  const isWindows = os.platform() === 'win32';
+  const dirPath = path.dirname(filePath);
+  let dirHandle: {fd: number; stats: fs.Stats} | undefined;
+  let tempPath: string | undefined;
+
+  try {
+    if (isWindows) {
+      fs.mkdirSync(dirPath, {recursive: true});
+      const dirStats = fs.lstatSync(dirPath);
+      if (dirStats.isSymbolicLink() || !dirStats.isDirectory()) {
+        throw new AuthTokenFileError(
+          `Auth token directory ${dirPath} is not a directory.`,
+        );
+      }
+    } else {
+      dirHandle = openSecurePosixDir(dirPath, true);
+    }
+
+    const payload = serializeTokenFile(entries);
+    const nonce = crypto.randomBytes(12).toString('hex');
+    const candidateTempPath = path.join(
+      dirPath,
+      `.auth-tokens.${process.pid}.${nonce}.tmp`,
+    );
+
+    const openFlags =
+      fs.constants.O_WRONLY |
+      fs.constants.O_CREAT |
+      fs.constants.O_EXCL |
+      (isWindows ? 0 : (fs.constants.O_NOFOLLOW ?? 0));
+    const fd = fs.openSync(candidateTempPath, openFlags, 0o600);
+    tempPath = candidateTempPath;
+    try {
+      if (!isWindows) {
+        fs.fchmodSync(fd, 0o600);
+      }
+      fs.writeFileSync(fd, payload, 'utf8');
+    } finally {
+      fs.closeSync(fd);
+    }
+
+    if (dirHandle !== undefined) {
+      assertSameInode(dirPath, dirHandle.stats);
+    }
+    fs.renameSync(tempPath, filePath);
+    tempPath = undefined;
+  } catch (error) {
+    logger?.(
+      `Failed to persist auth tokens to ${filePath}: ${formatSafeErrorForLog(error)}`,
+    );
+  } finally {
+    if (tempPath !== undefined) {
+      try {
+        fs.rmSync(tempPath, {force: true});
+      } catch {
+        // Best-effort cleanup; do not leak dirHandle.fd or throw.
+      }
+    }
+    if (dirHandle !== undefined) {
+      fs.closeSync(dirHandle.fd);
+    }
+  }
+}

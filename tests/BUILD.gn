@@ -41,6 +41,7 @@ for_agents_test_module("helpers") {
 
 for_agents_test_module("root_tests") {
   sources = [
+    "AuthTokenFile.test.ts",
     "AuthTokenStore.test.ts",
     "LogpointManager.test.ts",
     "McpContext.test.ts",
