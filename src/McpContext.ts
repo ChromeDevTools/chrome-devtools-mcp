@@ -114,6 +114,10 @@ const FEATURE_CONTROLLERS: readonly FeatureController[] = [
     onChange: context => context.syncNetworkRestrictions(),
   },
   {
+    gate: {options: ['visualizeClicks']},
+    onChange: context => context.syncInputVisualization(),
+  },
+  {
     gate: {options: ['sourceMaps']},
     onChange: context => context.syncSourceMaps(),
   },
@@ -306,6 +310,17 @@ export class McpContext implements Context, BrowserlessContext {
         allowlist: allowedUrlPattern,
       });
     }
+  }
+
+  /**
+   * Synchronizes click visualization across initialized pages.
+   */
+  async syncInputVisualization(): Promise<void> {
+    await Promise.all(
+      Array.from(this.#allMcpPages(), mcpPage =>
+        mcpPage.syncInputVisualization(),
+      ),
+    );
   }
 
   /**

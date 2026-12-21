@@ -513,5 +513,13 @@
   {
     "name": "idle_timeout_present",
     "flagType": "boolean"
+  },
+  {
+    "name": "visualize_clicks_present",
+    "flagType": "boolean"
+  },
+  {
+    "name": "visualize_clicks",
+    "flagType": "boolean"
   }
 ]

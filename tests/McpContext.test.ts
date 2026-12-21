@@ -2007,6 +2007,95 @@ describe('McpContext', () => {
       context.dispose();
     });
 
+    it('does not eagerly call browser.visualizeInput on initial browser connection', async () => {
+      const browser = createMockPuppeteerBrowser();
+      const config = createMockServerConfig({visualizeClicks: true});
+      await createMockContext({browser, config});
+
+      sinon.assert.notCalled(browser.visualizeInput);
+    });
+
+    it('updates click visualization on tracked pages only when visualizeClicks changes', async () => {
+      const config = createMockServerConfig();
+      const context = await createMockContext({config});
+      const mcpPage = context.getSelectedMcpPage();
+      const syncInputVisualizationSpy = sinon.spy(
+        mcpPage,
+        'syncInputVisualization',
+      );
+
+      await updateConfig(config, context, {performanceCrux: false});
+      sinon.assert.notCalled(syncInputVisualizationSpy);
+
+      await updateConfig(config, context, {visualizeClicks: true});
+      sinon.assert.calledOnceWithExactly(syncInputVisualizationSpy);
+
+      syncInputVisualizationSpy.resetHistory();
+      await updateConfig(config, context, {visualizeClicks: true});
+      sinon.assert.notCalled(syncInputVisualizationSpy);
+
+      await updateConfig(config, context, {visualizeClicks: false});
+      sinon.assert.calledOnceWithExactly(syncInputVisualizationSpy);
+    });
+
+    it('does not connect a browser when visualizeClicks changes before ensureBrowser() is called', async () => {
+      const config = createMockServerConfig();
+      const getBrowser = sinon
+        .stub<[], Promise<Browser>>()
+        .resolves(createMockPuppeteerBrowser());
+      const taskRunner = new TaskRunner();
+      const context = McpContext.create(
+        undefined,
+        {
+          config,
+          heapSnapshotManager: new HeapSnapshotManager(taskRunner),
+          taskRunner,
+          getBrowser,
+        },
+        Locator,
+      );
+
+      await updateConfig(config, context, {visualizeClicks: true});
+
+      sinon.assert.notCalled(getBrowser);
+      context.dispose();
+    });
+
+    it('isolates click visualization failures to the failing page', async () => {
+      const failingPage = createMockPuppeteerPage();
+      failingPage.isClosed.onFirstCall().returns(false);
+      failingPage.isClosed.returns(true);
+      failingPage.visualizeInput
+        .onFirstCall()
+        .rejects(new Error('Target closed'));
+      const healthyPage = createMockPuppeteerPage();
+      const failingTarget = createMockPuppeteerTarget({
+        page: failingPage,
+        url: 'https://a.example',
+      });
+      const healthyTarget = createMockPuppeteerTarget({
+        page: healthyPage,
+        url: 'https://b.example',
+      });
+      const config = createMockServerConfig();
+      const context = await createMockContext({
+        config,
+        targets: [failingTarget, healthyTarget],
+      });
+      const [firstMcpPage, secondMcpPage] = context.getPages();
+      await firstMcpPage.init();
+      await secondMcpPage.init();
+
+      await updateConfig(config, context, {visualizeClicks: true});
+
+      sinon.assert.calledOnceWithExactly(failingPage.visualizeInput, {
+        clicks: true,
+      });
+      sinon.assert.calledOnceWithExactly(healthyPage.visualizeInput, {
+        clicks: true,
+      });
+    });
+
     it('reads updated blockedUrlPattern and allowedUrlPattern in loadResource', async () => {
       sinon.stub(globalThis, 'fetch').callsFake(async () => new Response('ok'));
       const config = createMockServerConfig();

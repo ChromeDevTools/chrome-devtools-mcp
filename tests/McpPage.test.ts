@@ -1750,6 +1750,128 @@ describe('McpPage', () => {
     });
   });
 
+  describe('syncInputVisualization()', () => {
+    it('does nothing before init() and keeps the target lazy', async () => {
+      const config = createMockServerConfig({visualizeClicks: true});
+      const target = createMockPuppeteerTarget();
+      const mcpPage = new McpPage(target, 1, {
+        config,
+        locatorClass: Locator,
+      });
+
+      await mcpPage.syncInputVisualization();
+
+      sinon.assert.notCalled(target.page);
+      sinon.assert.notCalled(target.asPage);
+    });
+
+    it('enables click visualization during init() only when configured', async () => {
+      const defaultPptrPage = createMockPuppeteerPage();
+      const defaultTarget = createMockPuppeteerTarget({page: defaultPptrPage});
+      const defaultPage = new McpPage(defaultTarget, 1, {
+        config: createMockServerConfig(),
+        locatorClass: Locator,
+      });
+      await defaultPage.init();
+      sinon.assert.notCalled(defaultPptrPage.visualizeInput);
+
+      const enabledPptrPage = createMockPuppeteerPage();
+      const enabledTarget = createMockPuppeteerTarget({page: enabledPptrPage});
+      const enabledPage = new McpPage(enabledTarget, 2, {
+        config: createMockServerConfig({visualizeClicks: true}),
+        locatorClass: Locator,
+      });
+      await enabledPage.init();
+      sinon.assert.calledOnceWithExactly(enabledPptrPage.visualizeInput, {
+        clicks: true,
+      });
+    });
+
+    it('toggles click visualization on an initialized page when config changes', async () => {
+      const config = createMockServerConfig();
+      const pptrPage = createMockPuppeteerPage();
+      const target = createMockPuppeteerTarget({page: pptrPage});
+      const mcpPage = new McpPage(target, 1, {
+        config,
+        locatorClass: Locator,
+      });
+      await mcpPage.init();
+
+      config.commit(createMockServerConfig({visualizeClicks: true}));
+      await mcpPage.syncInputVisualization();
+      sinon.assert.calledOnceWithExactly(pptrPage.visualizeInput, {
+        clicks: true,
+      });
+
+      pptrPage.visualizeInput.resetHistory();
+      config.commit(createMockServerConfig({visualizeClicks: false}));
+      await mcpPage.syncInputVisualization();
+      sinon.assert.calledOnceWithExactly(pptrPage.visualizeInput, null);
+    });
+
+    it('reads updated visualizeClicks from config when initialized later', async () => {
+      const config = createMockServerConfig();
+      const pptrPage = createMockPuppeteerPage();
+      const target = createMockPuppeteerTarget({page: pptrPage});
+      const mcpPage = new McpPage(target, 1, {
+        config,
+        locatorClass: Locator,
+      });
+
+      config.commit(createMockServerConfig({visualizeClicks: true}));
+      await mcpPage.init();
+
+      sinon.assert.calledOnceWithExactly(pptrPage.visualizeInput, {
+        clicks: true,
+      });
+    });
+
+    it('resets input visualization on the page when unsupported by Chrome', async () => {
+      const config = createMockServerConfig({visualizeClicks: true});
+      const pptrPage = createMockPuppeteerPage();
+      pptrPage.visualizeInput
+        .onFirstCall()
+        .rejects(
+          new Error(
+            "Protocol error: 'Page.setInputVisualization' wasn't found",
+          ),
+        );
+      pptrPage.visualizeInput.onSecondCall().resolves();
+      const target = createMockPuppeteerTarget({page: pptrPage});
+      const mcpPage = new McpPage(target, 1, {
+        config,
+        locatorClass: Locator,
+      });
+
+      await mcpPage.init();
+
+      sinon.assert.calledTwice(pptrPage.visualizeInput);
+      sinon.assert.calledWithExactly(pptrPage.visualizeInput.firstCall, {
+        clicks: true,
+      });
+      sinon.assert.calledWithExactly(pptrPage.visualizeInput.secondCall, null);
+    });
+
+    it('skips reset when the page closes during visualizeInput', async () => {
+      const config = createMockServerConfig({visualizeClicks: true});
+      const pptrPage = createMockPuppeteerPage();
+      pptrPage.isClosed.onFirstCall().returns(false);
+      pptrPage.isClosed.returns(true);
+      pptrPage.visualizeInput.onFirstCall().rejects(new Error('Target closed'));
+      const target = createMockPuppeteerTarget({page: pptrPage});
+      const mcpPage = new McpPage(target, 1, {
+        config,
+        locatorClass: Locator,
+      });
+
+      await mcpPage.init();
+
+      sinon.assert.calledOnceWithExactly(pptrPage.visualizeInput, {
+        clicks: true,
+      });
+    });
+  });
+
   describe('syncSourceMaps()', () => {
     it('does nothing before init() initializes the DevTools universe', () => {
       const config = createMockServerConfig({sourceMaps: false});

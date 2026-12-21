@@ -16,6 +16,7 @@ export interface PuppeteerArguments {
   acceptInsecureCerts: boolean;
   blockedUrlPattern?: string[];
   allowedUrlPattern?: string[];
+  visualizeClicks: boolean;
 }
 
 export type PuppeteerOptions = McpOptionsFor<
@@ -94,5 +95,12 @@ export const puppeteerOptions: PuppeteerOptions = {
       validateUrlPatterns(arg, '--allowedUrlPattern');
       return arg;
     },
+  },
+  visualizeClicks: {
+    type: 'boolean',
+    default: false,
+    reloadable: true,
+    describe:
+      'Shows a visual indicator on the page where clicks happen. Requires Chrome 157+.',
   },
 };

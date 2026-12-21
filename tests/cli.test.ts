@@ -54,6 +54,7 @@ describe('cli args parsing', () => {
     headless: false,
     isolated: false,
     acceptInsecureCerts: false,
+    visualizeClicks: false,
     performanceCrux: true,
     usageStatistics: true,
     javascriptEvaluation: true,
@@ -729,6 +730,20 @@ describe('cli args parsing', () => {
 
     const explicitTrueArgs = parseConfig(['--source-maps=true']);
     assert.strictEqual(explicitTrueArgs.sourceMaps, true);
+  });
+
+  it('parses visualize-clicks flag', async () => {
+    const defaultParsed = parseConfig([]);
+    assert.strictEqual(defaultParsed.visualizeClicks, false);
+
+    const enabledCamelCase = parseConfig(['--visualizeClicks']);
+    assert.strictEqual(enabledCamelCase.visualizeClicks, true);
+
+    const enabledKebabCase = parseConfig(['--visualize-clicks']);
+    assert.strictEqual(enabledKebabCase.visualizeClicks, true);
+
+    const disabledArgs = parseConfig(['--no-visualize-clicks']);
+    assert.strictEqual(disabledArgs.visualizeClicks, false);
   });
 
   it('parses maxNavigationSaved flag', async () => {

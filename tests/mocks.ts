@@ -339,6 +339,7 @@ export function createMockPuppeteerPage(): MockPuppeteerPage {
 
   page.emulateFocusedPage.resolves();
   page.evaluateHandle.resolves(createMockElementHandle().handle);
+  page.visualizeInput.resolves();
 
   return Object.assign(page, {
     webmcp,

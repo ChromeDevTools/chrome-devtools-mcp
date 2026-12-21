@@ -432,7 +432,12 @@ export class McpPage implements ContextPage {
       };
     }
     this.updateTimeouts();
-    await this.#initDevToolsUniverseNoThrow();
+    await Promise.all([
+      this.#initDevToolsUniverseNoThrow(),
+      this.#config.resolved.visualizeClicks
+        ? this.syncInputVisualization()
+        : undefined,
+    ]);
   }
 
   #initFocusEmulationNoThrow(): void {
@@ -468,6 +473,44 @@ export class McpPage implements ContextPage {
       pageSession.devtoolsUniverse = devtoolsUniverse;
     } catch (e) {
       logger?.('Failed to initialize DevTools universe', e);
+    }
+  }
+
+  /**
+   * Synchronizes click visualization on the initialized Puppeteer page.
+   */
+  async syncInputVisualization(): Promise<void> {
+    const pageSession = this.#session;
+    if (!pageSession || this.#disposed || pageSession.pptrPage.isClosed()) {
+      return;
+    }
+    const enabled = this.#config.resolved.visualizeClicks;
+    try {
+      await pageSession.pptrPage.visualizeInput(
+        enabled ? {clicks: true} : null,
+      );
+    } catch (err) {
+      if (
+        enabled &&
+        !this.#disposed &&
+        this.#session === pageSession &&
+        !pageSession.pptrPage.isClosed()
+      ) {
+        await pageSession.pptrPage.visualizeInput(null).catch(() => {
+          // Best-effort reset so future frames on this page do not inherit a
+          // failing input visualization config on unsupported Chrome versions.
+        });
+      }
+      if (
+        !this.#disposed &&
+        this.#session === pageSession &&
+        !pageSession.pptrPage.isClosed()
+      ) {
+        logger?.(
+          'Failed to set input visualization (requires Chrome 157+)',
+          err,
+        );
+      }
     }
   }
 
