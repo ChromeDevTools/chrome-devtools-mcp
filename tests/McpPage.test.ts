@@ -571,11 +571,13 @@ describe('McpPage', () => {
     });
 
     it('stops and clears an active screenRecorder on dispose()', async () => {
-      const target = createMockPuppeteerTarget();
+      const pptrPage = createMockPuppeteerPage();
+      const target = createMockPuppeteerTarget({page: pptrPage});
       const mcpPage = new McpPage(target, 1, {
         config: createMockServerConfig(),
         locatorClass: Locator,
       });
+      await mcpPage.init();
       const recorder = sinon.createStubInstance(CdpScreenRecording);
       recorder.stop.resolves();
       mcpPage.setScreenRecorder({recorder, filePath: '/tmp/video.mp4'});
@@ -584,6 +586,21 @@ describe('McpPage', () => {
 
       sinon.assert.calledOnceWithExactly(recorder.stop);
       assert.strictEqual(mcpPage.getScreenRecorder(), null);
+    });
+
+    it('allows clearing screenRecorder and performance trace after dispose()', () => {
+      const target = createMockPuppeteerTarget();
+      const mcpPage = new McpPage(target, 1, {
+        config: createMockServerConfig(),
+        locatorClass: Locator,
+      });
+
+      mcpPage.dispose();
+
+      assert.doesNotThrow(() => mcpPage.setScreenRecorder(null));
+      assert.doesNotThrow(() => mcpPage.setIsRunningPerformanceTrace(false));
+      assert.strictEqual(mcpPage.getScreenRecorder(), null);
+      assert.strictEqual(mcpPage.isRunningPerformanceTrace(), false);
     });
   });
 
@@ -1706,6 +1723,30 @@ describe('McpPage', () => {
 
       assert.notStrictEqual(bridge, undefined);
       assert.strictEqual(bridge, mcpPage.commentBridge);
+    });
+
+    it('disposes the bridge and returns undefined when disposed during ensureDevToolsCommentBridge()', async () => {
+      const {mcpPage} = await createMcpPage();
+      const devtoolsPage = createMockPuppeteerPage();
+      const hasBridge = Promise.withResolvers<boolean>();
+      devtoolsPage.evaluate.onFirstCall().returns(hasBridge.promise);
+      devtoolsPage.evaluate.onSecondCall().resolves(true);
+      devtoolsPage.evaluate.onThirdCall().resolves();
+
+      const bridgePromise = mcpPage.ensureDevToolsCommentBridge(devtoolsPage);
+      const bridge = mcpPage.commentBridge;
+      assert.ok(bridge);
+      const disposeSpy = sinon.spy(bridge, 'dispose');
+
+      mcpPage.dispose();
+      hasBridge.resolve(true);
+
+      const result = await bridgePromise;
+
+      assert.strictEqual(result, undefined);
+      assert.strictEqual(mcpPage.commentBridge, undefined);
+      assert.strictEqual(bridge.isAttached(devtoolsPage), false);
+      sinon.assert.calledTwice(disposeSpy);
     });
   });
 

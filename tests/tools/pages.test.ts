@@ -863,8 +863,10 @@ describe('pages', () => {
           context.getSelectedMcpPage(),
         );
         assert.strictEqual(context.getPageById(2), page);
+        const pptrPage = page.pptrPage;
         await closePage(args).handler({params: {pageId: 2}}, response, context);
-        assert.ok(page.pptrPage.isClosed());
+        assert.ok(pptrPage.isClosed());
+        assert.ok(page.isClosed());
         assert.ok(response.includePages);
       });
     });

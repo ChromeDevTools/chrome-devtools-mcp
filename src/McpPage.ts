@@ -90,6 +90,22 @@ interface WebAuthnAuthenticator {
   options: Omit<WebAuthnAuthenticatorState, 'credentials'>;
 }
 
+interface PageSession {
+  pptrPage: Page;
+  networkCollector: NetworkCollector;
+  consoleCollector: ConsoleCollector;
+  networkOverrideManager: NetworkOverrideManager;
+  focusEmulationRequested: boolean;
+  devtoolsUniverse?: TargetUniverse;
+  dialog?: Dialog;
+  logpointManager?: LogpointManager;
+  commentBridge?: DevToolsCommentBridge;
+  screenRecorder: ScreenRecorderData | null;
+  webAuthnEnabled: boolean;
+  webAuthnAuthenticator?: WebAuthnAuthenticator;
+  isRunningPerformanceTrace: boolean;
+}
+
 const WEBAUTHN_CREATION_OPTIONS = [
   'protocol',
   'transport',
@@ -193,9 +209,8 @@ export class McpPage implements ContextPage {
   readonly target: Target;
   readonly id: number;
 
-  #pptrPage?: Page;
+  #session?: PageSession;
   #initPromise?: Promise<void>;
-  #focusEmulationRequested = false;
   #disposed = false;
   #closed = false;
   #pageClosed = false;
@@ -210,32 +225,13 @@ export class McpPage implements ContextPage {
 
   // Metadata
   isolatedContextName?: string;
-  #devtoolsUniverse?: TargetUniverse;
-  #webAuthnEnabled = false;
-  #webAuthnAuthenticator?: WebAuthnAuthenticator;
 
-  // Logpoints, created on first use.
-  #logpointManager?: LogpointManager;
-
-  // Dialog
-  #dialog?: Dialog;
   #dialogHandler: (dialog: Dialog) => void;
   #pageCloseHandler: () => void;
-
-  // Screencast
-  #screenRecorder: ScreenRecorderData | null = null;
-
-  // Performance trace
-  #isRunningPerformanceTrace = false;
-
-  #networkCollector?: NetworkCollector;
-  #consoleCollector?: ConsoleCollector;
 
   #locatorClass: typeof Locator;
   #navigationTimeout: number;
   #config: ReadonlyServerConfig;
-  #commentBridge?: DevToolsCommentBridge;
-  #networkOverrideManager?: NetworkOverrideManager;
 
   constructor(
     target: Target,
@@ -254,7 +250,9 @@ export class McpPage implements ContextPage {
     this.id = id;
     this.isolatedContextName = options.isolatedContextName;
     this.#dialogHandler = (dialog: Dialog): void => {
-      this.#dialog = dialog;
+      if (this.#session) {
+        this.#session.dialog = dialog;
+      }
     };
     this.#pageCloseHandler = (): void => {
       if (this.#closed || this.#disposed) {
@@ -267,6 +265,15 @@ export class McpPage implements ContextPage {
     };
   }
 
+  #requireSession(): PageSession {
+    if (!this.#session) {
+      throw new Error(
+        `McpPage (id=${this.id}) is not initialized. Call init() first.`,
+      );
+    }
+    return this.#session;
+  }
+
   get #hasNetworkBlockOrAllowlist(): boolean {
     return Boolean(
       this.#config.resolved.allowedUrlPattern ||
@@ -275,38 +282,23 @@ export class McpPage implements ContextPage {
   }
 
   get pptrPage(): Page {
-    if (!this.#pptrPage) {
-      throw new Error(
-        `McpPage (id=${this.id}) is not initialized. Call init() first.`,
-      );
-    }
-    return this.#pptrPage;
+    return this.#requireSession().pptrPage;
   }
 
   get networkCollector(): NetworkCollector {
-    if (!this.#networkCollector) {
-      throw new Error(
-        `McpPage (id=${this.id}) is not initialized. Call init() first.`,
-      );
-    }
-    return this.#networkCollector;
+    return this.#requireSession().networkCollector;
   }
 
   set networkCollector(collector: NetworkCollector) {
-    this.#networkCollector = collector;
+    this.#requireSession().networkCollector = collector;
   }
 
   get consoleCollector(): ConsoleCollector {
-    if (!this.#consoleCollector) {
-      throw new Error(
-        `McpPage (id=${this.id}) is not initialized. Call init() first.`,
-      );
-    }
-    return this.#consoleCollector;
+    return this.#requireSession().consoleCollector;
   }
 
   url(): string {
-    return this.#pptrPage?.url() || this.target.url();
+    return this.#session?.pptrPage.url() || this.target.url();
   }
 
   get targetId(): string {
@@ -332,7 +324,7 @@ export class McpPage implements ContextPage {
   }
 
   isUnloaded(): boolean {
-    if (this.#closed || this.#disposed || this.#pptrPage) {
+    if (this.#closed || this.#disposed || this.#session) {
       return false;
     }
     return this.target.isUnloaded();
@@ -348,8 +340,8 @@ export class McpPage implements ContextPage {
     if (this.#pageClosed) {
       return true;
     }
-    if (this.#pptrPage) {
-      return this.#pptrPage.isClosed();
+    if (this.#session) {
+      return this.#session.pptrPage.isClosed();
     }
     return false;
   }
@@ -379,17 +371,17 @@ export class McpPage implements ContextPage {
     if (
       options?.emulateFocus !== false &&
       !this.#disposed &&
-      this.#pptrPage &&
-      !this.#focusEmulationRequested
+      this.#session &&
+      !this.#session.focusEmulationRequested
     ) {
       // Prevent duplicate requests while pending and after success.
-      this.#focusEmulationRequested = true;
+      this.#session.focusEmulationRequested = true;
       this.#initFocusEmulationNoThrow();
     }
   }
 
   async #doInit(): Promise<void> {
-    if (!this.#pptrPage) {
+    if (!this.#session) {
       const page = this.target.isUnloaded()
         ? await this.target.load()
         : ((await this.target.page()) ?? (await this.target.asPage()));
@@ -401,18 +393,17 @@ export class McpPage implements ContextPage {
       if (this.#disposed) {
         return;
       }
-      this.#pptrPage = page;
-      this.#networkOverrideManager = new NetworkOverrideManager(
+      const networkOverrideManager = new NetworkOverrideManager(
         page,
         this.#config,
       );
       page.on('dialog', this.#dialogHandler);
       page.on('close', this.#pageCloseHandler);
       page.on('framenavigatednewdocument', this.#onNewDocument);
-      this.#networkCollector = new NetworkCollector(page, {
+      const networkCollector = new NetworkCollector(page, {
         maxNavigationSaved: this.#config.resolved.maxNavigationSaved,
       });
-      this.#consoleCollector = new ConsoleCollector(
+      const consoleCollector = new ConsoleCollector(
         page,
         collect => {
           return {
@@ -429,54 +420,73 @@ export class McpPage implements ContextPage {
         },
         {maxNavigationSaved: this.#config.resolved.maxNavigationSaved},
       );
+      this.#session = {
+        pptrPage: page,
+        networkOverrideManager,
+        networkCollector,
+        consoleCollector,
+        focusEmulationRequested: false,
+        screenRecorder: null,
+        webAuthnEnabled: false,
+        isRunningPerformanceTrace: false,
+      };
     }
     this.updateTimeouts();
     await this.#initDevToolsUniverseNoThrow();
-    if (this.#disposed) {
-      this.dispose();
-    } else if (!this.#pptrPage) {
-      this.#cleanupPageResources();
-    }
   }
 
   #initFocusEmulationNoThrow(): void {
+    const session = this.#session;
+    if (!session) {
+      return;
+    }
     // Background pages need emulated focus for multi-agent workflows.
-    void this.pptrPage.emulateFocusedPage(true).catch(error => {
+    void session.pptrPage.emulateFocusedPage(true).catch(error => {
       // Allow the next page operation to retry a transient failure.
-      this.#focusEmulationRequested = false;
+      session.focusEmulationRequested = false;
       logger?.('Error turning on focused page emulation', error);
     });
   }
 
   async #initDevToolsUniverseNoThrow(): Promise<void> {
-    if (this.#devtoolsUniverse) {
+    const pageSession = this.#session;
+    if (!pageSession || pageSession.devtoolsUniverse) {
       return undefined;
     }
     try {
-      const session = await this.pptrPage.createCDPSession();
-      this.#devtoolsUniverse = await createTargetUniverse(session, {
+      const cdpSession = await pageSession.pptrPage.createCDPSession();
+      const devtoolsUniverse = await createTargetUniverse(cdpSession, {
         sourceMaps: this.#config.resolved.sourceMaps,
       });
+      if (this.#disposed || this.#session !== pageSession) {
+        devtoolsUniverse.universe.dispose();
+        void devtoolsUniverse.session.detach().catch(e => {
+          logger?.('Failed to detach DevTools session', e);
+        });
+        return;
+      }
+      pageSession.devtoolsUniverse = devtoolsUniverse;
     } catch (e) {
       logger?.('Failed to initialize DevTools universe', e);
     }
   }
 
   syncSourceMaps(): void {
-    if (!this.#devtoolsUniverse) {
+    const devtoolsUniverse = this.#session?.devtoolsUniverse;
+    if (!devtoolsUniverse) {
       return;
     }
     const sourceMaps = this.#config.resolved.sourceMaps;
-    this.#devtoolsUniverse.universe.settings
+    devtoolsUniverse.universe.settings
       .resolve(DevTools.SDKSettings.jsSourceMapsEnabledSettingDescriptor)
       .set(sourceMaps);
-    this.#devtoolsUniverse.universe.settings
+    devtoolsUniverse.universe.settings
       .resolve(DevTools.SDKSettings.cssSourceMapsEnabledSettingDescriptor)
       .set(sourceMaps);
   }
 
   get devtoolsUniverse(): TargetUniverse | undefined {
-    return this.#devtoolsUniverse;
+    return this.#session?.devtoolsUniverse;
   }
 
   /**
@@ -485,7 +495,8 @@ export class McpPage implements ContextPage {
    * use, so an empty list on a page without logpoints is a no-op.
    */
   setLogpoints(logpoints: LogpointOptions[]): Promise<Logpoint[]> {
-    if (!this.#logpointManager) {
+    let logpointManager = this.#session?.logpointManager;
+    if (!logpointManager) {
       if (logpoints.length === 0) {
         return Promise.resolve([]);
       }
@@ -495,18 +506,16 @@ export class McpPage implements ContextPage {
           `DevTools universe is not available for page ${this.id ?? '?'}.`,
         );
       }
-      this.#logpointManager = new LogpointManager(devtoolsUniverse);
+      logpointManager = new LogpointManager(devtoolsUniverse);
+      this.#requireSession().logpointManager = logpointManager;
     }
-    return this.#logpointManager.setLogpoints(logpoints);
+    return logpointManager.setLogpoints(logpoints);
   }
 
   getWebAuthnAuthenticator():
     Omit<WebAuthnAuthenticatorState, 'credentials'> | undefined {
-    return (
-      this.#webAuthnAuthenticator && {
-        ...this.#webAuthnAuthenticator.options,
-      }
-    );
+    const authenticator = this.#session?.webAuthnAuthenticator;
+    return authenticator && {...authenticator.options};
   }
 
   async configureWebAuthn(
@@ -518,15 +527,16 @@ export class McpPage implements ContextPage {
     if (!model) {
       throw new Error(`WebAuthn is not available for page ${this.id}.`);
     }
+    const session = this.#requireSession();
     const options = config.enabled
       ? this.#resolveWebAuthnOptions(config)
       : undefined;
     try {
-      return await this.#applyWebAuthnConfig(model, options);
+      return await this.#applyWebAuthnConfig(model, session, options);
     } catch (error) {
-      const orphan = this.#webAuthnAuthenticator;
-      this.#webAuthnEnabled = false;
-      this.#webAuthnAuthenticator = undefined;
+      const orphan = session.webAuthnAuthenticator;
+      session.webAuthnEnabled = false;
+      session.webAuthnAuthenticator = undefined;
       if (orphan) {
         try {
           await model.removeAuthenticator(orphan.id);
@@ -544,7 +554,7 @@ export class McpPage implements ContextPage {
   #resolveWebAuthnOptions(
     config: WebAuthnAuthenticatorConfig,
   ): WebAuthnAuthenticator['options'] {
-    const current = this.#webAuthnAuthenticator?.options;
+    const current = this.#session?.webAuthnAuthenticator?.options;
     const protocol = config.protocol ?? current?.protocol ?? 'ctap2';
     const transport = config.transport ?? current?.transport ?? 'internal';
     const isUserVerified =
@@ -575,20 +585,21 @@ export class McpPage implements ContextPage {
 
   async #applyWebAuthnConfig(
     model: DevTools.WebAuthnModel.WebAuthnModel,
+    session: PageSession,
     options: WebAuthnAuthenticator['options'] | undefined,
   ): Promise<WebAuthnAuthenticatorState | undefined> {
     if (!options) {
-      this.#webAuthnAuthenticator = undefined;
-      this.#webAuthnEnabled = false;
+      session.webAuthnAuthenticator = undefined;
+      session.webAuthnEnabled = false;
       await model.setVirtualAuthEnvEnabled(false);
       return undefined;
     }
-    if (!this.#webAuthnEnabled) {
+    if (!session.webAuthnEnabled) {
       await model.setVirtualAuthEnvEnabled(true, false);
-      this.#webAuthnEnabled = true;
+      session.webAuthnEnabled = true;
     }
 
-    const current = this.#webAuthnAuthenticator;
+    const current = session.webAuthnAuthenticator;
     let authenticator = current;
     if (
       !authenticator ||
@@ -598,7 +609,7 @@ export class McpPage implements ContextPage {
     ) {
       if (authenticator) {
         await model.removeAuthenticator(authenticator.id);
-        this.#webAuthnAuthenticator = undefined;
+        session.webAuthnAuthenticator = undefined;
       }
       const id = await model.addAuthenticator({
         ...options,
@@ -607,7 +618,7 @@ export class McpPage implements ContextPage {
         automaticPresenceSimulation: true,
       });
       authenticator = {id, options};
-      this.#webAuthnAuthenticator = authenticator;
+      session.webAuthnAuthenticator = authenticator;
     } else if (
       options.isUserVerified !== authenticator.options.isUserVerified
     ) {
@@ -629,30 +640,44 @@ export class McpPage implements ContextPage {
   }
 
   getDialog(): Dialog | undefined {
-    if (this.#dialog?.handled) {
-      this.#dialog = undefined;
+    if (this.#session?.dialog?.handled) {
+      this.#session.dialog = undefined;
     }
-    return this.#dialog;
+    return this.#session?.dialog;
   }
 
   clearDialog(): void {
-    this.#dialog = undefined;
+    if (this.#session) {
+      this.#session.dialog = undefined;
+    }
   }
 
   getScreenRecorder(): ScreenRecorderData | null {
-    return this.#screenRecorder;
+    return this.#session?.screenRecorder ?? null;
   }
 
   setScreenRecorder(data: ScreenRecorderData | null): void {
-    this.#screenRecorder = data;
+    if (data === null) {
+      if (this.#session) {
+        this.#session.screenRecorder = null;
+      }
+      return;
+    }
+    this.#requireSession().screenRecorder = data;
   }
 
   isRunningPerformanceTrace(): boolean {
-    return this.#isRunningPerformanceTrace;
+    return this.#session?.isRunningPerformanceTrace ?? false;
   }
 
   setIsRunningPerformanceTrace(x: boolean): void {
-    this.#isRunningPerformanceTrace = x;
+    if (!x) {
+      if (this.#session) {
+        this.#session.isRunningPerformanceTrace = false;
+      }
+      return;
+    }
+    this.#requireSession().isRunningPerformanceTrace = true;
   }
 
   throwIfDialogOpen(): void {
@@ -819,12 +844,15 @@ export class McpPage implements ContextPage {
   }
 
   get commentBridge(): DevToolsCommentBridge | undefined {
-    return this.#commentBridge;
+    return this.#session?.commentBridge;
   }
 
   disposeCommentBridge(): void {
-    this.#commentBridge?.dispose();
-    this.#commentBridge = undefined;
+    if (!this.#session) {
+      return;
+    }
+    this.#session.commentBridge?.dispose();
+    this.#session.commentBridge = undefined;
   }
 
   /**
@@ -834,11 +862,17 @@ export class McpPage implements ContextPage {
   async ensureDevToolsCommentBridge(
     devtoolsPage: Page,
   ): Promise<DevToolsCommentBridge | undefined> {
-    if (!this.#commentBridge) {
-      this.#commentBridge = new DevToolsCommentBridge();
+    const session = this.#requireSession();
+    if (!session.commentBridge) {
+      session.commentBridge = new DevToolsCommentBridge();
     }
-    const attached = await this.#commentBridge.attach(devtoolsPage);
-    return attached ? this.#commentBridge : undefined;
+    const bridge = session.commentBridge;
+    const attached = await bridge.attach(devtoolsPage);
+    if (this.#session !== session || session.commentBridge !== bridge) {
+      bridge.dispose();
+      return undefined;
+    }
+    return attached ? bridge : undefined;
   }
 
   async getDevToolsPage(): Promise<Page | undefined> {
@@ -965,7 +999,7 @@ export class McpPage implements ContextPage {
   }
 
   #onNewDocument = (frame: Frame): void => {
-    if (frame === this.#pptrPage?.mainFrame()) {
+    if (frame === this.#session?.pptrPage.mainFrame()) {
       this.#clearSnapshot();
     }
   };
@@ -982,29 +1016,27 @@ export class McpPage implements ContextPage {
   }
 
   #cleanupPageResources(): void {
-    this.#isRunningPerformanceTrace = false;
-    this.#dialog = undefined;
-    this.disposeCommentBridge();
-    if (this.#screenRecorder) {
-      const {recorder} = this.#screenRecorder;
-      this.#screenRecorder = null;
+    this.#clearSnapshot();
+    const session = this.#session;
+    this.#session = undefined;
+    if (!session) {
+      return;
+    }
+    session.commentBridge?.dispose();
+    if (session.screenRecorder) {
+      const {recorder} = session.screenRecorder;
       void recorder.stop().catch(e => {
         logger?.('Failed to stop screencast recording on dispose', e);
       });
     }
-    this.#pptrPage?.off('dialog', this.#dialogHandler);
-    this.#pptrPage?.off('close', this.#pageCloseHandler);
-    this.#pptrPage?.off('framenavigatednewdocument', this.#onNewDocument);
-    this.#clearSnapshot();
-    void this.#networkOverrideManager?.dispose();
-    this.#networkCollector?.dispose();
-    this.#consoleCollector?.dispose();
-    this.#logpointManager?.dispose();
-    this.#logpointManager = undefined;
-    const devtoolsUniverse = this.#devtoolsUniverse;
-    this.#devtoolsUniverse = undefined;
-    this.#webAuthnEnabled = false;
-    this.#webAuthnAuthenticator = undefined;
+    session.pptrPage.off('dialog', this.#dialogHandler);
+    session.pptrPage.off('close', this.#pageCloseHandler);
+    session.pptrPage.off('framenavigatednewdocument', this.#onNewDocument);
+    void session.networkOverrideManager.dispose();
+    session.networkCollector.dispose();
+    session.consoleCollector.dispose();
+    session.logpointManager?.dispose();
+    const devtoolsUniverse = session.devtoolsUniverse;
     devtoolsUniverse?.universe.dispose();
     void devtoolsUniverse?.session.detach().catch(e => {
       logger?.('Failed to detach DevTools session', e);
@@ -1013,12 +1045,7 @@ export class McpPage implements ContextPage {
 
   #resetPageState(): void {
     this.#cleanupPageResources();
-    this.#pptrPage = undefined;
     this.#initPromise = undefined;
-    this.#focusEmulationRequested = false;
-    this.#networkOverrideManager = undefined;
-    this.#networkCollector = undefined;
-    this.#consoleCollector = undefined;
     this.emulationSettings = {};
   }
 
@@ -1033,20 +1060,17 @@ export class McpPage implements ContextPage {
   }
 
   async #getNetworkOverrideManagerForChanges(): Promise<NetworkOverrideManager> {
-    if (this.#isRunningPerformanceTrace) {
+    if (this.#session?.isRunningPerformanceTrace) {
       throw new Error(
         'Cannot change network mocks while a performance trace is running.',
       );
     }
     await this.init();
-    if (!this.#networkOverrideManager) {
-      throw new Error(`McpPage (id=${this.id}) is not initialized.`);
-    }
-    return this.#networkOverrideManager;
+    return this.#requireSession().networkOverrideManager;
   }
 
   listNetworkMocks(filter?: NetworkMockFilter): NetworkOverride[] {
-    return this.#networkOverrideManager?.list(filter) ?? [];
+    return this.#session?.networkOverrideManager.list(filter) ?? [];
   }
 
   async removeNetworkMocks(filter: NetworkMockFilter): Promise<number> {
@@ -1357,7 +1381,7 @@ export class McpPage implements ContextPage {
   async resolveUidToBackendNodeId(
     uid: string,
   ): Promise<{backendNodeId: number; targetId?: string} | undefined> {
-    const target = this.#pptrPage?.target();
+    const target = this.#session?.pptrPage.target();
     const targetId =
       target && '_targetId' in target && typeof target._targetId === 'string'
         ? target._targetId
@@ -1393,13 +1417,14 @@ export class McpPage implements ContextPage {
       );
     }
 
-    if (!this.#devtoolsUniverse) {
+    const devtoolsUniverse = this.#session?.devtoolsUniverse;
+    if (!devtoolsUniverse) {
       throw new Error(
         `DevTools universe is not available for page ${this.id ?? '?'}.`,
       );
     }
 
-    const targetManager = this.#devtoolsUniverse.universe.context.get(
+    const targetManager = devtoolsUniverse.universe.context.get(
       DevTools.TargetManager,
     );
     let domNode: DevTools.DOMModel.DOMNode | undefined;
@@ -1669,13 +1694,13 @@ export class McpPage implements ContextPage {
     if (!this.emulationSettings.networkConditions) {
       return;
     }
-    await this.#pptrPage?.emulateNetworkConditions(null);
+    await this.#session?.pptrPage.emulateNetworkConditions(null);
     delete this.emulationSettings.networkConditions;
     this.updateTimeouts();
   }
 
   updateTimeouts(): void {
-    if (!this.#pptrPage) {
+    if (!this.#session) {
       return;
     }
     // For waiters 5sec timeout should be sufficient.
