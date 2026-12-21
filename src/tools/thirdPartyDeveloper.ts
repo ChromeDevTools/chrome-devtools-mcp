@@ -121,6 +121,9 @@ export const executeThirdPartyDeveloperTool: PageToolFactory = definePageTool(
         strictTypes: false,
         validateFormats: false,
       });
+      // Reject async schemas so `validate(params)` always returns a boolean
+      // rather than a truthy Promise.
+      ajvInstance.removeKeyword('$async');
       // Marks parameters that take a DOM element (see McpPage).
       ajvInstance.addKeyword({keyword: 'x-mcp-type', schemaType: 'string'});
       // This also rejects a schema that is not an object or boolean, and a
@@ -148,7 +151,7 @@ export const executeThirdPartyDeveloperTool: PageToolFactory = definePageTool(
         );
       }
       const valid = validate(params);
-      if (!valid) {
+      if (valid !== true) {
         throw new Error(
           `Invalid parameters for tool ${toolName}: ${ajvInstance.errorsText(validate.errors)}`,
         );

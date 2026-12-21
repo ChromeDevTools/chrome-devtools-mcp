@@ -694,6 +694,47 @@ describe('thirdPartyDeveloperTools', () => {
         sinon.assert.notCalled(page.executeThirdPartyDeveloperTool);
       });
 
+      it('rejects schemas with the $async keyword', async () => {
+        const {page, context, response, args} = createHandlerMocks({
+          categoryExperimentalThirdParty: true,
+        });
+        const asyncSchemas: JSONSchema7[] = [
+          JSON.parse(
+            JSON.stringify({
+              $async: true,
+              type: 'object',
+              properties: {msg: {type: 'string'}},
+              required: ['msg'],
+            }),
+          ),
+          JSON.parse(
+            JSON.stringify({
+              type: 'object',
+              properties: {
+                msg: {$async: true, type: 'string'},
+              },
+              required: ['msg'],
+            }),
+          ),
+        ];
+        for (const schema of asyncSchemas) {
+          page.discoverThirdPartyDeveloperTools.resolves(
+            toolGroupsWithSchema(schema),
+          );
+          await assert.rejects(
+            async () => {
+              await executeThirdPartyDeveloperTool(args).handler(
+                {params: {toolName: 'test-tool', params: {}}, page},
+                response,
+                context,
+              );
+            },
+            {message: /Invalid input schema for tool test-tool/},
+          );
+        }
+        sinon.assert.notCalled(page.executeThirdPartyDeveloperTool);
+      });
+
       it('accepts the x-mcp-type keyword', async () => {
         const {page, context, response, args} = createHandlerMocks({
           categoryExperimentalThirdParty: true,
