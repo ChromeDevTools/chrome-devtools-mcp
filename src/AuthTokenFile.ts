@@ -11,6 +11,7 @@ import process from 'node:process';
 import {logger} from './utils/logger.js';
 
 const TOKEN_FILE_VERSION = 1;
+const MAX_TOKEN_FILE_BYTES = 1024 * 1024;
 const CONFIG_DIR_NAME = 'chrome-devtools-mcp';
 const TOKEN_FILE_NAME = 'auth-tokens.json';
 
@@ -74,6 +75,10 @@ export function getAuthTokensFilePath(
   return pathModule.join(baseDir, CONFIG_DIR_NAME, TOKEN_FILE_NAME);
 }
 
+function isEnoent(error: unknown): boolean {
+  return error instanceof Error && 'code' in error && error.code === 'ENOENT';
+}
+
 function openSecurePosixDir(
   dirPath: string,
   create: boolean,
@@ -129,12 +134,130 @@ function assertSameInode(dirPath: string, expected: fs.Stats): void {
   }
 }
 
+function parseTokenFile(content: string): Map<string, StoredAuthToken> {
+  const parsed: unknown = JSON.parse(content);
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    return new Map();
+  }
+  if (!('version' in parsed) || parsed.version !== TOKEN_FILE_VERSION) {
+    return new Map();
+  }
+  if (
+    !('tokens' in parsed) ||
+    typeof parsed.tokens !== 'object' ||
+    parsed.tokens === null ||
+    Array.isArray(parsed.tokens)
+  ) {
+    return new Map();
+  }
+
+  const result = new Map<string, StoredAuthToken>();
+  for (const [key, entry] of Object.entries(parsed.tokens)) {
+    if (
+      typeof entry === 'object' &&
+      entry !== null &&
+      !Array.isArray(entry) &&
+      'token' in entry &&
+      typeof entry.token === 'string' &&
+      entry.token.trim().length > 0 &&
+      'issuedAt' in entry &&
+      typeof entry.issuedAt === 'string'
+    ) {
+      result.set(key, {token: entry.token, issuedAt: entry.issuedAt});
+    }
+  }
+  return result;
+}
+
 function serializeTokenFile(entries: Map<string, StoredAuthToken>): string {
   const tokens: Record<string, StoredAuthToken> = Object.create(null);
   for (const [key, entry] of entries) {
     tokens[key] = entry;
   }
   return JSON.stringify({version: TOKEN_FILE_VERSION, tokens}, null, 2) + '\n';
+}
+
+/**
+ * Reads and validates `auth-tokens.json` without following symlinks. Returns
+ * `null` when the file does not exist, fails ownership/permission checks, or
+ * cannot be parsed.
+ */
+export function readAuthTokenFile(
+  filePath: string,
+): Map<string, StoredAuthToken> | null {
+  const isWindows = os.platform() === 'win32';
+  const dirPath = path.dirname(filePath);
+  let dirHandle: {fd: number; stats: fs.Stats} | undefined;
+  let fileFd = -1;
+
+  try {
+    if (isWindows) {
+      const dirStats = fs.lstatSync(dirPath);
+      if (dirStats.isSymbolicLink() || !dirStats.isDirectory()) {
+        throw new AuthTokenFileError(
+          `Auth token directory ${dirPath} is not a directory.`,
+        );
+      }
+      const lstats = fs.lstatSync(filePath);
+      if (lstats.isSymbolicLink() || !lstats.isFile()) {
+        throw new AuthTokenFileError(
+          `Auth token file ${filePath} is not a regular file.`,
+        );
+      }
+      fileFd = fs.openSync(filePath, fs.constants.O_RDONLY);
+    } else {
+      dirHandle = openSecurePosixDir(dirPath, false);
+      fileFd = fs.openSync(
+        filePath,
+        fs.constants.O_RDONLY |
+          (fs.constants.O_NOFOLLOW ?? 0) |
+          (fs.constants.O_NONBLOCK ?? 0),
+      );
+      assertSameInode(dirPath, dirHandle.stats);
+    }
+
+    const stats = fs.fstatSync(fileFd);
+    if (!stats.isFile()) {
+      throw new AuthTokenFileError(
+        `Auth token file ${filePath} is not a regular file.`,
+      );
+    }
+    if (stats.size > MAX_TOKEN_FILE_BYTES) {
+      throw new AuthTokenFileError(
+        `Auth token file ${filePath} exceeds maximum size.`,
+      );
+    }
+    if (!isWindows) {
+      const currentUid = process.geteuid?.();
+      if (currentUid !== undefined && stats.uid !== currentUid) {
+        throw new AuthTokenFileError(
+          `Auth token file ${filePath} is not owned by the current user.`,
+        );
+      }
+      if ((stats.mode & 0o077) !== 0) {
+        throw new AuthTokenFileError(
+          `Auth token file ${filePath} has insecure permissions.`,
+        );
+      }
+    }
+
+    const content = fs.readFileSync(fileFd, 'utf8');
+    return parseTokenFile(content);
+  } catch (error) {
+    if (!isEnoent(error)) {
+      logger?.(
+        `Ignoring auth token file ${filePath}: ${formatSafeErrorForLog(error)}`,
+      );
+    }
+    return null;
+  } finally {
+    if (fileFd !== -1) {
+      fs.closeSync(fileFd);
+    }
+    if (dirHandle !== undefined) {
+      fs.closeSync(dirHandle.fd);
+    }
+  }
 }
 
 /**

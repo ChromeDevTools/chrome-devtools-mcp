@@ -10,8 +10,10 @@ import {describe, it} from 'node:test';
 
 import {
   getAuthTokensFilePath,
+  readAuthTokenFile,
   writeAuthTokenFile,
 } from '../src/AuthTokenFile.js';
+import {flushLogs, saveLogsToFile} from '../src/utils/logger.js';
 
 import {createTempDir} from './utils.js';
 
@@ -235,6 +237,216 @@ describe('AuthTokenFile', () => {
           '/p': {token: 'tightened', issuedAt: '2026-12-21T00:00:00Z'},
         },
       });
+    });
+  }
+
+  it('reads entries written by writeAuthTokenFile', () => {
+    using root = createTempDir('auth-token-file-read-');
+    const filePath = path.join(root.path, 'config', 'auth-tokens.json');
+    const entries = new Map([
+      ['/profile/a', {token: 'token-a', issuedAt: '2026-12-21T00:00:00Z'}],
+      ['/profile/b', {token: 'token-b', issuedAt: '2026-12-21T01:00:00Z'}],
+    ]);
+    writeAuthTokenFile(filePath, entries);
+
+    assert.deepStrictEqual(readAuthTokenFile(filePath), entries);
+  });
+
+  it('returns null when the token file does not exist', () => {
+    using root = createTempDir('auth-token-file-missing-');
+    const filePath = path.join(root.path, 'config', 'auth-tokens.json');
+    assert.strictEqual(readAuthTokenFile(filePath), null);
+  });
+
+  it('returns null for corrupt JSON and logs fail-closed without leaking tokens', async () => {
+    using root = createTempDir('auth-token-file-corrupt-');
+    const tokenDir = path.join(root.path, 'config');
+    const filePath = path.join(tokenDir, 'auth-tokens.json');
+    const logPath = path.join(root.path, 'corrupt.log');
+    const secretToken = 'secret-corrupt-token-value';
+    fs.mkdirSync(tokenDir, {mode: 0o700});
+    fs.writeFileSync(
+      filePath,
+      `{"version":1,"tokens":{"/p":{"token":"${secretToken}"`,
+      {mode: 0o600},
+    );
+
+    const logStream = saveLogsToFile(logPath);
+    try {
+      assert.strictEqual(readAuthTokenFile(filePath), null);
+    } finally {
+      await flushLogs(logStream);
+    }
+
+    const logContent = fs.readFileSync(logPath, 'utf8');
+    assert.ok(logContent.includes('SyntaxError'));
+    assert.ok(!logContent.includes(secretToken));
+  });
+
+  it('returns an empty map for an unsupported schema version', () => {
+    using root = createTempDir('auth-token-file-version-');
+    const tokenDir = path.join(root.path, 'config');
+    const filePath = path.join(tokenDir, 'auth-tokens.json');
+    fs.mkdirSync(tokenDir, {mode: 0o700});
+    fs.writeFileSync(
+      filePath,
+      JSON.stringify({version: 99, tokens: {'/p': {token: 'x', issuedAt: ''}}}),
+      {mode: 0o600},
+    );
+    assert.deepStrictEqual(readAuthTokenFile(filePath), new Map());
+  });
+
+  it('returns an empty map for invalid top-level or tokens JSON shapes', () => {
+    using root = createTempDir('auth-token-file-invalid-shape-');
+    const tokenDir = path.join(root.path, 'config');
+    const filePath = path.join(tokenDir, 'auth-tokens.json');
+    fs.mkdirSync(tokenDir, {mode: 0o700});
+
+    for (const payload of [
+      '[]',
+      'null',
+      '"not-an-object"',
+      JSON.stringify({version: 1, tokens: []}),
+      JSON.stringify({version: 1, tokens: null}),
+      JSON.stringify({version: 1}),
+    ]) {
+      fs.writeFileSync(filePath, payload, {mode: 0o600});
+      assert.deepStrictEqual(readAuthTokenFile(filePath), new Map());
+    }
+  });
+
+  it('filters out malformed token entries while keeping valid entries', () => {
+    using root = createTempDir('auth-token-file-filter-');
+    const tokenDir = path.join(root.path, 'config');
+    const filePath = path.join(tokenDir, 'auth-tokens.json');
+    fs.mkdirSync(tokenDir, {mode: 0o700});
+    fs.writeFileSync(
+      filePath,
+      JSON.stringify({
+        version: 1,
+        tokens: {
+          '/valid': {token: 'ok-token', issuedAt: '2026-12-21T00:00:00Z'},
+          '/blank': {token: '   ', issuedAt: '2026-12-21T00:00:00Z'},
+          '/no-issued': {token: 'missing-issued'},
+          '/num-token': {token: 123, issuedAt: '2026-12-21T00:00:00Z'},
+          '/null-entry': null,
+          '/array-entry': ['a'],
+        },
+      }),
+      {mode: 0o600},
+    );
+
+    assert.deepStrictEqual(
+      readAuthTokenFile(filePath),
+      new Map([
+        ['/valid', {token: 'ok-token', issuedAt: '2026-12-21T00:00:00Z'}],
+      ]),
+    );
+  });
+
+  it('refuses to read when the parent directory is a symlink', () => {
+    using root = createTempDir('auth-token-file-symlink-dir-read-');
+    const victimDir = path.join(root.path, 'victim-dir');
+    fs.mkdirSync(victimDir, {mode: 0o700});
+    fs.writeFileSync(
+      path.join(victimDir, 'auth-tokens.json'),
+      JSON.stringify({
+        version: 1,
+        tokens: {'/p': {token: 'secret', issuedAt: '2026-12-21T00:00:00Z'}},
+      }),
+      {mode: 0o600},
+    );
+    const symlinkDir = path.join(root.path, 'config-link');
+    fs.symlinkSync(
+      victimDir,
+      symlinkDir,
+      os.platform() === 'win32' ? 'junction' : 'dir',
+    );
+
+    const filePath = path.join(symlinkDir, 'auth-tokens.json');
+    assert.strictEqual(readAuthTokenFile(filePath), null);
+  });
+
+  it('returns null when the token file path is an existing directory', () => {
+    using root = createTempDir('auth-token-file-is-dir-');
+    const tokenDir = path.join(root.path, 'config');
+    const filePath = path.join(tokenDir, 'auth-tokens.json');
+    fs.mkdirSync(tokenDir, {mode: 0o700});
+    fs.mkdirSync(filePath, {mode: 0o700});
+    assert.strictEqual(readAuthTokenFile(filePath), null);
+  });
+
+  it('returns null when the token file exceeds the maximum size', () => {
+    using root = createTempDir('auth-token-file-oversize-');
+    const tokenDir = path.join(root.path, 'config');
+    const filePath = path.join(tokenDir, 'auth-tokens.json');
+    fs.mkdirSync(tokenDir, {mode: 0o700});
+    const oversized = JSON.stringify({
+      version: 1,
+      tokens: {
+        '/p': {
+          token: 'a'.repeat(1024 * 1024 + 1),
+          issuedAt: '2026-12-21T00:00:00Z',
+        },
+      },
+    });
+    fs.writeFileSync(filePath, oversized, {mode: 0o600});
+    assert.strictEqual(readAuthTokenFile(filePath), null);
+  });
+
+  if (os.platform() !== 'win32') {
+    it('refuses to read a symlinked token file', () => {
+      using root = createTempDir('auth-token-file-symlink-read-');
+      const tokenDir = path.join(root.path, 'config');
+      fs.mkdirSync(tokenDir, {mode: 0o700});
+      const realFile = path.join(root.path, 'target.json');
+      fs.writeFileSync(
+        realFile,
+        JSON.stringify({
+          version: 1,
+          tokens: {'/p': {token: 'secret', issuedAt: '2026-12-21T00:00:00Z'}},
+        }),
+        {mode: 0o600},
+      );
+
+      const symlinkPath = path.join(tokenDir, 'auth-tokens.json');
+      fs.symlinkSync(realFile, symlinkPath);
+      assert.strictEqual(readAuthTokenFile(symlinkPath), null);
+    });
+
+    it('refuses to read a token file with insecure permissions', () => {
+      using root = createTempDir('auth-token-file-insecure-mode-');
+      const tokenDir = path.join(root.path, 'config');
+      fs.mkdirSync(tokenDir, {mode: 0o700});
+      const filePath = path.join(tokenDir, 'auth-tokens.json');
+      fs.writeFileSync(
+        filePath,
+        JSON.stringify({
+          version: 1,
+          tokens: {'/p': {token: 'secret', issuedAt: '2026-12-21T00:00:00Z'}},
+        }),
+        {mode: 0o644},
+      );
+      fs.chmodSync(filePath, 0o644);
+      assert.strictEqual(readAuthTokenFile(filePath), null);
+    });
+
+    it('rejects reading from a 0755 directory', () => {
+      using root = createTempDir('auth-token-file-dir-read-mode-');
+      const tokenDir = path.join(root.path, 'config');
+      fs.mkdirSync(tokenDir, {mode: 0o755});
+      fs.chmodSync(tokenDir, 0o755);
+      const filePath = path.join(tokenDir, 'auth-tokens.json');
+      fs.writeFileSync(
+        filePath,
+        JSON.stringify({
+          version: 1,
+          tokens: {'/p': {token: 'secret', issuedAt: '2026-12-21T00:00:00Z'}},
+        }),
+        {mode: 0o600},
+      );
+
+      assert.strictEqual(readAuthTokenFile(filePath), null);
     });
   }
 });
