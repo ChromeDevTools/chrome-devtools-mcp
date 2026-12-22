@@ -244,8 +244,30 @@ describe('McpContext path validation escaping', () => {
     const canonicalPath = await resolveCanonicalPath(filePath);
 
     await assert.rejects(context.validatePath(filePath), {
-      message: `Access denied: path ${escapeForLog(filePath)} (canonical: ${escapeForLog(canonicalPath)}) is not within any of the configured workspace roots.`,
+      message: `Access denied: path ${escapeForLog(filePath)} (canonical: ${escapeForLog(canonicalPath)}) is not within any of the configured workspace roots. The system tmp directory can be used.`,
     });
+  });
+
+  it('reports when the system tmp directory cannot be used', async () => {
+    const context = await createContext();
+    const filePath = path.resolve(
+      path.parse(os.tmpdir()).root,
+      'a_very_unlikely_outside',
+      'file.txt',
+    );
+    const tmpDir = path.resolve(os.tmpdir());
+    const tmpDirUri = pathToFileURL(os.tmpdir()).href;
+    stubMissingPaths(filePath, path.dirname(filePath), tmpDir);
+    const warnStub = sinon.stub(console, 'warn');
+
+    await assert.rejects(
+      context.validatePath(filePath),
+      /The system tmp directory cannot be used\./,
+    );
+    sinon.assert.calledOnceWithExactly(
+      warnStub,
+      `[MCP Context] Could not resolve configured root ${escapeForLog(tmpDirUri)}: ${escapeForLog(`ENOENT: ${tmpDir}`)}`,
+    );
   });
 
   it('escapes the path when the file cannot be written', async () => {

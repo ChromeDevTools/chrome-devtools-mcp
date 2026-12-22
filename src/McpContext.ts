@@ -108,6 +108,20 @@ function hasOptionChanged(
   );
 }
 
+function isPathWithinRoot(
+  canonicalPath: string,
+  canonicalRoot: string,
+): boolean {
+  // A filesystem root such as `/` or `C:\` already ends with the
+  // separator; appending another one would match no path below it.
+  const rootPrefix = canonicalRoot.endsWith(path.sep)
+    ? canonicalRoot
+    : canonicalRoot + path.sep;
+  return (
+    canonicalPath === canonicalRoot || canonicalPath.startsWith(rootPrefix)
+  );
+}
+
 const FEATURE_CONTROLLERS: readonly FeatureController[] = [
   {
     gate: {options: ['blockedUrlPattern', 'allowedUrlPattern']},
@@ -611,16 +625,7 @@ export class McpContext implements Context, BrowserlessContext {
       const result = resolvedRoots[i];
 
       if (result.status === 'fulfilled') {
-        const canonicalRoot = result.value;
-        // A filesystem root such as `/` or `C:\` already ends with the
-        // separator; appending another one would match no path below it.
-        const rootPrefix = canonicalRoot.endsWith(path.sep)
-          ? canonicalRoot
-          : canonicalRoot + path.sep;
-        if (
-          canonicalPath === canonicalRoot ||
-          canonicalPath.startsWith(rootPrefix)
-        ) {
+        if (isPathWithinRoot(canonicalPath, result.value)) {
           allowed = true;
           break;
         }
@@ -636,8 +641,20 @@ export class McpContext implements Context, BrowserlessContext {
     }
 
     if (!allowed) {
+      let tmpAllowed = false;
+      try {
+        const canonicalTmpDir = await fs.realpath(path.resolve(os.tmpdir()));
+        tmpAllowed = resolvedRoots.some(
+          result =>
+            result.status === 'fulfilled' &&
+            isPathWithinRoot(canonicalTmpDir, result.value),
+        );
+      } catch {
+        tmpAllowed = false;
+      }
+      const tmpStatus = tmpAllowed ? 'can be used' : 'cannot be used';
       throw new Error(
-        `Access denied: path ${escapeForLog(filePath)} (canonical: ${escapeForLog(canonicalPath)}) is not within any of the configured workspace roots.`,
+        `Access denied: path ${escapeForLog(filePath)} (canonical: ${escapeForLog(canonicalPath)}) is not within any of the configured workspace roots. The system tmp directory ${tmpStatus}.`,
       );
     }
 
