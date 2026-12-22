@@ -1619,6 +1619,30 @@ describe('pages', () => {
         t.assert.snapshot(JSON.stringify(result));
       });
     });
+
+    it('throws without running waitForEventsAfterAction when type is url and url is missing', async () => {
+      const {page, context, response, args} = createHandlerMocks();
+
+      await assert.rejects(
+        navigatePage(args).handler(
+          {
+            params: {
+              type: 'url',
+              initScript: 'window.initScript = true',
+            },
+            page,
+          },
+          response,
+          context,
+        ),
+        {
+          message: 'A URL is required for navigation of type=url.',
+        },
+      );
+
+      sinon.assert.notCalled(page.pptrPage.evaluateOnNewDocument);
+      sinon.assert.notCalled(page.waitForEventsAfterAction);
+    });
   });
   describe('resize', () => {
     it('rejects non-positive and fractional dimensions', () => {

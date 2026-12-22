@@ -5,6 +5,7 @@
 import type {ParsedArguments} from '../config/mcp-options.js';
 import type {CdpPage} from '../third_party/browser.js';
 import {zod} from '../third_party/index.js';
+import {getErrorMessage} from '../utils/errorHandling.js';
 import {logger} from '../utils/logger.js';
 import {validateUrl} from '../utils/url.js';
 
@@ -208,6 +209,20 @@ export const newPage: ToolFactory = defineTool((args: ParsedArguments) => {
   };
 });
 
+const NAVIGATION_TYPES = ['url', 'back', 'forward', 'reload'] as const;
+
+type NavigationType = (typeof NAVIGATION_TYPES)[number];
+
+const NAVIGATION_ERROR_PREFIX: Record<NavigationType, string> = {
+  url: 'Unable to navigate in the selected page',
+  back: 'Unable to navigate back in the selected page',
+  forward: 'Unable to navigate forward in the selected page',
+  reload: 'Unable to reload the selected page',
+};
+
+type NavigationTarget =
+  {type: 'url'; url: string} | {type: Exclude<NavigationType, 'url'>};
+
 export const navigatePage: PageToolFactory = definePageTool(
   (args: ParsedArguments) => {
     return {
@@ -219,7 +234,7 @@ export const navigatePage: PageToolFactory = definePageTool(
       },
       schema: {
         type: zod
-          .enum(['url', 'back', 'forward', 'reload'])
+          .enum(NAVIGATION_TYPES)
           .optional()
           .describe(
             'Navigate the page by URL, back or forward in history, or reload.',
@@ -260,16 +275,25 @@ export const navigatePage: PageToolFactory = definePageTool(
           throw new Error('Either URL or a type is required.');
         }
 
-        if (!request.params.type) {
-          request.params.type = 'url';
-        }
+        const type = request.params.type ?? 'url';
+        const url = request.params.url;
 
-        if (request.params.url) {
-          validateUrl(request.params.url, {
+        if (url) {
+          validateUrl(url, {
             javascriptEvaluation: args?.javascriptEvaluation,
             categoryExtensions: args?.categoryExtensions,
             fileNavigations: args?.fileNavigations,
           });
+        }
+
+        let target: NavigationTarget;
+        if (type === 'url') {
+          if (!url) {
+            throw new Error('A URL is required for navigation of type=url.');
+          }
+          target = {type, url};
+        } else {
+          target = {type};
         }
 
         let initScriptId: string | undefined;
@@ -284,50 +308,27 @@ export const navigatePage: PageToolFactory = definePageTool(
           const action = request.params.handleBeforeUnload ?? 'accept';
           const result = await page.waitForEventsAfterAction(
             async () => {
-              switch (request.params.type) {
-                case 'url':
-                  if (!request.params.url) {
-                    throw new Error(
-                      'A URL is required for navigation of type=url.',
-                    );
-                  }
-                  try {
-                    await page.pptrPage.goto(request.params.url, options);
+              try {
+                switch (target.type) {
+                  case 'url':
+                    await page.pptrPage.goto(target.url, options);
                     response.appendResponseLine(
-                      `Successfully navigated to ${request.params.url}.`,
+                      `Successfully navigated to ${target.url}.`,
                     );
-                  } catch (error) {
-                    response.appendResponseLine(
-                      `Unable to navigate in the selected page: ${error.message}.`,
-                    );
-                  }
-                  break;
-                case 'back':
-                  try {
+                    break;
+                  case 'back':
                     await page.pptrPage.goBack(options);
                     response.appendResponseLine(
                       `Successfully navigated back to ${page.pptrPage.url()}.`,
                     );
-                  } catch (error) {
-                    response.appendResponseLine(
-                      `Unable to navigate back in the selected page: ${error.message}.`,
-                    );
-                  }
-                  break;
-                case 'forward':
-                  try {
+                    break;
+                  case 'forward':
                     await page.pptrPage.goForward(options);
                     response.appendResponseLine(
                       `Successfully navigated forward to ${page.pptrPage.url()}.`,
                     );
-                  } catch (error) {
-                    response.appendResponseLine(
-                      `Unable to navigate forward in the selected page: ${error.message}.`,
-                    );
-                  }
-                  break;
-                case 'reload':
-                  try {
+                    break;
+                  case 'reload':
                     await page.pptrPage.reload({
                       ...options,
                       ignoreCache: request.params.ignoreCache,
@@ -335,12 +336,12 @@ export const navigatePage: PageToolFactory = definePageTool(
                     response.appendResponseLine(
                       `Successfully reloaded the page.`,
                     );
-                  } catch (error) {
-                    response.appendResponseLine(
-                      `Unable to reload the selected page: ${error.message}.`,
-                    );
-                  }
-                  break;
+                    break;
+                }
+              } catch (error) {
+                response.appendResponseLine(
+                  `${NAVIGATION_ERROR_PREFIX[target.type]}: ${getErrorMessage(error)}.`,
+                );
               }
             },
             {
