@@ -22,7 +22,7 @@ for_agents_module("devtools") {
     "../../../../front_end/core/protocol_client:bundle",
     "../../../../front_end/core/protocol_client:puppeteer_devtools_connection",
     "../../../../front_end/core/sdk",
-    "../../../../front_end/core/text_utils",
+    "../../../../front_end/core/text_utils/markdown",
     "../../../../front_end/foundation:bundle",
     "../../../../front_end/generated",
     "../../../../front_end/models/ai_assistance",
