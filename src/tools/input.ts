@@ -23,6 +23,23 @@ const dblClickSchema = zod
   .optional()
   .describe('Set to true for double clicks. Default is false.');
 
+const buttonSchema = zod
+  .enum(['left', 'right', 'middle'])
+  .optional()
+  .describe('The mouse button to press. Default is "left".');
+
+function describeClick(
+  button: 'left' | 'right' | 'middle',
+  dblClick?: boolean,
+): {noun: string; past: string} {
+  const buttonPrefix = button === 'left' ? '' : `${button} `;
+  const doublePrefix = dblClick ? 'double ' : '';
+  return {
+    noun: `${doublePrefix}${buttonPrefix}click`,
+    past: `${doublePrefix}${buttonPrefix}clicked`,
+  };
+}
+
 const includeSnapshotSchema = zod
   .boolean()
   .optional()
@@ -151,6 +168,7 @@ export const click: PageToolFactory = definePageTool(() => ({
         'The uid of an element on the page from the page content snapshot',
       ),
     dblClick: dblClickSchema,
+    button: buttonSchema,
     includeSnapshot: includeSnapshotSchema,
   },
   blockedByDialog: true,
@@ -158,10 +176,14 @@ export const click: PageToolFactory = definePageTool(() => ({
   verifyFilesSchema: {},
   handler: async (request, response) => {
     const uid = request.params.uid;
+    const button = request.params.button ?? 'left';
+    const clickDescription = describeClick(button, request.params.dblClick);
     using handle = await request.page.getElementByUid(uid);
     const aXNode = request.page.getAXNodeByUid(uid);
     const shouldSelectNativeOption =
-      !request.params.dblClick && aXNode?.role === 'option';
+      !request.params.dblClick &&
+      button === 'left' &&
+      aXNode?.role === 'option';
     try {
       const result = await request.page.waitForEventsAfterAction(
         async signal => {
@@ -173,15 +195,14 @@ export const click: PageToolFactory = definePageTool(() => ({
           }
 
           await handle.asLocator().click({
+            button,
             count: request.params.dblClick ? 2 : 1,
             signal,
           });
         },
       );
       response.appendResponseLine(
-        request.params.dblClick
-          ? `Successfully double clicked on the element`
-          : `Successfully clicked on the element`,
+        `Successfully ${clickDescription.past} on the element`,
       );
       response.attachWaitForResult(result);
       if (request.params.includeSnapshot) {
@@ -190,9 +211,7 @@ export const click: PageToolFactory = definePageTool(() => ({
     } catch (error) {
       await handleActionError(error, uid, request.page);
       response.appendResponseLine(
-        request.params.dblClick
-          ? `The element was double clicked and it opened a dialog.`
-          : `The element was clicked and it opened a dialog.`,
+        `The element was ${clickDescription.past} and it opened a dialog.`,
       );
     }
   },
@@ -210,6 +229,7 @@ export const clickAt: PageToolFactory = definePageTool(() => ({
     x: zod.number().describe('The x coordinate'),
     y: zod.number().describe('The y coordinate'),
     dblClick: dblClickSchema,
+    button: buttonSchema,
     includeSnapshot: includeSnapshotSchema,
   },
   blockedByDialog: true,
@@ -217,23 +237,22 @@ export const clickAt: PageToolFactory = definePageTool(() => ({
   verifyFilesSchema: {},
   handler: async (request, response) => {
     const page = request.page;
+    const button = request.params.button ?? 'left';
+    const clickDescription = describeClick(button, request.params.dblClick);
     const result = await waitForEventsAfterRawInput(page, async () => {
       await page.pptrPage.mouse.click(request.params.x, request.params.y, {
+        button,
         count: request.params.dblClick ? 2 : 1,
       });
     });
     if (!result) {
       response.appendResponseLine(
-        request.params.dblClick
-          ? `The double click at the coordinates opened a dialog.`
-          : `The click at the coordinates opened a dialog.`,
+        `The ${clickDescription.noun} at the coordinates opened a dialog.`,
       );
       return;
     }
     response.appendResponseLine(
-      request.params.dblClick
-        ? `Successfully double clicked at the coordinates`
-        : `Successfully clicked at the coordinates`,
+      `Successfully ${clickDescription.past} at the coordinates`,
     );
     response.attachWaitForResult(result);
     if (request.params.includeSnapshot) {

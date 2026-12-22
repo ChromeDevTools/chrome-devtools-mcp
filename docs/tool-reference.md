@@ -94,6 +94,7 @@
 
 - **pageId** (number) **(required)**: Targets a specific page by ID.
 - **uid** (string) **(required)**: The uid of an element on the page from the page content snapshot
+- **button** (enum: "left", "right", "middle") _(optional)_: The mouse button to press. Default is "left".
 - **dblClick** (boolean) _(optional)_: Set to true for double clicks. Default is false.
 - **includeSnapshot** (boolean) _(optional)_: Whether to include a snapshot in the response. Default is false.
 
@@ -207,6 +208,7 @@
 - **pageId** (number) **(required)**: Targets a specific page by ID.
 - **x** (number) **(required)**: The x coordinate
 - **y** (number) **(required)**: The y coordinate
+- **button** (enum: "left", "right", "middle") _(optional)_: The mouse button to press. Default is "left".
 - **dblClick** (boolean) _(optional)_: Set to true for double clicks. Default is false.
 - **includeSnapshot** (boolean) _(optional)_: Whether to include a snapshot in the response. Default is false.
 

@@ -261,6 +261,7 @@ describe('input', () => {
       sinon.assert.calledOnceWithMatch(
         locator.click,
         sinon.match({
+          button: 'left',
           count: 1,
           signal: sinon.match.instanceOf(AbortSignal),
         }),
@@ -293,6 +294,7 @@ describe('input', () => {
       sinon.assert.calledOnceWithMatch(
         locator.click,
         sinon.match({
+          button: 'left',
           count: 1,
           signal: sinon.match.instanceOf(AbortSignal),
         }),
@@ -302,6 +304,163 @@ describe('input', () => {
         'Successfully clicked on the element',
       );
       sinon.assert.calledOnce(response.includeSnapshot);
+    });
+
+    it('right clicks on an element', async () => {
+      const {page, context, response, args} = createHandlerMocks();
+      const {handle, locator} = createMockElementHandle();
+      page.getElementByUid.resolves(handle);
+
+      await click(args).handler(
+        {
+          params: {
+            uid: '1_1',
+            button: 'right',
+          },
+          page,
+        },
+        response,
+        context,
+      );
+
+      sinon.assert.calledOnceWithExactly(page.getElementByUid, '1_1');
+      sinon.assert.calledOnceWithMatch(
+        locator.click,
+        sinon.match({
+          button: 'right',
+          count: 1,
+          signal: sinon.match.instanceOf(AbortSignal),
+        }),
+      );
+      sinon.assert.calledOnceWithExactly(
+        response.appendResponseLine,
+        'Successfully right clicked on the element',
+      );
+      sinon.assert.notCalled(response.includeSnapshot);
+    });
+
+    it('middle clicks on an element', async () => {
+      const {page, context, response, args} = createHandlerMocks();
+      const {handle, locator} = createMockElementHandle();
+      page.getElementByUid.resolves(handle);
+
+      await click(args).handler(
+        {
+          params: {
+            uid: '1_1',
+            button: 'middle',
+          },
+          page,
+        },
+        response,
+        context,
+      );
+
+      sinon.assert.calledOnceWithExactly(page.getElementByUid, '1_1');
+      sinon.assert.calledOnceWithMatch(
+        locator.click,
+        sinon.match({
+          button: 'middle',
+          count: 1,
+          signal: sinon.match.instanceOf(AbortSignal),
+        }),
+      );
+      sinon.assert.calledOnceWithExactly(
+        response.appendResponseLine,
+        'Successfully middle clicked on the element',
+      );
+      sinon.assert.notCalled(response.includeSnapshot);
+    });
+
+    it('does not use native select option shortcut on right click', async () => {
+      const {page, context, response, args} = createHandlerMocks();
+      const {handle, locator} = createMockElementHandle();
+      page.getElementByUid.resolves(handle);
+      page.getAXNodeByUid.returns({
+        id: '1_1',
+        role: 'option',
+        name: 'two',
+        children: [],
+        elementHandle: async () => null,
+      });
+
+      await click(args).handler(
+        {
+          params: {
+            uid: '1_1',
+            button: 'right',
+          },
+          page,
+        },
+        response,
+        context,
+      );
+
+      sinon.assert.notCalled(handle.evaluateHandle);
+      sinon.assert.calledOnceWithMatch(
+        locator.click,
+        sinon.match({
+          button: 'right',
+          count: 1,
+          signal: sinon.match.instanceOf(AbortSignal),
+        }),
+      );
+    });
+
+    it('triggers contextmenu event on right click', async () => {
+      await withMcpContext(async (response, context, args) => {
+        const page = context.getSelectedMcpPage().pptrPage;
+        await page.setContent(
+          html`<button
+            oncontextmenu="event.preventDefault(); this.innerText = 'rightclicked';"
+            >test</button
+          >`,
+        );
+        context.getSelectedMcpPage().textSnapshot = await TextSnapshot.create(
+          context.getSelectedMcpPage(),
+        );
+        await click(args).handler(
+          {
+            params: {
+              uid: '1_1',
+              button: 'right',
+            },
+            page: context.getSelectedMcpPage(),
+          },
+          response,
+          context,
+        );
+        assert.strictEqual(
+          response.responseLines[0],
+          'Successfully right clicked on the element',
+        );
+        assert.ok(await page.$('text/rightclicked'));
+      });
+    });
+
+    it('validates button parameter', () => {
+      const {args} = createHandlerMocks();
+      const schema = zod.object(click(args).schema);
+      assert.strictEqual(
+        schema.safeParse({pageId: 1, uid: '1_1'}).success,
+        true,
+      );
+      assert.strictEqual(
+        schema.safeParse({pageId: 1, uid: '1_1', button: 'left'}).success,
+        true,
+      );
+      assert.strictEqual(
+        schema.safeParse({pageId: 1, uid: '1_1', button: 'right'}).success,
+        true,
+      );
+      assert.strictEqual(
+        schema.safeParse({pageId: 1, uid: '1_1', button: 'middle'}).success,
+        true,
+      );
+      assert.strictEqual(
+        schema.safeParse({pageId: 1, uid: '1_1', button: 'back'}).success,
+        false,
+      );
     });
 
     it('selects a collapsed native select option by option uid', async () => {
@@ -495,6 +654,33 @@ describe('input', () => {
       );
       sinon.assert.notCalled(response.includeSnapshot);
     });
+
+    it('does not fail when the right click opens a dialog', async () => {
+      const {page, context, response, args} = createHandlerMocks();
+      const {handle, locator} = createMockElementHandle();
+      page.getElementByUid.resolves(handle);
+      locator.click.rejects(new Error('Timed out'));
+      page.getDialog.returns(createMockDialog({message: 'Context?'}));
+
+      await click(args).handler(
+        {
+          params: {
+            uid: '1_1',
+            button: 'right',
+            includeSnapshot: true,
+          },
+          page,
+        },
+        response,
+        context,
+      );
+
+      sinon.assert.calledOnceWithExactly(
+        response.appendResponseLine,
+        'The element was right clicked and it opened a dialog.',
+      );
+      sinon.assert.notCalled(response.includeSnapshot);
+    });
   });
 
   describe('hover', () => {
@@ -601,6 +787,7 @@ describe('input', () => {
         context,
       );
       sinon.assert.calledOnceWithExactly(page.pptrPage.mouse.click, 50, 50, {
+        button: 'left',
         count: 1,
       });
       sinon.assert.calledOnceWithExactly(
@@ -625,11 +812,62 @@ describe('input', () => {
         context,
       );
       sinon.assert.calledOnceWithExactly(page.pptrPage.mouse.click, 50, 50, {
+        button: 'left',
         count: 2,
       });
       sinon.assert.calledOnceWithExactly(
         response.appendResponseLine,
         'Successfully double clicked at the coordinates',
+      );
+      sinon.assert.notCalled(response.includeSnapshot);
+    });
+
+    it('right clicks at coordinates', async () => {
+      const {page, context, response, args} = createHandlerMocks();
+      await clickAt(args).handler(
+        {
+          params: {
+            x: 50,
+            y: 50,
+            button: 'right',
+          },
+          page,
+        },
+        response,
+        context,
+      );
+      sinon.assert.calledOnceWithExactly(page.pptrPage.mouse.click, 50, 50, {
+        button: 'right',
+        count: 1,
+      });
+      sinon.assert.calledOnceWithExactly(
+        response.appendResponseLine,
+        'Successfully right clicked at the coordinates',
+      );
+      sinon.assert.notCalled(response.includeSnapshot);
+    });
+
+    it('middle clicks at coordinates', async () => {
+      const {page, context, response, args} = createHandlerMocks();
+      await clickAt(args).handler(
+        {
+          params: {
+            x: 50,
+            y: 50,
+            button: 'middle',
+          },
+          page,
+        },
+        response,
+        context,
+      );
+      sinon.assert.calledOnceWithExactly(page.pptrPage.mouse.click, 50, 50, {
+        button: 'middle',
+        count: 1,
+      });
+      sinon.assert.calledOnceWithExactly(
+        response.appendResponseLine,
+        'Successfully middle clicked at the coordinates',
       );
       sinon.assert.notCalled(response.includeSnapshot);
     });
@@ -649,9 +887,60 @@ describe('input', () => {
         context,
       );
       sinon.assert.calledOnceWithExactly(page.pptrPage.mouse.click, 50, 50, {
+        button: 'left',
         count: 1,
       });
       sinon.assert.calledOnce(response.includeSnapshot);
+    });
+
+    it('does not fail when a right click at coordinates opens a dialog', async () => {
+      const {page, context, response, args} = createHandlerMocks();
+      page.pptrPage.mouse.click.rejects(new Error('Timed out'));
+      page.getDialog.returns(createMockDialog({message: 'Context!'}));
+
+      await clickAt(args).handler(
+        {
+          params: {
+            x: 50,
+            y: 50,
+            button: 'right',
+          },
+          page,
+        },
+        response,
+        context,
+      );
+
+      sinon.assert.calledOnceWithExactly(
+        response.appendResponseLine,
+        'The right click at the coordinates opened a dialog.',
+      );
+      sinon.assert.notCalled(response.includeSnapshot);
+    });
+
+    it('validates button parameter', () => {
+      const {args} = createHandlerMocks();
+      const schema = zod.object(clickAt(args).schema);
+      assert.strictEqual(
+        schema.safeParse({pageId: 1, x: 10, y: 20}).success,
+        true,
+      );
+      assert.strictEqual(
+        schema.safeParse({pageId: 1, x: 10, y: 20, button: 'left'}).success,
+        true,
+      );
+      assert.strictEqual(
+        schema.safeParse({pageId: 1, x: 10, y: 20, button: 'right'}).success,
+        true,
+      );
+      assert.strictEqual(
+        schema.safeParse({pageId: 1, x: 10, y: 20, button: 'middle'}).success,
+        true,
+      );
+      assert.strictEqual(
+        schema.safeParse({pageId: 1, x: 10, y: 20, button: 'back'}).success,
+        false,
+      );
     });
 
     it('returns when the click opens a dialog', async () => {

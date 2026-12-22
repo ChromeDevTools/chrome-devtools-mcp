@@ -13,6 +13,10 @@
       {
         "name": "page_id",
         "argType": "number"
+      },
+      {
+        "name": "button",
+        "argType": "string"
       }
     ]
   },
@@ -38,6 +42,10 @@
       {
         "name": "page_id",
         "argType": "number"
+      },
+      {
+        "name": "button",
+        "argType": "string"
       }
     ]
   },
