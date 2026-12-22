@@ -70,7 +70,7 @@ import {
   getNetworkMultiplierFromString,
   WaitForHelper,
   type WaitForEventsResult,
-  type DialogAction,
+  type WaitForHelperOptions,
 } from './utils/WaitForHelper.js';
 
 const WEBAUTHN_PROTOCOLS = {
@@ -1062,13 +1062,7 @@ export class McpPage implements ContextPage {
 
   waitForEventsAfterAction(
     action: (signal: AbortSignal) => Promise<unknown>,
-    options?: {
-      timeout?: number;
-      waitForStableDom?: boolean;
-      expectNavigationIn?: number;
-      handleDialog?:
-        DialogAction | Partial<Record<Protocol.Page.DialogType, DialogAction>>;
-    },
+    options?: WaitForHelperOptions,
   ): Promise<WaitForEventsResult> {
     const helper = this.createWaitForHelper(
       this.cpuThrottlingRate,

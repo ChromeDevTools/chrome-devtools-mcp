@@ -44,7 +44,6 @@ import type {
   UninstallPWAOptions,
   Viewport,
   DevTools,
-  Protocol,
   Page,
   WebMCPTool,
 } from '../third_party/browser.js';
@@ -60,8 +59,8 @@ import type {
 } from '../types.js';
 import type {Logpoint, LogpointOptions} from '../utils/logpoint.js';
 import type {
+  WaitForEventsOptions,
   WaitForEventsResult,
-  DialogAction,
 } from '../utils/WaitForHelper.js';
 
 import type {ToolCategory} from './categories.js';
@@ -568,12 +567,7 @@ export type ContextPage = Readonly<{
   setIsRunningPerformanceTrace(x: boolean): void;
   waitForEventsAfterAction(
     action: (signal: AbortSignal) => Promise<unknown>,
-    options?: {
-      timeout?: number;
-      waitForStableDom?: boolean;
-      handleDialog?:
-        DialogAction | Partial<Record<Protocol.Page.DialogType, DialogAction>>;
-    },
+    options?: WaitForEventsOptions,
   ): Promise<WaitForEventsResult>;
   getWebMcpTools(): WebMCPTool[];
   discoverThirdPartyDeveloperTools(): Promise<ToolGroups>;
