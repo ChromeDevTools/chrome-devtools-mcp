@@ -262,12 +262,13 @@ export function readAuthTokenFile(
 
 /**
  * Atomically writes `auth-tokens.json` with `0700` directory and `0600` file
- * permissions using an exclusive temp file and rename.
+ * permissions using an exclusive temp file and rename. Returns `true` when the
+ * file is persisted, or `false` if writing fails.
  */
 export function writeAuthTokenFile(
   filePath: string,
   entries: Map<string, StoredAuthToken>,
-): void {
+): boolean {
   const isWindows = os.platform() === 'win32';
   const dirPath = path.dirname(filePath);
   let dirHandle: {fd: number; stats: fs.Stats} | undefined;
@@ -314,10 +315,12 @@ export function writeAuthTokenFile(
     }
     fs.renameSync(tempPath, filePath);
     tempPath = undefined;
+    return true;
   } catch (error) {
     logger?.(
       `Failed to persist auth tokens to ${filePath}: ${formatSafeErrorForLog(error)}`,
     );
+    return false;
   } finally {
     if (tempPath !== undefined) {
       try {

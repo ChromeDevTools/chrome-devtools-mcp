@@ -141,6 +141,7 @@ function isHttp403Error(error: unknown, seen = new Set<unknown>()): boolean {
 
 export interface BrowserManagerOptions {
   logFile?: fs.WriteStream;
+  authTokensFilePath?: string | null;
 }
 
 /**
@@ -168,7 +169,7 @@ export class BrowserManager {
   #closingCount = 0;
   #config: ReadonlyServerConfig;
   #options: BrowserManagerOptions;
-  #authTokens = new AuthTokenStore();
+  #authTokens: AuthTokenStore;
 
   #browserAttempt: BrowserAttempt = new BrowserAttempt();
 
@@ -178,6 +179,9 @@ export class BrowserManager {
   ) {
     this.#config = config;
     this.#options = options;
+    this.#authTokens = new AuthTokenStore({
+      filePath: options.authTokensFilePath,
+    });
   }
 
   static makeTargetFilter(enableExtensions = false) {
@@ -640,9 +644,11 @@ export class BrowserManager {
     const authTokenUserDataDir = autoConnect
       ? await this.#resolveAutoConnectUserDataDir(userDataDir, channel)
       : undefined;
+    let sentAuthToken: string | undefined;
     if (authTokenUserDataDir) {
       const storedToken = this.#authTokens.get(authTokenUserDataDir);
       if (storedToken) {
+        sentAuthToken = storedToken;
         connectOptions.wsOptions = {
           ...connectOptions.wsOptions,
           headers: {
@@ -696,8 +702,12 @@ export class BrowserManager {
       connected.once('disconnected', () => this.#evictIfCurrent(connected));
       return connected;
     } catch (err) {
-      if (authTokenUserDataDir && isHttp403Error(err)) {
-        this.#authTokens.delete(authTokenUserDataDir);
+      if (
+        authTokenUserDataDir &&
+        sentAuthToken !== undefined &&
+        isHttp403Error(err)
+      ) {
+        this.#authTokens.delete(authTokenUserDataDir, sentAuthToken);
       }
       const permissionError = devToolsActivePortPermissionError(err);
       if (permissionError) {

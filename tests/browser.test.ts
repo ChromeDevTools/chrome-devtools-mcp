@@ -552,6 +552,7 @@ describe('browser', () => {
             autoConnect: true,
             userDataDir: userDataDir.path,
           }),
+          {authTokensFilePath: null},
         );
 
         await expectHandshakeError(
@@ -1080,6 +1081,7 @@ describe('browser', () => {
           autoConnect: true,
           channel: 'stable',
         }),
+        {authTokensFilePath: null},
       );
 
       await assert.rejects(manager.ensureBrowser(), err => {
@@ -1112,6 +1114,7 @@ describe('browser', () => {
           autoConnect: true,
           channel: 'stable',
         }),
+        {authTokensFilePath: null},
       );
 
       await assert.rejects(manager.ensureBrowser(), err => {
@@ -1144,6 +1147,7 @@ describe('browser', () => {
           autoConnect: true,
           channel: 'stable',
         }),
+        {authTokensFilePath: null},
       );
 
       await assert.rejects(manager.ensureBrowser(), err => {
@@ -1454,6 +1458,7 @@ describe('browser', () => {
             userDataDir: folderPath,
             autoConnect: true,
           }),
+          {authTokensFilePath: null},
         );
         const connectedBrowser = await manager.ensureBrowser();
         assert.ok(connectedBrowser);
@@ -1625,7 +1630,11 @@ describe('browser', () => {
   describe('autoConnect auth tokens', () => {
     async function withAutoConnectManager(
       prefix: string,
-      fn: (manager: BrowserManager, userDataDir: string) => Promise<void>,
+      fn: (
+        manager: BrowserManager,
+        userDataDir: string,
+        authTokensFilePath: string,
+      ) => Promise<void>,
       port = 9222,
     ): Promise<void> {
       using dir = createTempDir(prefix);
@@ -1633,10 +1642,16 @@ describe('browser', () => {
         path.join(dir.path, 'DevToolsActivePort'),
         `${port}\n/devtools/browser/test`,
       );
+      const authTokensFilePath = path.join(
+        dir.path,
+        'auth-tokens',
+        'auth-tokens.json',
+      );
       const manager = new BrowserManager(
         createMockServerConfig({autoConnect: true, userDataDir: dir.path}),
+        {authTokensFilePath},
       );
-      await fn(manager, dir.path);
+      await fn(manager, dir.path, authTokensFilePath);
     }
 
     function sendWebSocketTextFrame(socket: Duplex, text: string): void {
@@ -1896,6 +1911,7 @@ describe('browser', () => {
           autoConnect: true,
           channel: 'stable',
         }),
+        {authTokensFilePath: null},
       );
 
       await manager.ensureBrowser();
@@ -1973,6 +1989,112 @@ describe('browser', () => {
       await urlManager.close();
 
       assert.deepStrictEqual(seenCallbacks, [undefined, undefined]);
+    });
+
+    it('reuses persisted auth token across BrowserManager restarts and clears it on 403', async () => {
+      const sentTokens: Array<string | undefined> = [];
+      let callCount = 0;
+      sinon
+        .stub(puppeteer, 'connect')
+        .callsFake(async (options: ConnectOptions) => {
+          callCount++;
+          sentTokens.push(options.wsOptions?.headers?.[AUTH_TOKEN_HEADER]);
+          if (callCount === 1) {
+            options.wsOptions?.onResponseHeaders?.({
+              'x-devtools-auth-token': 'persisted-token',
+            });
+            return createMockPuppeteerBrowser();
+          }
+          if (callCount === 2) {
+            throw new Error('Unexpected server response: 403');
+          }
+          return createMockPuppeteerBrowser();
+        });
+
+      await withAutoConnectManager(
+        'auto-connect-restart-',
+        async (firstManager, userDataDir, authTokensFilePath) => {
+          await firstManager.ensureBrowser();
+          await firstManager.close();
+
+          const secondManager = new BrowserManager(
+            createMockServerConfig({autoConnect: true, userDataDir}),
+            {authTokensFilePath},
+          );
+          await assert.rejects(
+            secondManager.ensureBrowser(),
+            /Could not connect/,
+          );
+
+          const thirdManager = new BrowserManager(
+            createMockServerConfig({autoConnect: true, userDataDir}),
+            {authTokensFilePath},
+          );
+          await thirdManager.ensureBrowser();
+          await thirdManager.close();
+        },
+      );
+
+      assert.deepStrictEqual(sentTokens, [
+        undefined,
+        'persisted-token',
+        undefined,
+      ]);
+    });
+
+    it('does not delete a concurrently persisted token on tokenless 403', async () => {
+      const sentTokens: Array<string | undefined> = [];
+      let callCount = 0;
+      let concurrentConnect: (() => Promise<void>) | undefined;
+      sinon
+        .stub(puppeteer, 'connect')
+        .callsFake(async (options: ConnectOptions) => {
+          callCount++;
+          sentTokens.push(options.wsOptions?.headers?.[AUTH_TOKEN_HEADER]);
+          if (callCount === 1) {
+            await concurrentConnect?.();
+            throw new Error('Unexpected server response: 403');
+          }
+          if (callCount === 2) {
+            options.wsOptions?.onResponseHeaders?.({
+              'x-devtools-auth-token': 'concurrent-token',
+            });
+            return createMockPuppeteerBrowser();
+          }
+          return createMockPuppeteerBrowser();
+        });
+
+      await withAutoConnectManager(
+        'auto-connect-concurrent-403-',
+        async (firstManager, userDataDir, authTokensFilePath) => {
+          concurrentConnect = async () => {
+            const otherManager = new BrowserManager(
+              createMockServerConfig({autoConnect: true, userDataDir}),
+              {authTokensFilePath},
+            );
+            await otherManager.ensureBrowser();
+            await otherManager.close();
+          };
+
+          await assert.rejects(
+            firstManager.ensureBrowser(),
+            /Could not connect/,
+          );
+
+          const thirdManager = new BrowserManager(
+            createMockServerConfig({autoConnect: true, userDataDir}),
+            {authTokensFilePath},
+          );
+          await thirdManager.ensureBrowser();
+          await thirdManager.close();
+        },
+      );
+
+      assert.deepStrictEqual(sentTokens, [
+        undefined,
+        undefined,
+        'concurrent-token',
+      ]);
     });
   });
 });
