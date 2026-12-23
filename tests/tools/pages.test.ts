@@ -1643,6 +1643,93 @@ describe('pages', () => {
       sinon.assert.notCalled(page.pptrPage.evaluateOnNewDocument);
       sinon.assert.notCalled(page.waitForEventsAfterAction);
     });
+
+    it('lets navigation errors reject out of waitForEventsAfterAction', async () => {
+      const {page, context, response, args} = createHandlerMocks();
+      const error = new Error('Navigation timeout of 2000 ms exceeded');
+      page.pptrPage.goto.rejects(error);
+      let actionRejected: unknown;
+      page.waitForEventsAfterAction.callsFake(async action => {
+        try {
+          await action(new AbortController().signal);
+        } catch (err) {
+          actionRejected = err;
+          throw err;
+        }
+        return {};
+      });
+
+      await navigatePage(args).handler(
+        {
+          params: {url: 'https://example.com', timeout: 2000},
+          page,
+        },
+        response,
+        context,
+      );
+
+      assert.strictEqual(actionRejected, error);
+      sinon.assert.calledOnceWithExactly(
+        page.waitForEventsAfterAction,
+        sinon.match.func,
+        sinon.match({
+          timeout: 2000,
+          handleDialog: {beforeunload: 'accept'},
+          onDialogHandled: sinon.match.func,
+        }),
+      );
+      sinon.assert.calledOnceWithExactly(
+        response.appendResponseLine,
+        'Unable to navigate in the selected page: Navigation timeout of 2000 ms exceeded.',
+      );
+      sinon.assert.notCalled(page.clearDialog);
+      sinon.assert.calledOnceWithExactly(response.setIncludePages, true);
+    });
+
+    it('reports a handled beforeunload dialog when navigation fails', async () => {
+      const {page, context, response, args} = createHandlerMocks();
+      const error = new Error('Navigation timeout of 500 ms exceeded');
+      page.pptrPage.reload.rejects(error);
+      page.waitForEventsAfterAction.callsFake(async (action, options) => {
+        options?.onDialogHandled?.();
+        await action(new AbortController().signal);
+        return {};
+      });
+
+      await navigatePage(args).handler(
+        {
+          params: {
+            type: 'reload',
+            handleBeforeUnload: 'dismiss',
+            timeout: 500,
+          },
+          page,
+        },
+        response,
+        context,
+      );
+
+      sinon.assert.calledOnceWithExactly(
+        page.waitForEventsAfterAction,
+        sinon.match.func,
+        sinon.match({
+          timeout: 500,
+          handleDialog: {beforeunload: 'dismiss'},
+          onDialogHandled: sinon.match.func,
+        }),
+      );
+      sinon.assert.calledTwice(response.appendResponseLine);
+      sinon.assert.calledWithExactly(
+        response.appendResponseLine.firstCall,
+        'Unable to reload the selected page: Navigation timeout of 500 ms exceeded.',
+      );
+      sinon.assert.calledWithExactly(
+        response.appendResponseLine.secondCall,
+        'Dismissed a beforeunload dialog.',
+      );
+      sinon.assert.calledOnceWithExactly(page.clearDialog);
+      sinon.assert.calledOnceWithExactly(response.setIncludePages, true);
+    });
   });
   describe('resize', () => {
     it('rejects non-positive and fractional dimensions', () => {

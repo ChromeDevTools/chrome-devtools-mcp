@@ -88,11 +88,13 @@ export type MockPuppeteerPage = sinon.SinonStubbedInstance<Page> & {
   tracing: sinon.SinonStubbedInstance<Tracing>;
   mouse: sinon.SinonStubbedInstance<Mouse>;
   accessibility: sinon.SinonStubbedInstance<Accessibility>;
+  mainFrameId: string;
   cdpSession: {
     on: sinon.SinonStub;
     off: sinon.SinonStub;
     send: sinon.SinonStub;
     target: sinon.SinonStub;
+    listenerCount: sinon.SinonStub;
     emit: (eventName: string | symbol | number, data?: unknown) => void;
   };
 };
@@ -281,7 +283,9 @@ export function createMockPuppeteerPage(): MockPuppeteerPage {
   // mainFrame() must return a stable object so tests can pass it back into
   // page.emit('framenavigatednewdocument', mainFrame) and have it recognized
   // as the same frame instance across calls.
+  const mainFrameId = '<mock-main-frame-id>';
   const mainFrameStub = sinon.createStubInstance(CdpFrame);
+  mainFrameStub._id = mainFrameId;
   mainFrameStub.page.returns(pptrPage);
   stubEventEmitter(mainFrameStub);
   // SinonStubbedInstance<CdpFrame> is not assignable to Frame due to private fields.
@@ -297,6 +301,9 @@ export function createMockPuppeteerPage(): MockPuppeteerPage {
     off: sinon.stub().callsFake(cdpListener.off.bind(cdpListener)),
     send: sinon.stub().resolves({}),
     target: sinon.stub().returns({_targetId: '<mock>'}),
+    listenerCount: sinon
+      .stub()
+      .callsFake(cdpListener.listenerCount.bind(cdpListener)),
     emit: (eventName: PropertyKey, data?: unknown): void => {
       cdpListener.emit(eventName, data);
     },
@@ -346,6 +353,7 @@ export function createMockPuppeteerPage(): MockPuppeteerPage {
     tracing,
     mouse,
     accessibility,
+    mainFrameId,
     cdpSession,
   });
 }

@@ -6,7 +6,7 @@ import assert from 'node:assert';
 import {describe, it} from 'node:test';
 import sinon from 'sinon';
 
-import {TargetType} from '../../src/third_party/browser.js';
+import {TargetType, type Protocol} from '../../src/third_party/browser.js';
 import {WaitForHelper} from '../../src/utils/WaitForHelper.js';
 import {
   createMockDialog,
@@ -72,6 +72,109 @@ describe('WaitForHelper', () => {
 
     sinon.assert.calledOnceWithExactly(dialog.accept, '');
     assert.strictEqual(result.dialogHandled, true);
+  });
+
+  it('invokes onDialogHandled when a handled dialog opens before the action rejects', async () => {
+    const clock = sinon.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
+    const pptrPage = createMockPuppeteerPage();
+    pptrPage.url.returns('https://example.com');
+    pptrPage.waitForNavigation.returns(Promise.withResolvers<null>().promise);
+    const dialog = createMockDialog({type: 'beforeunload'});
+    const onDialogHandled = sinon.stub();
+    const error = new Error('Navigation timeout of 500 ms exceeded');
+    const helper = new WaitForHelper(pptrPage, 1, 1);
+
+    await assert.rejects(
+      helper.waitForEventsAfterAction(
+        async () => {
+          pptrPage.emit('dialog', dialog);
+          throw error;
+        },
+        {
+          handleDialog: {beforeunload: 'dismiss'},
+          onDialogHandled,
+        },
+      ),
+      error,
+    );
+
+    sinon.assert.calledOnceWithExactly(dialog.dismiss);
+    sinon.assert.calledOnceWithExactly(onDialogHandled);
+    sinon.assert.notCalled(pptrPage.evaluateHandle);
+    assert.strictEqual(clock.countTimers(), 0);
+  });
+
+  it('does not invoke onDialogHandled when a dialog is unhandled', async () => {
+    const clock = sinon.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
+    const pptrPage = createMockPuppeteerPage();
+    pptrPage.url.returns('https://example.com');
+    pptrPage.waitForNavigation.returns(Promise.withResolvers<null>().promise);
+    const dialog = createMockDialog({type: 'alert'});
+    const onDialogHandled = sinon.stub();
+    const helper = new WaitForHelper(pptrPage, 1, 1);
+
+    const result = await helper.waitForEventsAfterAction(
+      async () => {
+        pptrPage.emit('dialog', dialog);
+      },
+      {
+        handleDialog: {beforeunload: 'dismiss'},
+        onDialogHandled,
+      },
+    );
+
+    assert.strictEqual(result.dialogHandled, false);
+    sinon.assert.notCalled(dialog.accept);
+    sinon.assert.notCalled(dialog.dismiss);
+    sinon.assert.notCalled(onDialogHandled);
+    sinon.assert.notCalled(pptrPage.evaluateHandle);
+    assert.strictEqual(clock.countTimers(), 0);
+  });
+
+  it('aborts immediately when the action rejects after navigation starts', async () => {
+    const clock = sinon.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
+    const pptrPage = createMockPuppeteerPage();
+    pptrPage.url.returns('https://example.com');
+    pptrPage.waitForNavigation.returns(Promise.withResolvers<null>().promise);
+    const error = new Error('Navigation timeout of 500 ms exceeded');
+    const helper = new WaitForHelper(pptrPage, 1, 1);
+
+    await assert.rejects(
+      helper.waitForEventsAfterAction(
+        async () => {
+          pptrPage.cdpSession.emit('Page.frameStartedNavigating', {
+            frameId: pptrPage.mainFrameId,
+            url: 'https://example.com/hang',
+            loaderId: 'loader-1',
+            navigationType: 'differentDocument',
+          } satisfies Protocol.Page.FrameStartedNavigatingEvent);
+          throw error;
+        },
+        {timeout: 500},
+      ),
+      error,
+    );
+
+    sinon.assert.calledOnceWithExactly(
+      pptrPage.waitForNavigation,
+      sinon.match({
+        timeout: 0,
+        signal: sinon.match
+          .instanceOf(AbortSignal)
+          .and(sinon.match({aborted: true})),
+        ignoreSameDocumentNavigation: true,
+      }),
+    );
+    sinon.assert.notCalled(pptrPage.evaluateHandle);
+    assert.strictEqual(clock.countTimers(), 0);
+    assert.strictEqual(
+      pptrPage.cdpSession.listenerCount('Page.frameStartedNavigating'),
+      0,
+    );
+    assert.strictEqual(
+      pptrPage.cdpSession.listenerCount('Page.frameRequestedNavigation'),
+      0,
+    );
   });
 
   it('does not stall when an action opens a dialog without handleDialog', async () => {

@@ -22,6 +22,8 @@ export interface WaitForEventsOptions {
   waitForStableDom?: boolean;
   handleDialog?:
     DialogAction | Partial<Record<Protocol.Page.DialogType, DialogAction>>;
+  /** Called when a dialog is handled even if the action later throws. */
+  onDialogHandled?: () => void;
 }
 
 export interface WaitForHelperOptions extends WaitForEventsOptions {
@@ -163,6 +165,7 @@ export class WaitForHelper {
         } else {
           void dialog.accept(actionToTake);
         }
+        options?.onDialogHandled?.();
       } else {
         this.#abortController.abort(
           new Error('Action interrupted by a dialog'),

@@ -306,9 +306,13 @@ export const navigatePage: PageToolFactory = definePageTool(
 
         try {
           const action = request.params.handleBeforeUnload ?? 'accept';
-          const result = await page.waitForEventsAfterAction(
-            async () => {
-              try {
+          let dialogHandled = false;
+          try {
+            // Let navigation errors reject out of waitForEventsAfterAction so
+            // WaitForHelper aborts instead of waiting again for the failed
+            // navigation and for DOM stability.
+            await page.waitForEventsAfterAction(
+              async () => {
                 switch (target.type) {
                   case 'url':
                     await page.pptrPage.goto(target.url, options);
@@ -338,18 +342,21 @@ export const navigatePage: PageToolFactory = definePageTool(
                     );
                     break;
                 }
-              } catch (error) {
-                response.appendResponseLine(
-                  `${NAVIGATION_ERROR_PREFIX[target.type]}: ${getErrorMessage(error)}.`,
-                );
-              }
-            },
-            {
-              timeout: request.params.timeout,
-              handleDialog: {beforeunload: action},
-            },
-          );
-          if (result.dialogHandled) {
+              },
+              {
+                timeout: request.params.timeout,
+                handleDialog: {beforeunload: action},
+                onDialogHandled: () => {
+                  dialogHandled = true;
+                },
+              },
+            );
+          } catch (error) {
+            response.appendResponseLine(
+              `${NAVIGATION_ERROR_PREFIX[target.type]}: ${getErrorMessage(error)}.`,
+            );
+          }
+          if (dialogHandled) {
             response.appendResponseLine(
               `${action === 'dismiss' ? 'Dismissed' : 'Accepted'} a beforeunload dialog.`,
             );
