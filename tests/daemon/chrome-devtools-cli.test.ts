@@ -42,6 +42,12 @@ describe('chrome-devtools CLI', () => {
         error: 'Unknown argument: path',
         usage: 'performance_start_trace <pageId>',
       },
+      {
+        name: 'rejects unknown flags after an enum array option',
+        args: ['list_console_messages', '1', '--types', 'error', '--weird'],
+        error: 'Unknown argument: weird',
+        usage: 'list_console_messages <pageId>',
+      },
     ]) {
       it(name, async () => {
         const mocks = createCliMocks();
@@ -246,6 +252,79 @@ describe('chrome-devtools CLI', () => {
           args: {
             pageId: 1,
             viewport: '500x400x1',
+          },
+        },
+        SESSION_ID,
+        180_000,
+      );
+    });
+
+    it('forwards space-separated dash-prefixed values for string array options', async () => {
+      const mocks = createCliMocks();
+      mocks.isDaemonRunning.returns(true);
+
+      const exitCode = await runCli(
+        [
+          'get_css_styles',
+          '1',
+          '1_1',
+          '--computed-properties',
+          '--brandTone',
+          'color',
+          '-webkit-line-clamp',
+          '--page-size',
+          '5',
+          '--sessionId',
+          SESSION_ID,
+        ],
+        mocks.options,
+      );
+
+      assert.strictEqual(exitCode, 0);
+      sinon.assert.calledOnceWithExactly(
+        mocks.sendCommand,
+        {
+          method: 'invoke_tool',
+          tool: 'get_css_styles',
+          args: {
+            pageId: 1,
+            uid: '1_1',
+            computedProperties: ['--brandTone', 'color', '-webkit-line-clamp'],
+            pageSize: 5,
+          },
+        },
+        SESSION_ID,
+        180_000,
+      );
+    });
+
+    it('forwards dash-prefixed values after a --flag=value string array option', async () => {
+      const mocks = createCliMocks();
+      mocks.isDaemonRunning.returns(true);
+
+      const exitCode = await runCli(
+        [
+          'get_css_styles',
+          '1',
+          '1_1',
+          '--computed-properties=--brandTone',
+          '--accent',
+          '--sessionId',
+          SESSION_ID,
+        ],
+        mocks.options,
+      );
+
+      assert.strictEqual(exitCode, 0);
+      sinon.assert.calledOnceWithExactly(
+        mocks.sendCommand,
+        {
+          method: 'invoke_tool',
+          tool: 'get_css_styles',
+          args: {
+            pageId: 1,
+            uid: '1_1',
+            computedProperties: ['--brandTone', '--accent'],
           },
         },
         SESSION_ID,

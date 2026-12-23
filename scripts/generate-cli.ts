@@ -23,6 +23,10 @@ interface CliOption {
   minItems?: number;
   default?: unknown;
   enum?: unknown[];
+  items?: {
+    type: string;
+    enum?: unknown[];
+  };
 }
 
 interface JsonSchema {
@@ -33,6 +37,7 @@ interface JsonSchema {
   minItems?: number;
   default?: unknown;
   enum?: unknown[];
+  items?: JsonSchema;
 }
 
 function schemaToCLIOptions(toolName: string, schema: JsonSchema): CliOption[] {
@@ -49,6 +54,13 @@ function schemaToCLIOptions(toolName: string, schema: JsonSchema): CliOption[] {
         `Property ${name} has a complex type not supported by CLI.`,
       );
     }
+    const items =
+      prop.type === 'array' && prop.items && typeof prop.items.type === 'string'
+        ? {
+            type: prop.items.type,
+            enum: prop.items.enum,
+          }
+        : undefined;
     return {
       name,
       type: prop.type,
@@ -59,6 +71,7 @@ function schemaToCLIOptions(toolName: string, schema: JsonSchema): CliOption[] {
       minItems: prop.minItems,
       default: prop.default,
       enum: prop.enum,
+      items,
     };
   });
 }
@@ -210,6 +223,11 @@ export interface ArgDef {
   minItems?: number;
   default?: string | number | boolean;
   enum?: ReadonlyArray<string | number>;
+  /** Element schema for array args, from JSON Schema items. */
+  items?: {
+    type: string;
+    enum?: ReadonlyArray<string | number>;
+  };
 }
 export type Commands = Record<
   string,

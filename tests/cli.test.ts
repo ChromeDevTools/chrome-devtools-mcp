@@ -1967,16 +1967,14 @@ describe('cli literal args', () => {
     assert.deepStrictEqual(shield(input).shielded, input);
 
     const {restored, literalIndexes} = shield([
-      'evaluate_script',
-      '--pageId',
-      '1',
-      '--args',
-      'a',
-      'b',
+      'list_console_messages',
+      '--types',
+      'error',
+      'warn',
       '--weird',
     ]);
-    assert.deepStrictEqual(literalIndexes, [6]);
-    assert.strictEqual(restored[6], '--weird');
+    assert.deepStrictEqual(literalIndexes, [4]);
+    assert.strictEqual(restored[4], '--weird');
   });
 
   it('shields dash tokens that follow a free-form string option', () => {
@@ -1997,6 +1995,138 @@ describe('cli literal args', () => {
     }
   });
 
+  it('shields dash tokens that follow a free-form string array option', () => {
+    for (const {input, expectedIndexes} of [
+      {
+        input: [
+          'get_css_styles',
+          '1',
+          '1_1',
+          '--computed-properties',
+          '--brandTone',
+        ],
+        expectedIndexes: [4],
+      },
+      {
+        input: [
+          'get_css_styles',
+          '1',
+          '1_1',
+          '--computed-properties',
+          'color',
+          '--brandTone',
+          '-webkit-line-clamp',
+          'background',
+        ],
+        expectedIndexes: [5, 6],
+      },
+      {
+        input: [
+          'get_css_styles',
+          '1',
+          '1_1',
+          '--computed-properties',
+          '-',
+          '-1e5',
+          '-5',
+          '--accent',
+        ],
+        expectedIndexes: [4, 5, 7],
+      },
+      {
+        input: [
+          'get_css_styles',
+          '1',
+          '1_1',
+          '--computed-properties=--brandTone',
+          '--accent',
+        ],
+        expectedIndexes: [4],
+      },
+      {
+        input: [
+          'evaluate_script',
+          '() => 1',
+          '--pageId',
+          '1',
+          '--args',
+          '--weird',
+        ],
+        expectedIndexes: [5],
+      },
+    ]) {
+      const {restored, literalIndexes} = shield(input);
+      assert.deepStrictEqual(literalIndexes, expectedIndexes, input.join(' '));
+      assert.deepStrictEqual(restored, input);
+    }
+  });
+
+  it('stops shielding string array values at known options', () => {
+    for (const {input, expectedIndexes} of [
+      {
+        input: [
+          'get_css_styles',
+          '1',
+          '1_1',
+          '--computed-properties',
+          '--brandTone',
+          '--page-size',
+          '5',
+        ],
+        expectedIndexes: [4],
+      },
+      {
+        input: [
+          'get_css_styles',
+          '1',
+          '1_1',
+          '--computed-properties',
+          '--brandTone',
+          '--pageSize=5',
+        ],
+        expectedIndexes: [4],
+      },
+      {
+        input: [
+          'get_css_styles',
+          '1',
+          '1_1',
+          '--computed-properties',
+          '--brandTone',
+          '--output-format',
+          'json',
+        ],
+        expectedIndexes: [4],
+      },
+      {
+        input: [
+          'get_css_styles',
+          '1',
+          '1_1',
+          '--computed-properties',
+          '--a',
+          '--computed-properties',
+          '--b',
+        ],
+        expectedIndexes: [4, 6],
+      },
+      {
+        input: [
+          'get_css_styles',
+          '1',
+          '1_1',
+          '--computed-properties=--a',
+          '--computed-properties=--b',
+        ],
+        expectedIndexes: [],
+      },
+    ]) {
+      const {restored, literalIndexes} = shield(input);
+      assert.deepStrictEqual(literalIndexes, expectedIndexes, input.join(' '));
+      assert.deepStrictEqual(restored, input);
+    }
+  });
+
   it('leaves other dash tokens that follow an option to yargs', () => {
     for (const input of [
       // A negative number, which yargs takes as the value.
@@ -2006,6 +2136,8 @@ describe('cli literal args', () => {
       // After an option that takes a number or a fixed set of choices.
       ['emulate', '1', '--cpuThrottlingRate', '-x'],
       ['emulate', '1', '--colorScheme', '-x'],
+      // After an array option whose items come from a fixed set of choices.
+      ['list_console_messages', '1', '--types', 'error', '--weird'],
     ]) {
       assert.deepStrictEqual(shield(input).shielded, input, input.join(' '));
     }
