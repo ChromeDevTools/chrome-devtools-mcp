@@ -54,7 +54,7 @@ describe('WatchdogClient', () => {
         '--session-id=session-1',
         '--clearcut-endpoint=http://127.0.0.1:1234',
       ],
-      {stdio: ['pipe', 'ignore', 'ignore'], detached: true},
+      {stdio: ['pipe', 'ignore', 'ignore'], detached: true, windowsHide: true},
     );
   });
 

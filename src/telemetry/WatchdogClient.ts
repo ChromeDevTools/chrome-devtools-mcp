@@ -49,6 +49,7 @@ export class WatchdogClient {
     this.#childProcess = spawner(process.execPath, args, {
       stdio: ['pipe', 'ignore', 'ignore'],
       detached: true,
+      windowsHide: true,
     });
     this.#childProcess.unref();
     this.#childProcess.on('error', err => {
