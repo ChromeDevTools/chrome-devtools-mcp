@@ -34,5 +34,7 @@ chrome-devtools get_heapsnapshot_edges "./snap.heapsnapshot" 123 # Node edges/re
 chrome-devtools get_heapsnapshot_object_details "./snap.heapsnapshot" 123 # Object details by node ID
 chrome-devtools get_heapsnapshot_retainers "./snap.heapsnapshot" 123 # Retaining objects
 chrome-devtools get_heapsnapshot_retaining_paths "./snap.heapsnapshot" 123 # Shortest retaining paths
+chrome-devtools analyze_heapsnapshot_contexts "./snap.heapsnapshot" # Rank V8 closure contexts holding dead captured variables (--retainedSize, --scopeInfoNodeId)
+chrome-devtools query_heapsnapshot_objects "./snap.heapsnapshot" --isDetached true # Find detached DOM nodes (or filter by --className, --propertyName, --nodeType, --retainedSize, --selfSize, --sortBy)
 chrome-devtools close_heapsnapshot "./snap.heapsnapshot" # Free memory from loaded snapshot
 ```
