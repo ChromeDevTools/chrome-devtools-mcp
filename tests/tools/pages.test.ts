@@ -911,6 +911,68 @@ describe('pages', () => {
         t.assert.snapshot(JSON.stringify(result));
       });
     });
+
+    it('reports when closing a page stops and saves an active screencast', async () => {
+      const {context, response, args} = createHandlerMocks();
+      context.closePage.resolves({filePath: '/tmp/video.mp4'});
+
+      await closePage(args).handler({params: {pageId: 2}}, response, context);
+
+      sinon.assert.calledOnceWithExactly(context.closePage, 2);
+      sinon.assert.calledOnceWithExactly(
+        response.appendResponseLine,
+        'The screencast recording has been stopped and saved to /tmp/video.mp4.',
+      );
+      sinon.assert.calledOnceWithExactly(response.setIncludePages, true);
+      sinon.assert.calledOnceWithExactly(
+        response.setListThirdPartyDeveloperTools,
+        {ignoreErrors: true},
+      );
+    });
+
+    it('warns when finalizing an active screencast fails during close_page', async () => {
+      const {context, response, args} = createHandlerMocks();
+      context.closePage.resolves({
+        filePath: '/tmp/video.mp4',
+        error: 'Target crashed',
+      });
+
+      await closePage(args).handler({params: {pageId: 2}}, response, context);
+
+      sinon.assert.calledOnceWithExactly(context.closePage, 2);
+      sinon.assert.calledOnceWithExactly(
+        response.appendResponseLine,
+        'Warning: failed to finalize the active screencast recording (/tmp/video.mp4) ' +
+          'before closing page 2: Target crashed',
+      );
+      sinon.assert.calledOnceWithExactly(response.setIncludePages, true);
+      sinon.assert.calledOnceWithExactly(
+        response.setListThirdPartyDeveloperTools,
+        {ignoreErrors: true},
+      );
+    });
+
+    it('warns instead of reporting success when screencast finalization error is empty', async () => {
+      const {context, response, args} = createHandlerMocks();
+      context.closePage.resolves({
+        filePath: '/tmp/video.mp4',
+        error: '',
+      });
+
+      await closePage(args).handler({params: {pageId: 2}}, response, context);
+
+      sinon.assert.calledOnceWithExactly(context.closePage, 2);
+      sinon.assert.calledOnceWithExactly(
+        response.appendResponseLine,
+        'Warning: failed to finalize the active screencast recording (/tmp/video.mp4) ' +
+          'before closing page 2: ',
+      );
+      sinon.assert.calledOnceWithExactly(response.setIncludePages, true);
+      sinon.assert.calledOnceWithExactly(
+        response.setListThirdPartyDeveloperTools,
+        {ignoreErrors: true},
+      );
+    });
   });
   describe('select_page', () => {
     it('sets the selected page and response flags', async () => {

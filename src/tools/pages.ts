@@ -90,7 +90,17 @@ export const closePage: ToolFactory = defineTool(() => ({
   verifyFilesSchema: {},
   handler: async (request, response, context) => {
     try {
-      await context.closePage(request.params.pageId);
+      const stoppedScreencast = await context.closePage(request.params.pageId);
+      if (stoppedScreencast?.error !== undefined) {
+        response.appendResponseLine(
+          `Warning: failed to finalize the active screencast recording (${stoppedScreencast.filePath}) ` +
+            `before closing page ${request.params.pageId}: ${stoppedScreencast.error}`,
+        );
+      } else if (stoppedScreencast) {
+        response.appendResponseLine(
+          `The screencast recording has been stopped and saved to ${stoppedScreencast.filePath}.`,
+        );
+      }
     } catch (err) {
       if (err.message === CLOSE_PAGE_ERROR) {
         response.appendResponseLine(err.message);

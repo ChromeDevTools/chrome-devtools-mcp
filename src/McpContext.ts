@@ -52,6 +52,7 @@ import {
   type CapabilityGate,
   type Context,
   type DevToolsData,
+  type StoppedScreencast,
   type SupportedExtensions,
 } from './tools/ToolDefinition.js';
 import type {Logger} from './types.js';
@@ -353,19 +354,14 @@ export class McpContext implements Context, BrowserlessContext {
     reason = 'screencast tools were disabled',
   ): Promise<void> {
     for (const mcpPage of this.#allMcpPages()) {
-      const screenRecorderData = mcpPage.getScreenRecorder();
-      if (!screenRecorderData) {
+      const stoppedScreencast = await mcpPage.stopScreenRecorder();
+      if (!stoppedScreencast) {
         continue;
       }
-      const {recorder, filePath} = screenRecorderData;
-      mcpPage.setScreenRecorder(null);
-      try {
-        await recorder.stop();
+      if (stoppedScreencast.error === undefined) {
         this.logger?.(
-          `The screencast recording was stopped and saved to ${filePath} because ${reason}.`,
+          `The screencast recording was stopped and saved to ${stoppedScreencast.filePath} because ${reason}.`,
         );
-      } catch (err) {
-        this.logger?.('Failed to stop the screencast recording', err);
       }
     }
   }
@@ -695,13 +691,13 @@ export class McpContext implements Context, BrowserlessContext {
     await this.createPagesSnapshot();
     return mcpPage;
   }
-  async closePage(pageId: number): Promise<void> {
+  async closePage(pageId: number): Promise<StoppedScreencast | undefined> {
     const page = this.getPageById(pageId);
     if (this.#mcpPages.size === 1) {
       throw new Error(CLOSE_PAGE_ERROR);
     }
     this.#mcpPages.delete(page.target);
-    await page.close();
+    return await page.close();
   }
 
   async installPWA(options: InstallPWAOptions): Promise<string> {

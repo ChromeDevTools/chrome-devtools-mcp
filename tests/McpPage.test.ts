@@ -588,6 +588,85 @@ describe('McpPage', () => {
       assert.strictEqual(mcpPage.getScreenRecorder(), null);
     });
 
+    it('awaits stopping an active screenRecorder before closing the target', async () => {
+      const pptrPage = createMockPuppeteerPage();
+      const target = createMockPuppeteerTarget({page: pptrPage});
+      const mcpPage = new McpPage(target, 1, {
+        config: createMockServerConfig(),
+        locatorClass: Locator,
+      });
+      await mcpPage.init();
+      let resolveStop: (() => void) | undefined;
+      const stopPromise = new Promise<void>(resolve => {
+        resolveStop = resolve;
+      });
+      const recorder = sinon.createStubInstance(CdpScreenRecording);
+      recorder.stop.returns(stopPromise);
+      mcpPage.setScreenRecorder({recorder, filePath: '/tmp/video.mp4'});
+
+      const closePromise = mcpPage.close();
+      await Promise.resolve();
+
+      sinon.assert.calledOnceWithExactly(recorder.stop);
+      sinon.assert.notCalled(target.close);
+      assert.strictEqual(mcpPage.getScreenRecorder(), null);
+
+      assert.ok(resolveStop);
+      resolveStop();
+      const stoppedScreencast = await closePromise;
+
+      assert.deepStrictEqual(stoppedScreencast, {filePath: '/tmp/video.mp4'});
+      sinon.assert.calledOnceWithExactly(recorder.stop);
+      sinon.assert.calledOnceWithExactly(target.close);
+      sinon.assert.callOrder(recorder.stop, target.close);
+    });
+
+    it('still closes the target and reports the error if stopping the screenRecorder fails on close()', async () => {
+      const pptrPage = createMockPuppeteerPage();
+      const target = createMockPuppeteerTarget({page: pptrPage});
+      const mcpPage = new McpPage(target, 1, {
+        config: createMockServerConfig(),
+        locatorClass: Locator,
+      });
+      await mcpPage.init();
+      const recorder = sinon.createStubInstance(CdpScreenRecording);
+      recorder.stop.rejects(new Error('Target closed'));
+      mcpPage.setScreenRecorder({recorder, filePath: '/tmp/video.mp4'});
+
+      const stoppedScreencast = await mcpPage.close();
+
+      assert.deepStrictEqual(stoppedScreencast, {
+        filePath: '/tmp/video.mp4',
+        error: 'Target closed',
+      });
+      sinon.assert.calledOnceWithExactly(recorder.stop);
+      sinon.assert.calledOnceWithExactly(target.close);
+      assert.strictEqual(mcpPage.getScreenRecorder(), null);
+    });
+
+    it('falls back to Unknown error when stopping the screenRecorder rejects with an empty message', async () => {
+      const pptrPage = createMockPuppeteerPage();
+      const target = createMockPuppeteerTarget({page: pptrPage});
+      const mcpPage = new McpPage(target, 1, {
+        config: createMockServerConfig(),
+        locatorClass: Locator,
+      });
+      await mcpPage.init();
+      const recorder = sinon.createStubInstance(CdpScreenRecording);
+      recorder.stop.rejects(new Error(''));
+      mcpPage.setScreenRecorder({recorder, filePath: '/tmp/video.mp4'});
+
+      const stoppedScreencast = await mcpPage.close();
+
+      assert.deepStrictEqual(stoppedScreencast, {
+        filePath: '/tmp/video.mp4',
+        error: 'Unknown error',
+      });
+      sinon.assert.calledOnceWithExactly(recorder.stop);
+      sinon.assert.calledOnceWithExactly(target.close);
+      assert.strictEqual(mcpPage.getScreenRecorder(), null);
+    });
+
     it('allows clearing screenRecorder and performance trace after dispose()', () => {
       const target = createMockPuppeteerTarget();
       const mcpPage = new McpPage(target, 1, {

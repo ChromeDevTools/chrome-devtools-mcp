@@ -51,6 +51,7 @@ import type {
   DevToolsData,
   Response,
   ScreenRecorderData,
+  StoppedScreencast,
   WebAuthnAuthenticatorConfig,
   WebAuthnAuthenticatorState,
 } from './tools/ToolDefinition.js';
@@ -361,10 +362,30 @@ export class McpPage implements ContextPage {
     return false;
   }
 
-  async close(): Promise<void> {
+  async stopScreenRecorder(): Promise<StoppedScreencast | undefined> {
+    const screenRecorder = this.getScreenRecorder();
+    if (!screenRecorder) {
+      return undefined;
+    }
+    this.setScreenRecorder(null);
+    try {
+      await screenRecorder.recorder.stop();
+      return {filePath: screenRecorder.filePath};
+    } catch (err) {
+      logger?.('Failed to stop the screencast recording', err);
+      return {
+        filePath: screenRecorder.filePath,
+        error: getErrorMessage(err) || 'Unknown error',
+      };
+    }
+  }
+
+  async close(): Promise<StoppedScreencast | undefined> {
     this.#closed = true;
+    const stoppedScreencast = await this.stopScreenRecorder();
     this.dispose();
     await this.target.close();
+    return stoppedScreencast;
   }
 
   async init(options?: {emulateFocus?: boolean}): Promise<void> {

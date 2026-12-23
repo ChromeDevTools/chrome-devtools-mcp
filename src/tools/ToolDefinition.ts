@@ -380,6 +380,11 @@ export interface ScreenRecorderData {
   filePath: string;
 }
 
+export interface StoppedScreencast {
+  filePath: string;
+  error?: string;
+}
+
 export type Context = Readonly<{
   installPWA(options: InstallPWAOptions): Promise<string>;
   uninstallPWA(options: UninstallPWAOptions): Promise<void>;
@@ -400,7 +405,7 @@ export type Context = Readonly<{
     background?: boolean,
     isolatedContextName?: string,
   ): Promise<ContextPage>;
-  closePage(pageId: number): Promise<void>;
+  closePage(pageId: number): Promise<StoppedScreencast | undefined>;
   selectPage(page: ContextPage): void;
   saveTemporaryFile(
     data: Uint8Array<ArrayBufferLike>,
