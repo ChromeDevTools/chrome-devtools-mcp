@@ -8,6 +8,7 @@ import type {ParsedArguments} from '../config/mcp-options.js';
 import {NetworkOverridesFormatter} from '../formatters/NetworkOverridesFormatter.js';
 import type {InsightName, TraceResult} from '../processors/PerformanceTrace.js';
 import {loadBrowser, zod} from '../third_party/index.js';
+import {getErrorMessage} from '../utils/errorHandling.js';
 import {logger} from '../utils/logger.js';
 
 import {ToolCategory} from './categories.js';
@@ -19,12 +20,9 @@ import {
   type PageToolFactory,
 } from './ToolDefinition.js';
 
-const filePathSchema = zod
-  .string()
-  .optional()
-  .describe(
-    'The absolute file path, or a file path relative to the current working directory, to save the raw trace data. For example, trace.json.gz (compressed) or trace.json (uncompressed).',
-  );
+const traceFilePathDescription =
+  'The absolute file path, or a file path relative to the current working directory, ' +
+  'to save the raw trace data. For example, trace.json.gz (compressed) or trace.json (uncompressed).';
 
 export const startTrace: PageToolFactory = definePageTool(() => ({
   name: 'performance_start_trace',
@@ -52,7 +50,13 @@ export const startTrace: PageToolFactory = definePageTool(() => ({
       .describe(
         'Whether to bypass the HTTP cache when reloading the page, to measure a cold page load. Only applies if reload is true. Active network mocks always disable the page HTTP cache.',
       ),
-    filePath: filePathSchema,
+    filePath: zod
+      .string()
+      .optional()
+      .describe(
+        traceFilePathDescription +
+          ' When autoStop is false, this path is used unless performance_stop_trace specifies another path.',
+      ),
   },
   blockedByDialog: true,
   concurrency: 'exclusive',
@@ -72,9 +76,8 @@ export const startTrace: PageToolFactory = definePageTool(() => ({
     if (warning) {
       response.appendResponseLine(warning);
     }
-    page.setIsRunningPerformanceTrace(true);
-
     const pageUrlForTracing = page.pptrPage.url();
+    page.setRunningPerformanceTrace({filePath: request.params.filePath});
 
     try {
       if (request.params.reload) {
@@ -132,18 +135,15 @@ export const startTrace: PageToolFactory = definePageTool(() => ({
       }
     } catch (error) {
       // If a setup step (navigation, tracing.start) throws before
-      // stopTracingAndAppendOutput runs, the running flag would otherwise stay
-      // stuck `true` for the rest of the session, blocking all future traces.
-      // Unwind here: stop tracing if it was started and clear the flag. When
-      // autoStop already ran stopTracingAndAppendOutput the flag is already
-      // false and this is a no-op.
+      // stopTracingAndAppendOutput runs, stop the trace and clear its state
+      // so a failed start does not block future traces.
       if (context.isRunningPerformanceTrace()) {
         try {
           await page.pptrPage.tracing.stop();
         } catch {
           // Tracing may not have started yet; ignore.
         }
-        page.setIsRunningPerformanceTrace(false);
+        page.setRunningPerformanceTrace(null);
       }
       throw error;
     }
@@ -160,7 +160,13 @@ export const stopTrace: PageToolFactory = definePageTool(
       readOnlyHint: false,
     },
     schema: {
-      filePath: filePathSchema,
+      filePath: zod
+        .string()
+        .optional()
+        .describe(
+          traceFilePathDescription +
+            ' If omitted, uses the path provided to performance_start_trace.',
+        ),
     },
     blockedByDialog: true,
     concurrency: 'exclusive',
@@ -175,10 +181,11 @@ export const stopTrace: PageToolFactory = definePageTool(
         return;
       }
       const page = request.page;
-      if (!page.isRunningPerformanceTrace()) {
+      const trace = page.getRunningPerformanceTrace();
+      if (!trace) {
         const tracedPage = context
           .getPages()
-          .find(p => p.isRunningPerformanceTrace());
+          .find(p => p.getRunningPerformanceTrace());
         const pageHint = tracedPage ? ` on page ${tracedPage.id}` : '';
         const actionHint = tracedPage
           ? args.pageIdRouting
@@ -200,7 +207,7 @@ export const stopTrace: PageToolFactory = definePageTool(
         page,
         response,
         context,
-        request.params.filePath,
+        request.params.filePath ?? trace.filePath,
       );
     },
   }),
@@ -321,26 +328,32 @@ async function stopTracingAndAppendOutput(
   try {
     const traceEventsBuffer = await page.pptrPage.tracing.stop();
     if (filePath && traceEventsBuffer) {
-      let dataToWrite: Uint8Array = traceEventsBuffer;
-      if (filePath.endsWith('.gz')) {
-        dataToWrite = await new Promise((resolve, reject) => {
-          zlib.gzip(traceEventsBuffer, (error, result) => {
-            if (error) {
-              reject(error);
-            } else {
-              resolve(result);
-            }
+      try {
+        const extension = filePath.endsWith('.gz') ? '.gz' : '.json';
+        let dataToWrite: Uint8Array = traceEventsBuffer;
+        if (extension === '.gz') {
+          dataToWrite = await new Promise((resolve, reject) => {
+            zlib.gzip(traceEventsBuffer, (error, result) => {
+              if (error) {
+                reject(error);
+              } else {
+                resolve(result);
+              }
+            });
           });
-        });
+        }
+        const file = await context.saveFile(dataToWrite, filePath, extension);
+        response.appendResponseLine(
+          `The raw trace data was saved to ${file.filename}.`,
+        );
+      } catch (error) {
+        const cause: unknown = error instanceof Error ? error.cause : undefined;
+        const details =
+          cause === undefined ? '' : ` (${getErrorMessage(cause)})`;
+        response.appendResponseLine(
+          `Warning: Could not save the raw trace data. ${getErrorMessage(error)}${details}`,
+        );
       }
-      const file = await context.saveFile(
-        dataToWrite,
-        filePath,
-        filePath.endsWith('.gz') ? '.gz' : '.json',
-      );
-      response.appendResponseLine(
-        `The raw trace data was saved to ${file.filename}.`,
-      );
     }
     const {parseRawTraceBuffer, traceResultIsSuccess} =
       await import('../processors/PerformanceTrace.js');
@@ -361,7 +374,7 @@ async function stopTracingAndAppendOutput(
       );
     }
   } finally {
-    page.setIsRunningPerformanceTrace(false);
+    page.setRunningPerformanceTrace(null);
   }
 }
 

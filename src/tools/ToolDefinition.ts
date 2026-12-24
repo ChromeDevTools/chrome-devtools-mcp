@@ -401,6 +401,10 @@ export interface StoppedScreencast {
   error?: string;
 }
 
+export interface RunningPerformanceTrace {
+  readonly filePath?: string;
+}
+
 export type Context = Readonly<{
   installPWA(options: InstallPWAOptions): Promise<string>;
   uninstallPWA(options: UninstallPWAOptions): Promise<void>;
@@ -580,8 +584,8 @@ export type ContextPage = Readonly<{
   isUnloaded(): boolean;
   getScreenRecorder(): ScreenRecorderData | null;
   setScreenRecorder(data: ScreenRecorderData | null): void;
-  isRunningPerformanceTrace(): boolean;
-  setIsRunningPerformanceTrace(x: boolean): void;
+  getRunningPerformanceTrace(): RunningPerformanceTrace | null;
+  setRunningPerformanceTrace(trace: RunningPerformanceTrace | null): void;
   waitForEventsAfterAction(
     action: (signal: AbortSignal) => Promise<unknown>,
     options?: WaitForEventsOptions,

@@ -7,19 +7,25 @@ import {describe, it, beforeEach} from 'node:test';
 import zlib from 'node:zlib';
 import sinon from 'sinon';
 
+import {McpPage} from '../../src/McpPage.js';
 import {
   parseRawTraceBuffer,
   type TraceResult,
   traceResultIsSuccess,
 } from '../../src/processors/PerformanceTrace.js';
-import {DevTools} from '../../src/third_party/browser.js';
+import {DevTools, Locator} from '../../src/third_party/browser.js';
 import {
   analyzeCustomTrack,
   analyzeInsight,
   startTrace,
   stopTrace,
 } from '../../src/tools/performance.js';
-import {createHandlerMocks} from '../mocks.js';
+import {
+  createHandlerMocks,
+  createMockPuppeteerPage,
+  createMockPuppeteerTarget,
+  createMockServerConfig,
+} from '../mocks.js';
 import {loadTraceAsBuffer} from '../trace-processing/fixtures/load.js';
 import {withMcpContext} from '../utils.js';
 
@@ -73,10 +79,9 @@ describe('performance', () => {
         ],
         bufferSize: 1200 * 1000,
       });
-      sinon.assert.calledOnceWithExactly(
-        page.setIsRunningPerformanceTrace,
-        true,
-      );
+      sinon.assert.calledOnceWithExactly(page.setRunningPerformanceTrace, {
+        filePath: undefined,
+      });
       sinon.assert.calledWithMatch(
         response.appendResponseLine,
         sinon.match(/The performance trace is being recorded/),
@@ -99,10 +104,9 @@ describe('performance', () => {
 
       sinon.assert.calledOnce(page.pptrPage.tracing.start);
       sinon.assert.notCalled(page.pptrPage.goto);
-      sinon.assert.calledOnceWithExactly(
-        page.setIsRunningPerformanceTrace,
-        true,
-      );
+      sinon.assert.calledOnceWithExactly(page.setRunningPerformanceTrace, {
+        filePath: undefined,
+      });
     });
 
     it('disables the cache during the reload when ignoreCache is set', async () => {
@@ -161,10 +165,9 @@ describe('performance', () => {
         context,
       );
 
-      sinon.assert.calledOnceWithExactly(
-        page.setIsRunningPerformanceTrace,
-        true,
-      );
+      sinon.assert.calledOnceWithExactly(page.setRunningPerformanceTrace, {
+        filePath: undefined,
+      });
       sinon.assert.notCalled(page.pptrPage.setCacheEnabled);
     });
 
@@ -230,11 +233,11 @@ describe('performance', () => {
         response.appendResponseLine,
         'Error: a performance trace is already running. Use performance_stop_trace to stop it. Only one trace can be running at any given time.',
       );
-      sinon.assert.notCalled(page.setIsRunningPerformanceTrace);
+      sinon.assert.notCalled(page.setRunningPerformanceTrace);
       sinon.assert.notCalled(page.pptrPage.goto);
     });
 
-    it('resets the running flag if a setup step throws', async () => {
+    it('clears the running trace if a setup step throws', async () => {
       const {page, context, response, args} = createHandlerMocks();
       context.isRunningPerformanceTrace
         .onFirstCall()
@@ -258,14 +261,14 @@ describe('performance', () => {
 
       sinon.assert.notCalled(page.pptrPage.tracing.start);
       sinon.assert.calledOnce(page.pptrPage.tracing.stop);
-      sinon.assert.calledTwice(page.setIsRunningPerformanceTrace);
+      sinon.assert.calledTwice(page.setRunningPerformanceTrace);
       sinon.assert.calledWithExactly(
-        page.setIsRunningPerformanceTrace.firstCall,
-        true,
+        page.setRunningPerformanceTrace.firstCall,
+        {filePath: undefined},
       );
       sinon.assert.calledWithExactly(
-        page.setIsRunningPerformanceTrace.secondCall,
-        false,
+        page.setRunningPerformanceTrace.secondCall,
+        null,
       );
     });
 
@@ -449,7 +452,7 @@ describe('performance', () => {
 
       await stopTrace(args).handler({params: {}, page}, response, context);
 
-      sinon.assert.notCalled(page.setIsRunningPerformanceTrace);
+      sinon.assert.notCalled(page.setRunningPerformanceTrace);
       sinon.assert.notCalled(context.storeTraceRecording);
       sinon.assert.calledOnceWithExactly(
         response.appendResponseLine,
@@ -462,11 +465,11 @@ describe('performance', () => {
         pageIdRouting: false,
       });
       Object.defineProperty(page, 'id', {value: 2});
-      page.isRunningPerformanceTrace.returns(false);
+      page.getRunningPerformanceTrace.returns(null);
 
       const {page: tracedPage} = createHandlerMocks();
       Object.defineProperty(tracedPage, 'id', {value: 1});
-      tracedPage.isRunningPerformanceTrace.returns(true);
+      tracedPage.getRunningPerformanceTrace.returns({});
 
       context.isRunningPerformanceTrace.returns(true);
       context.getPages.returns([tracedPage, page]);
@@ -486,11 +489,11 @@ describe('performance', () => {
         pageIdRouting: true,
       });
       Object.defineProperty(page, 'id', {value: 2});
-      page.isRunningPerformanceTrace.returns(false);
+      page.getRunningPerformanceTrace.returns(null);
 
       const {page: tracedPage} = createHandlerMocks();
       Object.defineProperty(tracedPage, 'id', {value: 1});
-      tracedPage.isRunningPerformanceTrace.returns(true);
+      tracedPage.getRunningPerformanceTrace.returns({});
 
       context.isRunningPerformanceTrace.returns(true);
       context.getPages.returns([tracedPage, page]);
@@ -505,10 +508,96 @@ describe('performance', () => {
       );
     });
 
+    for (const {title, stopPath, expectedPath} of [
+      {
+        title: 'saves a manual trace to the path supplied at start',
+        stopPath: undefined,
+        expectedPath: 'start.json',
+      },
+      {
+        title: 'prefers the stop path over the start path',
+        stopPath: 'override.json',
+        expectedPath: 'override.json',
+      },
+    ]) {
+      it(title, async () => {
+        const {context, response, args} = createHandlerMocks();
+        const pptrPage = createMockPuppeteerPage();
+        const page = new McpPage(
+          createMockPuppeteerTarget({page: pptrPage}),
+          1,
+          {
+            config: createMockServerConfig(),
+            locatorClass: Locator,
+          },
+        );
+        const raw = loadTraceAsBuffer('basic-trace.json.gz');
+        pptrPage.tracing.stop.resolves(raw);
+        const filePath = 'start.json';
+        context.saveFile.resolves({filename: expectedPath});
+        try {
+          await page.init();
+          await startTrace(args).handler(
+            {params: {reload: false, autoStop: false, filePath}, page},
+            response,
+            context,
+          );
+          sinon.assert.notCalled(context.saveFile);
+          context.isRunningPerformanceTrace.returns(true);
+          await stopTrace(args).handler(
+            {params: {filePath: stopPath}, page},
+            response,
+            context,
+          );
+          sinon.assert.calledOnceWithExactly(
+            context.saveFile,
+            raw,
+            expectedPath,
+            '.json',
+          );
+          assert.strictEqual(page.getRunningPerformanceTrace(), null);
+        } finally {
+          page.dispose();
+        }
+      });
+    }
+
+    it('keeps the stopped trace when saving to the start path fails', async () => {
+      const {page, context, response, args} = createHandlerMocks();
+      const raw = loadTraceAsBuffer('basic-trace.json.gz');
+      const filePath = 'start.json';
+      context.isRunningPerformanceTrace.returns(true);
+      page.getRunningPerformanceTrace.returns({filePath});
+      page.pptrPage.tracing.stop.resolves(raw);
+      context.saveFile.rejects(
+        new Error('Could not write "start.json"', {
+          cause: new Error('EACCES: permission denied'),
+        }),
+      );
+
+      await stopTrace(args).handler({params: {}, page}, response, context);
+
+      sinon.assert.calledOnceWithExactly(
+        context.saveFile,
+        raw,
+        filePath,
+        '.json',
+      );
+      sinon.assert.calledWithExactly(
+        response.appendResponseLine,
+        'Warning: Could not save the raw trace data. Could not write "start.json" (EACCES: permission denied)',
+      );
+      sinon.assert.calledOnce(context.storeTraceRecording);
+      const trace = context.storeTraceRecording.firstCall.args[0];
+      assert.ok(traceResultIsSuccess(trace));
+      sinon.assert.calledOnceWithExactly(response.attachTraceSummary, trace);
+      sinon.assert.calledOnceWithExactly(page.setRunningPerformanceTrace, null);
+    });
+
     it('will stop the trace and return trace info when a trace is running', async () => {
       const rawData = loadTraceAsBuffer('basic-trace.json.gz');
       await withMcpContext(async (response, context, args) => {
-        context.getSelectedMcpPage().setIsRunningPerformanceTrace(true);
+        context.getSelectedMcpPage().setRunningPerformanceTrace({});
         const selectedPage = context.getSelectedMcpPage().pptrPage;
         const stopTracingStub = sinon
           .stub(selectedPage.tracing, 'stop')
@@ -532,7 +621,7 @@ describe('performance', () => {
 
     it('throws an error if parsing the trace buffer fails', async () => {
       await withMcpContext(async (response, context, args) => {
-        context.getSelectedMcpPage().setIsRunningPerformanceTrace(true);
+        context.getSelectedMcpPage().setRunningPerformanceTrace({});
         const selectedPage = context.getSelectedMcpPage().pptrPage;
         sinon
           .stub(selectedPage.tracing, 'stop')
@@ -553,7 +642,7 @@ describe('performance', () => {
       const rawData = loadTraceAsBuffer('basic-trace.json.gz');
       await withMcpContext(async (response, context, args) => {
         const filePath = 'test-trace.json';
-        context.getSelectedMcpPage().setIsRunningPerformanceTrace(true);
+        context.getSelectedMcpPage().setRunningPerformanceTrace({});
         const selectedPage = context.getSelectedMcpPage().pptrPage;
         const stopTracingStub = sinon
           .stub(selectedPage.tracing, 'stop')
@@ -584,7 +673,7 @@ describe('performance', () => {
       const rawData = loadTraceAsBuffer('web-dev-with-commit.json.gz');
       await withMcpContext(
         async (response, context, args) => {
-          context.getSelectedMcpPage().setIsRunningPerformanceTrace(true);
+          context.getSelectedMcpPage().setRunningPerformanceTrace({});
           const selectedPage = context.getSelectedMcpPage().pptrPage;
           sinon.stub(selectedPage.tracing, 'stop').resolves(rawData);
 
@@ -627,7 +716,7 @@ describe('performance', () => {
     it('fetches CrUX data for desktop and includes it in the summary', async () => {
       const rawData = loadTraceAsBuffer('web-dev-with-commit.json.gz');
       await withMcpContext(async (response, context, args) => {
-        context.getSelectedMcpPage().setIsRunningPerformanceTrace(true);
+        context.getSelectedMcpPage().setRunningPerformanceTrace({});
         const selectedPage = context.getSelectedMcpPage().pptrPage;
         sinon.stub(selectedPage.tracing, 'stop').resolves(rawData);
 
@@ -680,7 +769,7 @@ describe('performance', () => {
       const modifiedData = new TextEncoder().encode(modifiedJsonString);
 
       await withMcpContext(async (response, context, args) => {
-        context.getSelectedMcpPage().setIsRunningPerformanceTrace(true);
+        context.getSelectedMcpPage().setRunningPerformanceTrace({});
         const selectedPage = context.getSelectedMcpPage().pptrPage;
         sinon.stub(selectedPage.tracing, 'stop').resolves(modifiedData);
 

@@ -301,7 +301,7 @@ describe('McpPage', () => {
         responseFilePath: '/tmp/app.js',
         loadResponseFile: async () => new Uint8Array(),
       });
-      page.setIsRunningPerformanceTrace(true);
+      page.setRunningPerformanceTrace({});
       await assert.rejects(
         page.mockNetwork({
           urlPattern: '*://*:*/*.js',
@@ -312,7 +312,7 @@ describe('McpPage', () => {
         /trace is running/,
       );
       await assert.rejects(page.removeNetworkMocks({}), /trace is running/);
-      page.setIsRunningPerformanceTrace(false);
+      page.setRunningPerformanceTrace(null);
       await page.removeNetworkMocks({});
       assert.deepStrictEqual(page.listNetworkMocks(), []);
       page.dispose();
@@ -677,9 +677,9 @@ describe('McpPage', () => {
       mcpPage.dispose();
 
       assert.doesNotThrow(() => mcpPage.setScreenRecorder(null));
-      assert.doesNotThrow(() => mcpPage.setIsRunningPerformanceTrace(false));
+      assert.doesNotThrow(() => mcpPage.setRunningPerformanceTrace(null));
       assert.strictEqual(mcpPage.getScreenRecorder(), null);
-      assert.strictEqual(mcpPage.isRunningPerformanceTrace(), false);
+      assert.strictEqual(mcpPage.getRunningPerformanceTrace(), null);
     });
   });
 
@@ -3686,6 +3686,7 @@ describe('McpPage unloaded tabs', () => {
 
     await mcpPage.init({emulateFocus: true});
     mcpPage.emulationSettings = {cpuThrottlingRate: 4};
+    mcpPage.setRunningPerformanceTrace({filePath: 'old-trace.json'});
     assert.strictEqual(mcpPage.pptrPage, firstPptrPage);
 
     tabTarget.isUnloaded.returns(true);
@@ -3703,6 +3704,7 @@ describe('McpPage unloaded tabs', () => {
     assert.strictEqual(mcpPage.isUnloaded(), true);
     assert.deepStrictEqual(mcpPage.emulationSettings, {});
     assert.strictEqual(mcpPage.textSnapshot, null);
+    assert.strictEqual(mcpPage.getRunningPerformanceTrace(), null);
 
     await mcpPage.init({emulateFocus: true});
 
@@ -3710,6 +3712,7 @@ describe('McpPage unloaded tabs', () => {
     assert.strictEqual(mcpPage.id, 7);
     assert.strictEqual(mcpPage.pptrPage, reloadedPptrPage);
     assert.strictEqual(mcpPage.isClosed(), false);
+    assert.strictEqual(mcpPage.getRunningPerformanceTrace(), null);
   });
 
   it('reads _targetId from the page target in resolveUidToBackendNodeId()', async () => {

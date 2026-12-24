@@ -67,7 +67,7 @@ describe('network override measurements', () => {
     const {page, context, response, args} = createHandlerMocks();
     const raw = loadTraceAsBuffer('basic-trace.json.gz');
     context.isRunningPerformanceTrace.returns(true);
-    page.isRunningPerformanceTrace.returns(true);
+    page.getRunningPerformanceTrace.returns({});
     page.pptrPage.tracing.stop.resolves(raw);
     page.listNetworkMocks.returns(overrides);
     context.saveFile.resolves({filename: '/tmp/trace.json'});
@@ -88,16 +88,13 @@ describe('network override measurements', () => {
     );
     const trace = context.storeTraceRecording.firstCall.args[0];
     sinon.assert.calledOnceWithExactly(response.attachTraceSummary, trace);
-    sinon.assert.calledOnceWithExactly(
-      page.setIsRunningPerformanceTrace,
-      false,
-    );
+    sinon.assert.calledOnceWithExactly(page.setRunningPerformanceTrace, null);
   });
 
   it('warns about overrides even when trace parsing fails', async () => {
     const {page, context, response, args} = createHandlerMocks();
     context.isRunningPerformanceTrace.returns(true);
-    page.isRunningPerformanceTrace.returns(true);
+    page.getRunningPerformanceTrace.returns({});
     page.pptrPage.tracing.stop.resolves(new TextEncoder().encode('{}'));
     page.listNetworkMocks.returns(overrides);
     context.saveFile.resolves({filename: '/tmp/trace.json'});

@@ -1292,7 +1292,7 @@ describe('McpServer', () => {
       const {promise: traceStopped, resolve: finishTraceStop} =
         Promise.withResolvers<Uint8Array<ArrayBuffer>>();
       pptrPage.tracing.stop.returns(traceStopped);
-      mcpPage.setIsRunningPerformanceTrace(true);
+      mcpPage.setRunningPerformanceTrace({});
 
       await clock.tickAsync(1_000);
       sinon.assert.calledOnceWithExactly(pptrPage.tracing.stop);

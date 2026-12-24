@@ -52,6 +52,7 @@ import type {
   DevToolsData,
   MemoryMetrics,
   Response,
+  RunningPerformanceTrace,
   ScreenRecorderData,
   StoppedScreencast,
   WebAuthnAuthenticatorConfig,
@@ -107,7 +108,7 @@ interface PageSession {
   screenRecorder: ScreenRecorderData | null;
   webAuthnEnabled: boolean;
   webAuthnAuthenticator?: WebAuthnAuthenticator;
-  isRunningPerformanceTrace: boolean;
+  runningPerformanceTrace: RunningPerformanceTrace | null;
 }
 
 const WEBAUTHN_CREATION_OPTIONS = [
@@ -478,7 +479,7 @@ export class McpPage implements ContextPage {
         focusEmulationRequested: false,
         screenRecorder: null,
         webAuthnEnabled: false,
-        isRunningPerformanceTrace: false,
+        runningPerformanceTrace: null,
       };
     }
     this.updateTimeouts();
@@ -759,18 +760,18 @@ export class McpPage implements ContextPage {
     this.#requireSession().screenRecorder = data;
   }
 
-  isRunningPerformanceTrace(): boolean {
-    return this.#session?.isRunningPerformanceTrace ?? false;
+  getRunningPerformanceTrace(): RunningPerformanceTrace | null {
+    return this.#session?.runningPerformanceTrace ?? null;
   }
 
-  setIsRunningPerformanceTrace(x: boolean): void {
-    if (!x) {
+  setRunningPerformanceTrace(trace: RunningPerformanceTrace | null): void {
+    if (trace === null) {
       if (this.#session) {
-        this.#session.isRunningPerformanceTrace = false;
+        this.#session.runningPerformanceTrace = null;
       }
       return;
     }
-    this.#requireSession().isRunningPerformanceTrace = true;
+    this.#requireSession().runningPerformanceTrace = trace;
   }
 
   throwIfDialogOpen(): void {
@@ -1147,7 +1148,7 @@ export class McpPage implements ContextPage {
   }
 
   async #getNetworkOverrideManagerForChanges(): Promise<NetworkOverrideManager> {
-    if (this.#session?.isRunningPerformanceTrace) {
+    if (this.#session?.runningPerformanceTrace) {
       throw new Error(
         'Cannot change network mocks while a performance trace is running.',
       );

@@ -1062,7 +1062,7 @@ describe('McpContext', () => {
 
       await context.ensureBrowser();
       assert.ok(!context.consumeReconnectNotice());
-      context.getSelectedMcpPage().setIsRunningPerformanceTrace(true);
+      context.getSelectedMcpPage().setRunningPerformanceTrace({});
 
       await context.ensureBrowser();
 
@@ -2276,7 +2276,7 @@ describe('McpContext', () => {
     it('stops the running performance trace and clears recorded traces', async () => {
       const {page: pptrPage, target} = createPageTarget();
       const context = await createMockContext({targets: [target]});
-      context.getSelectedMcpPage().setIsRunningPerformanceTrace(true);
+      context.getSelectedMcpPage().setRunningPerformanceTrace({});
       const traceResult = await parseRawTraceBuffer(
         loadTraceAsBuffer('basic-trace.json.gz'),
       );

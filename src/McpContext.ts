@@ -386,10 +386,10 @@ export class McpContext implements Context, BrowserlessContext {
   ): Promise<void> {
     this.#traceResults = [];
     for (const mcpPage of this.#allMcpPages()) {
-      if (!mcpPage.isRunningPerformanceTrace()) {
+      if (!mcpPage.getRunningPerformanceTrace()) {
         continue;
       }
-      mcpPage.setIsRunningPerformanceTrace(false);
+      mcpPage.setRunningPerformanceTrace(null);
       try {
         await mcpPage.pptrPage.tracing.stop();
       } catch (err) {
@@ -738,7 +738,7 @@ export class McpContext implements Context, BrowserlessContext {
 
   isRunningPerformanceTrace(): boolean {
     for (const mcpPage of this.#allMcpPages()) {
-      if (mcpPage.isRunningPerformanceTrace()) {
+      if (mcpPage.getRunningPerformanceTrace()) {
         return true;
       }
     }
