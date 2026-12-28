@@ -22,7 +22,7 @@ Start by running a Lighthouse accessibility audit to get a comprehensive baselin
     - Omit `outputDirPath` to save reports to the default temporary directory (the exact path to `report.json` is returned under `Reports`), or set `outputDirPath` to a directory within the workspace.
 2.  **Analyze the Summary**:
     - In the default text output, category scores use a 0-100 scale (100 is a perfect score), followed by `Passed: N` and `Failed: N` audit counts.
-    - If the server was started with `--experimentalStructuredContent`, inspect `summary.scores[].score` (0-1 scale) and `summary.audits.failed` in the structured content instead.
+    - If the server was started with `--experimentalStructuredContent`, read `lighthouseResult.summary.scores[].score` (0-1 or `null` for unscored categories) and `lighthouseResult.summary.audits.failed` from `structuredContent`.
 3.  **Review the Report (CRITICAL)**:
     - **Parsing**: Do not read the entire file line-by-line. Use a CLI tool like `jq` or a Node.js one-liner to filter for failures from the report path returned by `lighthouse_audit`:
       ```bash
