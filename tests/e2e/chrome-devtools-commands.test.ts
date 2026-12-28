@@ -63,6 +63,51 @@ describe('chrome-devtools', {concurrency: true}, () => {
     );
   });
 
+  it('can invoke wait_for with text args and flags', async t => {
+    const sessionId = createCliSession(t);
+    const startResult = await startCli(sessionId);
+    assert.strictEqual(
+      startResult.status,
+      0,
+      `start command failed: ${startResult.stderr}`,
+    );
+
+    const navigateResult = await runCli(
+      ['navigate_page', '1', '--url', 'data:text/html,<p>404</p><p>Ready</p>'],
+      sessionId,
+    );
+    assert.strictEqual(
+      navigateResult.status,
+      0,
+      `navigate_page command failed: ${navigateResult.stderr}`,
+    );
+
+    const numericResult = await runCli(['wait_for', '1', '404'], sessionId);
+    assert.strictEqual(
+      numericResult.status,
+      0,
+      `wait_for numeric text failed: ${numericResult.stderr}`,
+    );
+    assert.match(
+      numericResult.stdout,
+      /Element matching one of \["404"\] found/,
+    );
+
+    const visibleResult = await runCli(
+      ['wait_for', '1', 'Missing', 'Ready', '--visible', '--timeout', '5000'],
+      sessionId,
+    );
+    assert.strictEqual(
+      visibleResult.status,
+      0,
+      `wait_for with flags failed: ${visibleResult.stderr}`,
+    );
+    assert.match(
+      visibleResult.stdout,
+      /Element matching one of \["Missing","Ready"\] found/,
+    );
+  });
+
   it('can evaluate inline and local JavaScript', async t => {
     const sessionId = createCliSession(t);
     using rootDirectory = createTempDir('evaluate-script-cli-');

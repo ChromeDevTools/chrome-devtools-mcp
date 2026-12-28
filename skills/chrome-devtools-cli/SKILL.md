@@ -25,6 +25,7 @@ chrome-devtools new_page "https://example.com"
 chrome-devtools navigate_page 1 --url "https://example.com" # or --type reload|back
 chrome-devtools select_page 1
 chrome-devtools close_page 1
+chrome-devtools wait_for 1 "Loaded" "Ready" # --visible true --timeout 5000
 
 # Snapshots & input (<uid> from take_snapshot; most accept --includeSnapshot true)
 chrome-devtools take_snapshot 1 # --verbose true --filePath s.txt

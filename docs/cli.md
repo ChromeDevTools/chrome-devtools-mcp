@@ -77,6 +77,7 @@ chrome-devtools <tool> [arguments] [flags]
 ```sh
 chrome-devtools new_page "https://example.com"
 chrome-devtools navigate_page 1 --url "https://web.dev"
+chrome-devtools wait_for 1 "Web.dev" --visible --timeout 5000
 ```
 
 **Interaction:**
@@ -160,7 +161,7 @@ chrome-devtools list_pages
 ## CLI generation
 
 Implemented in `scripts/generate-cli.ts`. Some commands are excluded from CLI
-generation such as `wait_for` and `fill_form`.
+generation such as `fill_form`.
 
 `chrome-devtools-mcp` args are also filtered in `src/bin/chrome-devtools.ts`
 because not all args make sense in a CLI interface.

@@ -47,6 +47,29 @@ function toYargsScalarType(type: string): 'number' | 'boolean' | 'string' {
   return type === 'boolean' ? 'boolean' : 'string';
 }
 
+function buildBaseYargsOptions(
+  opt: ArgDef,
+): Pick<PositionalOptions, 'describe' | 'array' | 'type' | 'choices'> {
+  const options: Pick<
+    PositionalOptions,
+    'describe' | 'array' | 'type' | 'choices'
+  > = {
+    describe: opt.description,
+  };
+  if (opt.type === 'array') {
+    options.array = true;
+    if (opt.items?.type) {
+      options.type = toYargsScalarType(opt.items.type);
+    }
+  } else {
+    options.type = toYargsScalarType(opt.type);
+  }
+  if (opt.enum) {
+    options.choices = opt.enum;
+  }
+  return options;
+}
+
 /**
  * Registers positional and flag definitions for a tool command on a yargs
  * builder instance.
@@ -57,33 +80,25 @@ export function registerCommandArgs(
 ): void {
   for (const [argName, opt] of Object.entries(args)) {
     if (opt.positional) {
-      const options: PositionalOptions = {
-        describe: opt.description,
-      };
-      if (opt.type === 'array') {
-        options.array = true;
-      } else {
-        options.type = toYargsScalarType(opt.type);
-      }
+      const options: PositionalOptions = buildBaseYargsOptions(opt);
       if (opt.default !== undefined) {
         options.default = opt.default;
-      }
-      if (opt.enum) {
-        options.choices = opt.enum;
+      } else if (
+        opt.type === 'array' &&
+        opt.required &&
+        (opt.minItems ?? 0) > 0
+      ) {
+        // Clear yargs's implicit `default: []` on required variadic positionals
+        // so `--help` does not print `[default: []]`.
+        options.default = undefined;
       }
       y.positional(argName, options);
     } else {
-      const options: Options = {
-        describe: opt.description,
-        type: opt.type === 'array' ? 'array' : toYargsScalarType(opt.type),
-      };
+      const options: Options = buildBaseYargsOptions(opt);
       if (opt.default !== undefined) {
         // Document the default in --help without populating argv, so the
         // daemon applies its current tool schema and config defaults.
         options.defaultDescription = JSON.stringify(opt.default);
-      }
-      if (opt.enum) {
-        options.choices = opt.enum;
       }
       y.option(argName, options);
     }

@@ -1172,4 +1172,97 @@ describe('chrome-devtools CLI', () => {
       });
     }
   });
+
+  describe('wait_for', () => {
+    for (const {name, argv, expectedArgs} of [
+      {
+        name: 'forwards a single text positional',
+        argv: ['wait_for', '1', 'Hello'],
+        expectedArgs: {pageId: 1, text: ['Hello']},
+      },
+      {
+        name: 'forwards multiple texts with --timeout and --visible',
+        argv: [
+          'wait_for',
+          '1',
+          'Loaded',
+          'Ready',
+          '--timeout',
+          '5000',
+          '--visible',
+        ],
+        expectedArgs: {
+          pageId: 1,
+          text: ['Loaded', 'Ready'],
+          timeout: 5000,
+          visible: true,
+        },
+      },
+      {
+        name: 'forwards flags placed before positional text',
+        argv: ['wait_for', '1', '--visible=true', '--timeout=5000', 'Loaded'],
+        expectedArgs: {
+          pageId: 1,
+          text: ['Loaded'],
+          timeout: 5000,
+          visible: true,
+        },
+      },
+      {
+        name: 'keeps numeric-looking text values as strings',
+        argv: ['wait_for', '1', '404', '-5', '0'],
+        expectedArgs: {pageId: 1, text: ['404', '-5', '0']},
+      },
+      {
+        name: 'forwards literal flag-like text values after --',
+        argv: ['wait_for', '1', '--', '--visible', '-item'],
+        expectedArgs: {pageId: 1, text: ['--visible', '-item']},
+      },
+    ]) {
+      it(name, async () => {
+        const mocks = createCliMocks();
+        mocks.isDaemonRunning.returns(true);
+
+        const exitCode = await runCli(
+          ['--sessionId', SESSION_ID, ...argv],
+          mocks.options,
+        );
+
+        assert.strictEqual(exitCode, 0);
+        sinon.assert.calledOnceWithExactly(
+          mocks.sendCommand,
+          {
+            method: 'invoke_tool',
+            tool: 'wait_for',
+            args: expectedArgs,
+          },
+          SESSION_ID,
+          180_000,
+        );
+      });
+    }
+
+    it('rejects wait_for without any text argument', async () => {
+      const mocks = createCliMocks();
+
+      const exitCode = await runCli(
+        ['--sessionId', SESSION_ID, 'wait_for', '1'],
+        mocks.options,
+      );
+
+      assert.strictEqual(exitCode, 1);
+      sinon.assert.notCalled(mocks.isDaemonRunning);
+      sinon.assert.notCalled(mocks.sendCommand);
+      sinon.assert.calledTwice(mocks.consoleError);
+      sinon.assert.calledWithExactly(
+        mocks.consoleError.firstCall,
+        'Error:',
+        'Not enough non-option arguments: got 1, need at least 2',
+      );
+      sinon.assert.calledWithExactly(
+        mocks.consoleError.secondCall,
+        'Usage: chrome-devtools wait_for <pageId> <text..> [--timeout] [--visible]',
+      );
+    });
+  });
 });

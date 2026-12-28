@@ -1803,10 +1803,19 @@ describe('cli command parsing', () => {
         items: {
           name: 'items',
           type: 'array',
+          items: {type: 'string'},
           description: '',
           required: true,
           positional: true,
           minItems: 1,
+        },
+        tags: {
+          name: 'tags',
+          type: 'array',
+          items: {type: 'string'},
+          description: '',
+          required: false,
+          positional: false,
         },
       },
     },
@@ -1889,6 +1898,61 @@ describe('cli command parsing', () => {
       () => parseToolCommand(['require_non_empty_array', '2']),
       /Not enough non-option arguments/,
     );
+  });
+
+  it('preserves numeric strings in string-typed array positionals and flags', () => {
+    assert.deepStrictEqual(
+      parseToolCommand([
+        'require_non_empty_array',
+        '2',
+        '404',
+        '-5',
+        '--tags',
+        '200',
+        'ok',
+      ]),
+      {
+        id: 2,
+        items: ['404', '-5'],
+        tags: ['200', 'ok'],
+      },
+    );
+  });
+
+  it('omits [default: []] from --help for required variadic array positionals', async () => {
+    const commandDef = mockCommands['require_non_empty_array'];
+    const {command, usage} = buildCommand(
+      'require_non_empty_array',
+      commandDef.args,
+    );
+    const helpOutput = await new Promise<string>((resolve, reject) => {
+      yargs()
+        .locale('en')
+        .exitProcess(false)
+        .command(
+          command,
+          commandDef.description,
+          y => {
+            y.usage(usage);
+            registerCommandArgs(y, commandDef.args);
+          },
+          () => {},
+        )
+        .parse(
+          ['require_non_empty_array', '--help'],
+          {},
+          (err, _argv, output) => {
+            if (err) {
+              reject(err);
+            } else {
+              resolve(output);
+            }
+          },
+        );
+    });
+
+    assert.match(helpOutput, /items\s+\[array\] \[required\]/);
+    assert.doesNotMatch(helpOutput, /\[default: \[\]\]/);
   });
 });
 

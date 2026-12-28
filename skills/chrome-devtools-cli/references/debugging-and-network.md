@@ -64,4 +64,6 @@ chrome-devtools navigate_page 1 --type "back" --initScript "foo()" # Navigate ba
 chrome-devtools new_page "https://example.com" --background true --timeout 5000 # Create new page in background
 chrome-devtools new_page "https://example.com" --isolatedContext "ctx" # Create new page with isolated context
 chrome-devtools select_page 1 --bringToFront true # Select a page and bring it to front
+chrome-devtools wait_for 1 "Loaded" "Ready" # Wait for any of the texts to appear on page 1
+chrome-devtools wait_for 1 "Loaded" --visible true --timeout 5000 # Wait until matching text is visible
 ```
