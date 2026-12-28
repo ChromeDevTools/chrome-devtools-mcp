@@ -123,7 +123,10 @@ export function getTraceSummary(
   const focus = DevTools.AgentFocus.fromParsedTrace(result.parsedTrace);
   const formatter = new DevTools.PerformanceTraceFormatter(focus, deviceScope);
   const summaryText = formatter.formatTraceSummary();
-  return `## Summary of Performance trace findings:\n${summaryText}`;
+  const longTasksText = formatter.formatTraceLongTasks();
+  return longTasksText
+    ? `## Summary of Performance trace findings:\n${summaryText}\n\n## Top main-thread long tasks (>= 50 ms):\n${longTasksText}`
+    : `## Summary of Performance trace findings:\n${summaryText}`;
 }
 
 /** Identifies a specific performance insight model type supported by the trace engine. */
@@ -175,7 +178,7 @@ export function getInsightOutput(
     matchingInsight,
     deviceScope,
   );
-  const output = formatter.formatInsight();
+  const output = formatter.formatInsight({includeRenderDelayLongTasks: true});
   if (formatter.emittedCompressedNetworkRequests) {
     return {
       output: `${output}\n\n## Details on network request format:\n${DevTools.PerformanceTraceFormatter.networkDataFormatDescription}`,
