@@ -109,12 +109,6 @@ export async function parseRawTraceBuffer(
   }
 }
 
-const extraFormatDescriptions = `Information on performance traces may contain main thread activity represented as call frames and network requests.
-
-${DevTools.PerformanceTraceFormatter.callFrameDataFormatDescription}
-
-${DevTools.PerformanceTraceFormatter.networkDataFormatDescription}`;
-
 /**
  * Generates a Markdown summary of main thread activity and network metrics from a parsed trace.
  *
@@ -129,11 +123,7 @@ export function getTraceSummary(
   const focus = DevTools.AgentFocus.fromParsedTrace(result.parsedTrace);
   const formatter = new DevTools.PerformanceTraceFormatter(focus, deviceScope);
   const summaryText = formatter.formatTraceSummary();
-  return `## Summary of Performance trace findings:
-${summaryText}
-
-## Details on call tree & network request formats:
-${extraFormatDescriptions}`;
+  return `## Summary of Performance trace findings:\n${summaryText}`;
 }
 
 /** Identifies a specific performance insight model type supported by the trace engine. */
@@ -185,7 +175,13 @@ export function getInsightOutput(
     matchingInsight,
     deviceScope,
   );
-  return {output: formatter.formatInsight()};
+  const output = formatter.formatInsight();
+  if (formatter.emittedCompressedNetworkRequests) {
+    return {
+      output: `${output}\n\n## Details on network request format:\n${DevTools.PerformanceTraceFormatter.networkDataFormatDescription}`,
+    };
+  }
+  return {output};
 }
 
 const DEFAULT_CUSTOM_TRACK_PAGE_SIZE = 50;

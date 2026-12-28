@@ -66,6 +66,9 @@ describe('Trace parsing', () => {
     assert.ok(result.insights);
 
     const output = getTraceSummary(result);
+    assert.ok(
+      !output.includes('## Details on call tree & network request formats:'),
+    );
     t.assert.snapshot(output);
   });
 
