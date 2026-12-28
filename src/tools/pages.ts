@@ -145,6 +145,12 @@ export const newPage: ToolFactory = defineTool((args: ParsedArguments) => {
             'Pages in the same browser context share cookies and storage. ' +
             'Pages in different browser contexts are fully isolated (useful for clean-slate testing of cookies and authentication).',
         ),
+      includeSnapshot: zod
+        .boolean()
+        .optional()
+        .describe(
+          'Whether to include a snapshot in the response. Default is false.',
+        ),
       ...timeoutSchema,
     },
     blockedByDialog: false,
@@ -203,7 +209,11 @@ export const newPage: ToolFactory = defineTool((args: ParsedArguments) => {
         throw error;
       }
 
-      response.setIncludePages(true);
+      response.setPage(page);
+      response.setIncludePages(true, {onlyPageId: page.id});
+      if (request.params.includeSnapshot && !page.getDialog()) {
+        response.includeSnapshot();
+      }
       response.setListThirdPartyDeveloperTools({ignoreErrors: true});
     },
   };
@@ -260,6 +270,12 @@ export const navigatePage: PageToolFactory = definePageTool(
                 ),
             }
           : {}),
+        includeSnapshot: zod
+          .boolean()
+          .optional()
+          .describe(
+            'Whether to include a snapshot in the response. Default is false.',
+          ),
         ...timeoutSchema,
       },
       blockedByDialog: false,
@@ -304,6 +320,7 @@ export const navigatePage: PageToolFactory = definePageTool(
           initScriptId = identifier;
         }
 
+        let navigationSucceeded = false;
         try {
           const action = request.params.handleBeforeUnload ?? 'accept';
           let dialogHandled = false;
@@ -351,6 +368,7 @@ export const navigatePage: PageToolFactory = definePageTool(
                 },
               },
             );
+            navigationSucceeded = true;
           } catch (error) {
             response.appendResponseLine(
               `${NAVIGATION_ERROR_PREFIX[target.type]}: ${getErrorMessage(error)}.`,
@@ -372,7 +390,14 @@ export const navigatePage: PageToolFactory = definePageTool(
           }
         }
 
-        response.setIncludePages(true);
+        response.setIncludePages(true, {onlyPageId: page.id});
+        if (
+          request.params.includeSnapshot &&
+          navigationSucceeded &&
+          !page.getDialog()
+        ) {
+          response.includeSnapshot();
+        }
         response.setListThirdPartyDeveloperTools({ignoreErrors: true});
         response.setListWebMcpTools();
       },

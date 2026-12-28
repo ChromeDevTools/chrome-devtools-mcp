@@ -106,6 +106,7 @@ interface ContextAnalysisOptions
 
 export class McpResponse implements Response {
   #includePages = false;
+  #includePagesOnlyPageId?: number;
   #includeExtensionServiceWorkers = false;
   #includeExtensionPages = false;
   #snapshotParams?: SnapshotParams;
@@ -204,8 +205,9 @@ export class McpResponse implements Response {
     this.#tabId = tabId;
   }
 
-  setIncludePages(value: boolean): void {
+  setIncludePages(value: boolean, options?: {onlyPageId?: number}): void {
     this.#includePages = value;
+    this.#includePagesOnlyPageId = value ? options?.onlyPageId : undefined;
 
     if (this.#config.resolved.categoryExtensions) {
       this.#includeExtensionServiceWorkers = value;
@@ -1239,7 +1241,15 @@ Call ${handleDialog(this.#config.resolved).name} to handle it before continuing.
     }
 
     if (this.#includePages) {
-      const allPages = context.getPages();
+      const contextPages = context.getPages();
+      const visiblePages = this.#includeExtensionPages
+        ? contextPages
+        : contextPages.filter(p => !p.url().startsWith('chrome-extension://'));
+      const filteredPages =
+        this.#includePagesOnlyPageId !== undefined
+          ? visiblePages.filter(p => p.id === this.#includePagesOnlyPageId)
+          : visiblePages;
+      const allPages = filteredPages.length > 0 ? filteredPages : visiblePages;
 
       const {regularPages, extensionPages} = allPages.reduce(
         (
@@ -1294,6 +1304,16 @@ Call ${handleDialog(this.#config.resolved).name} to handle it before continuing.
           structured: page.structured,
         };
       };
+      const omittedCount =
+        this.#includePagesOnlyPageId !== undefined &&
+        filteredPages.length > 0 &&
+        filteredPages.length < visiblePages.length
+          ? visiblePages.length - allPages.length
+          : 0;
+      const omittedNote =
+        omittedCount > 0
+          ? `(${omittedCount} other open ${omittedCount === 1 ? 'page' : 'pages'} omitted; call list_pages to see all)`
+          : undefined;
       if (regularPages.length) {
         const parts = [`## Pages`];
         const structuredPages = [];
@@ -1301,6 +1321,9 @@ Call ${handleDialog(this.#config.resolved).name} to handle it before continuing.
           const entry = formatPageEntry(mcpPage);
           parts.push(entry.text);
           structuredPages.push(entry.structured);
+        }
+        if (omittedNote) {
+          parts.push(omittedNote);
         }
         response.push(...parts);
         structuredContent.pages = structuredPages;
@@ -1313,6 +1336,9 @@ Call ${handleDialog(this.#config.resolved).name} to handle it before continuing.
           const entry = formatPageEntry(mcpPage);
           response.push(entry.text);
           structuredExtensionPages.push(entry.structured);
+        }
+        if (!regularPages.length && omittedNote) {
+          response.push(omittedNote);
         }
         structuredContent.extensionPages = structuredExtensionPages;
       }

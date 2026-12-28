@@ -428,6 +428,10 @@
       {
         "name": "page_id",
         "argType": "number"
+      },
+      {
+        "name": "include_snapshot",
+        "argType": "boolean"
       }
     ]
   },
@@ -449,6 +453,10 @@
       {
         "name": "timeout",
         "argType": "number"
+      },
+      {
+        "name": "include_snapshot",
+        "argType": "boolean"
       }
     ]
   },

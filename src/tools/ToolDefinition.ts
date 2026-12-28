@@ -293,7 +293,8 @@ export interface Response {
       ContextFilterOptions &
       HeapSnapshotFormatOptions,
   ): void;
-  setIncludePages(value: boolean): void;
+  setPage(page: ContextPage): void;
+  setIncludePages(value: boolean, options?: {onlyPageId?: number}): void;
   setIncludeNetworkRequests(
     value: boolean,
     options?: PaginationOptions & {

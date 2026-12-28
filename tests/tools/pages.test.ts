@@ -246,7 +246,11 @@ describe('pages', () => {
           timeout: undefined,
         },
       );
-      sinon.assert.calledOnceWithExactly(response.setIncludePages, true);
+      sinon.assert.calledOnceWithExactly(response.setPage, page);
+      sinon.assert.calledOnceWithExactly(response.setIncludePages, true, {
+        onlyPageId: page.id,
+      });
+      sinon.assert.notCalled(response.includeSnapshot);
       sinon.assert.calledOnceWithExactly(
         response.setListThirdPartyDeveloperTools,
         {ignoreErrors: true},
@@ -1683,7 +1687,9 @@ describe('pages', () => {
         'Unable to navigate in the selected page: Navigation timeout of 2000 ms exceeded.',
       );
       sinon.assert.notCalled(page.clearDialog);
-      sinon.assert.calledOnceWithExactly(response.setIncludePages, true);
+      sinon.assert.calledOnceWithExactly(response.setIncludePages, true, {
+        onlyPageId: page.id,
+      });
     });
 
     it('reports a handled beforeunload dialog when navigation fails', async () => {
@@ -1728,7 +1734,67 @@ describe('pages', () => {
         'Dismissed a beforeunload dialog.',
       );
       sinon.assert.calledOnceWithExactly(page.clearDialog);
-      sinon.assert.calledOnceWithExactly(response.setIncludePages, true);
+      sinon.assert.calledOnceWithExactly(response.setIncludePages, true, {
+        onlyPageId: page.id,
+      });
+    });
+
+    it('includes a snapshot when includeSnapshot is true', async () => {
+      const {page, context, response, args} = createHandlerMocks();
+      page.pptrPage.goto.resolves(null);
+      page.waitForEventsAfterAction.callsFake(async action => {
+        await action(new AbortController().signal);
+        return {};
+      });
+
+      await navigatePage(args).handler(
+        {
+          params: {url: 'https://example.com', includeSnapshot: true},
+          page,
+        },
+        response,
+        context,
+      );
+
+      sinon.assert.calledOnceWithExactly(response.includeSnapshot);
+      sinon.assert.calledOnceWithExactly(response.setIncludePages, true, {
+        onlyPageId: page.id,
+      });
+    });
+
+    it('skips snapshot when navigation fails or a dialog is open', async () => {
+      const {page, context, response, args} = createHandlerMocks();
+      page.waitForEventsAfterAction.rejects(new Error('Navigation failed'));
+
+      await navigatePage(args).handler(
+        {
+          params: {url: 'https://example.com', includeSnapshot: true},
+          page,
+        },
+        response,
+        context,
+      );
+
+      sinon.assert.notCalled(response.includeSnapshot);
+
+      const dialogMocks = createHandlerMocks();
+      dialogMocks.page.pptrPage.goto.resolves(null);
+      dialogMocks.page.waitForEventsAfterAction.callsFake(async action => {
+        await action(new AbortController().signal);
+        return {};
+      });
+      dialogMocks.page.getDialog.returns(createMockDialog());
+
+      await navigatePage(dialogMocks.args).handler(
+        {
+          params: {url: 'https://example.com', includeSnapshot: true},
+          page: dialogMocks.page,
+        },
+        dialogMocks.response,
+        dialogMocks.context,
+      );
+
+      sinon.assert.notCalled(dialogMocks.response.includeSnapshot);
     });
   });
   describe('resize', () => {
