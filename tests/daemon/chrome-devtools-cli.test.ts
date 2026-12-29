@@ -1261,7 +1261,7 @@ describe('chrome-devtools CLI', () => {
       );
       sinon.assert.calledWithExactly(
         mocks.consoleError.secondCall,
-        'Usage: chrome-devtools wait_for <pageId> <text..> [--timeout] [--visible]',
+        'Usage: chrome-devtools wait_for <pageId> <text..> [--timeout] [--visible] [--disappear] [--includeSnapshot]',
       );
     });
   });

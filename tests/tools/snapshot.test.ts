@@ -183,5 +183,96 @@ describe('snapshot', () => {
         visible: true,
       });
     });
+
+    it('waits for text to disappear and forwards visible', async () => {
+      const {page, context, response, args} = createHandlerMocks();
+      await waitFor(args).handler(
+        {
+          params: {
+            text: ['Loading...'],
+            disappear: true,
+            visible: true,
+            timeout: 3000,
+            includeSnapshot: false,
+          },
+          page,
+        },
+        response,
+        context,
+      );
+      sinon.assert.notCalled(page.waitForTextOnPage);
+      sinon.assert.calledOnceWithExactly(
+        page.waitForTextToDisappear,
+        ['Loading...'],
+        {timeout: 3000, visible: true},
+      );
+      sinon.assert.calledOnceWithExactly(
+        response.appendResponseLine,
+        'Text matching ["Loading..."] disappeared.',
+      );
+      sinon.assert.notCalled(response.includeSnapshot);
+    });
+
+    it('uses a disappear-specific timeout hint when disappear times out', async () => {
+      const {page, context, response, args} = createHandlerMocks();
+      const error = new TimeoutError(
+        'Timed out after 2000ms waiting for text ["Loading..."] to disappear',
+      );
+      page.waitForTextToDisappear.rejects(error);
+
+      await assert.rejects(
+        waitFor(args).handler(
+          {
+            params: {text: ['Loading...'], disappear: true, timeout: 2000},
+            page,
+          },
+          response,
+          context,
+        ),
+        thrown => {
+          assert.ok(thrown instanceof TimeoutError);
+          assert.strictEqual(thrown.cause, error);
+          assert.strictEqual(
+            thrown.message,
+            `${error.message}. Matching text remained on the page. Check if it is still rendered or hidden (set visible to true to ignore hidden text).`,
+          );
+          return true;
+        },
+      );
+      sinon.assert.notCalled(response.appendResponseLine);
+      sinon.assert.notCalled(response.includeSnapshot);
+    });
+
+    it('omits the visible:true suggestion when visible is already true on disappear timeout', async () => {
+      const {page, context, response, args} = createHandlerMocks();
+      const error = new TimeoutError(
+        'Timed out after 2000ms waiting for text ["Loading..."] to disappear',
+      );
+      page.waitForTextToDisappear.rejects(error);
+
+      await assert.rejects(
+        waitFor(args).handler(
+          {
+            params: {
+              text: ['Loading...'],
+              disappear: true,
+              visible: true,
+              timeout: 2000,
+            },
+            page,
+          },
+          response,
+          context,
+        ),
+        thrown => {
+          assert.ok(thrown instanceof TimeoutError);
+          assert.strictEqual(
+            thrown.message,
+            `${error.message}. Matching text remained visible on the page.`,
+          );
+          return true;
+        },
+      );
+    });
   });
 });

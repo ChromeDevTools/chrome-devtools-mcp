@@ -278,14 +278,16 @@
 
 ### `wait_for`
 
-**Description:** Wait for the specified text to appear on the selected page. By default, hidden text is also matched. Set visible to true to wait until the matched text is visible.
+**Description:** Wait for the specified text to appear (or disappear when disappear is true) on the selected page. By default, hidden text is also matched. Set visible to true to match only visible text.
 
 **Parameters:**
 
 - **pageId** (number) **(required)**: Targets a specific page by ID.
-- **text** (array) **(required)**: Non-empty list of texts. Resolves when any value matches an accessible name exactly or is a substring of DOM text. Matching is case-sensitive and normalizes ASCII whitespace.
+- **text** (array) **(required)**: Non-empty list of texts. Each value matches an accessible name exactly or is a substring of DOM text. Matching is case-sensitive and normalizes ASCII whitespace. Resolves when any value appears, or when all values disappear if disappear is true.
+- **disappear** (boolean) _(optional)_: If true, wait until none of the specified texts are present on the page (for example, waiting for a loading spinner to disappear). Default is false.
+- **includeSnapshot** (boolean) _(optional)_: Whether to include a page snapshot in the response. Default is true. Set to false to avoid extra tokens when only waiting for a condition.
 - **timeout** (integer) _(optional)_: Maximum wait time in milliseconds. If set to 0, the default timeout will be used.
-- **visible** (boolean) _(optional)_: If true, wait until the matching text is visible. By default, hidden text also counts.
+- **visible** (boolean) _(optional)_: If true, match only visible text (wait until matching text becomes visible, or no longer visible when disappear is true). By default, hidden text also counts.
 
 ---
 

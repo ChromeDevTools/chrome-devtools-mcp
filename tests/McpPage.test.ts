@@ -1766,6 +1766,275 @@ describe('McpPage', () => {
     });
   });
 
+  describe('waitForTextToDisappear()', () => {
+    it('resolves when matching handles disappear and disposes handles', async () => {
+      const clock = sinon.useFakeTimers({
+        toFake: ['Date', 'setTimeout', 'clearTimeout'],
+      });
+      const {mcpPage, pptrPage} = await createMcpPage();
+      pptrPage.isClosed.returns(false);
+      pptrPage.getDefaultTimeout.returns(5000);
+      const frame = sinon.createStubInstance(Frame);
+      Object.defineProperty(frame, 'detached', {value: false});
+      const {handle} = createMockElementHandle();
+      frame.$$.onFirstCall().resolves([handle]);
+      frame.$$.resolves([]);
+      pptrPage.frames.returns([frame]);
+
+      const waitPromise = mcpPage.waitForTextToDisappear(['Loading']);
+      await clock.tickAsync(100);
+      await waitPromise;
+
+      sinon.assert.calledWithExactly(frame.$$.firstCall, 'aria/Loading');
+      sinon.assert.calledOnceWithExactly(handle.dispose);
+    });
+
+    it('treats timeout 0 as the page default timeout', async () => {
+      const clock = sinon.useFakeTimers({
+        toFake: ['Date', 'setTimeout', 'clearTimeout'],
+      });
+      const {mcpPage, pptrPage} = await createMcpPage();
+      pptrPage.isClosed.returns(false);
+      pptrPage.getDefaultTimeout.returns(500);
+      const frame = sinon.createStubInstance(Frame);
+      Object.defineProperty(frame, 'detached', {value: false});
+      const {handle} = createMockElementHandle();
+      frame.$$.resolves([handle]);
+      pptrPage.frames.returns([frame]);
+
+      const assertion = assert.rejects(
+        mcpPage.waitForTextToDisappear(['Loading'], {timeout: 0}),
+        /Timed out after 500ms waiting for text \["Loading"\] to disappear/,
+      );
+      await clock.tickAsync(500);
+      await assertion;
+    });
+
+    it('ignores hidden matches when visible is true', async () => {
+      const {mcpPage, pptrPage} = await createMcpPage();
+      pptrPage.isClosed.returns(false);
+      pptrPage.getDefaultTimeout.returns(5000);
+      const frame = sinon.createStubInstance(Frame);
+      Object.defineProperty(frame, 'detached', {value: false});
+      const {handle} = createMockElementHandle();
+      handle.isVisible.resolves(false);
+      frame.$$.onFirstCall().resolves([handle]);
+      frame.$$.resolves([]);
+      pptrPage.frames.returns([frame]);
+
+      await mcpPage.waitForTextToDisappear(['Loading'], {visible: true});
+
+      sinon.assert.calledOnceWithExactly(handle.isVisible);
+      sinon.assert.calledOnceWithExactly(handle.dispose);
+    });
+
+    it('rejects when the page is closed', async () => {
+      const {mcpPage, pptrPage} = await createMcpPage();
+      pptrPage.isClosed.returns(true);
+      pptrPage.getDefaultTimeout.returns(5000);
+
+      await assert.rejects(
+        mcpPage.waitForTextToDisappear(['Loading']),
+        /Target closed/,
+      );
+    });
+
+    it('rethrows target-closed errors from frame queries', async () => {
+      const {mcpPage, pptrPage} = await createMcpPage();
+      pptrPage.isClosed.returns(false);
+      pptrPage.getDefaultTimeout.returns(5000);
+      const frame = sinon.createStubInstance(Frame);
+      Object.defineProperty(frame, 'detached', {value: false});
+      frame.$$.rejects(new Error('Target closed'));
+      pptrPage.frames.returns([frame]);
+
+      await assert.rejects(
+        mcpPage.waitForTextToDisappear(['Loading']),
+        /Target closed/,
+      );
+    });
+
+    it('rejects when the page closes and detaches its frame during a query', async () => {
+      const {mcpPage, pptrPage} = await createMcpPage();
+      let closed = false;
+      let detached = false;
+      pptrPage.isClosed.callsFake(() => closed);
+      pptrPage.getDefaultTimeout.returns(5000);
+      const frame = sinon.createStubInstance(Frame);
+      Object.defineProperty(frame, 'detached', {get: () => detached});
+      frame.$$.callsFake(async () => {
+        closed = true;
+        detached = true;
+        throw new Error('Target closed');
+      });
+      pptrPage.frames.returns([frame]);
+
+      await assert.rejects(
+        mcpPage.waitForTextToDisappear(['Loading']),
+        /Target closed/,
+      );
+    });
+
+    it('keeps waiting on transient navigation errors for an attached frame', async () => {
+      const clock = sinon.useFakeTimers({
+        toFake: ['Date', 'setTimeout', 'clearTimeout'],
+      });
+      const {mcpPage, pptrPage} = await createMcpPage();
+      pptrPage.isClosed.returns(false);
+      pptrPage.getDefaultTimeout.returns(5000);
+      const frame = sinon.createStubInstance(Frame);
+      Object.defineProperty(frame, 'detached', {value: false});
+      frame.$$.onFirstCall().rejects(
+        new Error('Execution context was destroyed'),
+      );
+      frame.$$.resolves([]);
+      pptrPage.frames.returns([frame]);
+
+      let resolved = false;
+      const waitPromise = mcpPage
+        .waitForTextToDisappear(['Loading'])
+        .then(() => {
+          resolved = true;
+        });
+      await clock.tickAsync(50);
+      assert.strictEqual(resolved, false);
+      await clock.tickAsync(50);
+      await waitPromise;
+      assert.strictEqual(resolved, true);
+    });
+
+    it('bounds a stalled frame query by the remaining timeout', async () => {
+      const clock = sinon.useFakeTimers({
+        toFake: ['Date', 'setTimeout', 'clearTimeout'],
+      });
+      const {mcpPage, pptrPage} = await createMcpPage();
+      pptrPage.isClosed.returns(false);
+      pptrPage.getDefaultTimeout.returns(5000);
+      const frame = sinon.createStubInstance(Frame);
+      Object.defineProperty(frame, 'detached', {value: false});
+      frame.$$.returns(new Promise(() => {}));
+      pptrPage.frames.returns([frame]);
+
+      const assertion = assert.rejects(
+        mcpPage.waitForTextToDisappear(['Loading'], {timeout: 250}),
+        /Timed out after 250ms waiting for text \["Loading"\] to disappear/,
+      );
+      await clock.tickAsync(250);
+      await assertion;
+    });
+
+    it('rejects at the timeout even when handle disposal stalls', async () => {
+      const clock = sinon.useFakeTimers({
+        toFake: ['Date', 'setTimeout', 'clearTimeout'],
+      });
+      const {mcpPage, pptrPage} = await createMcpPage();
+      pptrPage.isClosed.returns(false);
+      pptrPage.getDefaultTimeout.returns(5000);
+      const frame = sinon.createStubInstance(Frame);
+      Object.defineProperty(frame, 'detached', {value: false});
+      const {handle} = createMockElementHandle();
+      handle.isVisible.returns(new Promise(() => {}));
+      handle.dispose.returns(new Promise(() => {}));
+      frame.$$.resolves([handle]);
+      pptrPage.frames.returns([frame]);
+
+      const assertion = assert.rejects(
+        mcpPage.waitForTextToDisappear(['Loading'], {
+          timeout: 250,
+          visible: true,
+        }),
+        /Timed out after 250ms waiting for text \["Loading"\] to disappear/,
+      );
+      await clock.tickAsync(250);
+      await assertion;
+      sinon.assert.calledOnceWithExactly(handle.dispose);
+    });
+
+    it('disposes handles if frame.$$ resolves after timeout', async () => {
+      const clock = sinon.useFakeTimers({
+        toFake: ['Date', 'setTimeout', 'clearTimeout'],
+      });
+      const {mcpPage, pptrPage} = await createMcpPage();
+      pptrPage.isClosed.returns(false);
+      pptrPage.getDefaultTimeout.returns(5000);
+      const frame = sinon.createStubInstance(Frame);
+      Object.defineProperty(frame, 'detached', {value: false});
+      const {handle} = createMockElementHandle();
+      const deferred = Promise.withResolvers<Array<typeof handle>>();
+      frame.$$.returns(deferred.promise);
+      pptrPage.frames.returns([frame]);
+
+      const assertion = assert.rejects(
+        mcpPage.waitForTextToDisappear(['Loading'], {timeout: 250}),
+        /Timed out after 250ms waiting for text \["Loading"\] to disappear/,
+      );
+      await clock.tickAsync(250);
+      await assertion;
+
+      deferred.resolve([handle]);
+      await deferred.promise;
+      await Promise.resolve();
+      sinon.assert.calledOnceWithExactly(handle.dispose);
+    });
+
+    it('rethrows non-transient errors on an attached frame', async () => {
+      const {mcpPage, pptrPage} = await createMcpPage();
+      pptrPage.isClosed.returns(false);
+      pptrPage.getDefaultTimeout.returns(5000);
+      const frame = sinon.createStubInstance(Frame);
+      Object.defineProperty(frame, 'detached', {value: false});
+      frame.$$.rejects(new Error('Invalid selector syntax'));
+      pptrPage.frames.returns([frame]);
+
+      await assert.rejects(
+        mcpPage.waitForTextToDisappear(['Loading']),
+        /Invalid selector syntax/,
+      );
+    });
+
+    it('resolves only after all texts disappear and skips detached frames', async () => {
+      const clock = sinon.useFakeTimers({
+        toFake: ['Date', 'setTimeout', 'clearTimeout'],
+      });
+      const {mcpPage, pptrPage} = await createMcpPage();
+      pptrPage.isClosed.returns(false);
+      pptrPage.getDefaultTimeout.returns(5000);
+      const detachedFrame = sinon.createStubInstance(Frame);
+      Object.defineProperty(detachedFrame, 'detached', {value: true});
+      const frame = sinon.createStubInstance(Frame);
+      Object.defineProperty(frame, 'detached', {value: false});
+      const {handle: handleA} = createMockElementHandle();
+      const {handle: handleB} = createMockElementHandle();
+
+      let pollCount = 0;
+      frame.$$.callsFake(async selector => {
+        if (selector === 'aria/A') {
+          pollCount++;
+          return pollCount === 1 ? [handleA] : [];
+        }
+        if (selector === 'aria/B') {
+          return pollCount <= 2 ? [handleB] : [];
+        }
+        return [];
+      });
+      pptrPage.frames.returns([detachedFrame, frame]);
+
+      let resolved = false;
+      const waitPromise = mcpPage
+        .waitForTextToDisappear(['A', 'B'])
+        .then(() => {
+          resolved = true;
+        });
+
+      await clock.tickAsync(100);
+      assert.strictEqual(resolved, false);
+      await clock.tickAsync(100);
+      await waitPromise;
+      assert.strictEqual(resolved, true);
+      sinon.assert.notCalled(detachedFrame.$$);
+    });
+  });
+
   describe('DevToolsCommentBridge lifecycle', () => {
     it('does not create commentBridge on construction or getDevToolsPage', async () => {
       const {mcpPage, pptrPage} = await createMcpPage();

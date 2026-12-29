@@ -759,6 +759,14 @@
       {
         "name": "visible",
         "argType": "boolean"
+      },
+      {
+        "name": "disappear",
+        "argType": "boolean"
+      },
+      {
+        "name": "include_snapshot",
+        "argType": "boolean"
       }
     ]
   },

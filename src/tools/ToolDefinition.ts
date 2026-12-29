@@ -600,6 +600,10 @@ export type ContextPage = Readonly<{
     text: string[],
     options?: {timeout?: number; visible?: boolean},
   ): Promise<Element>;
+  waitForTextToDisappear(
+    text: string[],
+    options?: {timeout?: number; visible?: boolean},
+  ): Promise<void>;
   getDevToolsPage(): Promise<Page | undefined>;
   openDevTools(): Promise<Page | undefined>;
   ensureDevToolsCommentBridge(

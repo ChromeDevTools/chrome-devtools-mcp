@@ -36,6 +36,7 @@ import {
   type ConsoleMessage,
   type HTTPRequest,
   DevTools,
+  TimeoutError,
 } from './third_party/browser.js';
 import {
   type Flags,
@@ -66,6 +67,7 @@ import type {
 import {getErrorMessage} from './utils/errorHandling.js';
 import {logger} from './utils/logger.js';
 import type {Logpoint, LogpointOptions} from './utils/logpoint.js';
+import {withTimeout} from './utils/timeout.js';
 import {
   getNetworkMultiplierFromString,
   WaitForHelper,
@@ -211,6 +213,17 @@ function normalizedTextSelector(value: string): string | undefined {
   // strips backslashes literally and does not decode JSON escapes like \b.
   const escaped = singleLine.replace(/[\\"]/g, '\\$&');
   return `::-p-text-normalized("${escaped}")`;
+}
+
+function textSelectors(text: string[]): string[] {
+  return text.flatMap(value => {
+    const selectors = [`aria/${value}`, `text/${value}`];
+    const normalizedSelector = normalizedTextSelector(value);
+    if (normalizedSelector) {
+      selectors.push(normalizedSelector);
+    }
+    return selectors;
+  });
 }
 
 /**
@@ -1800,22 +1813,14 @@ export class McpPage implements ContextPage {
     const initialFrames = page.frames();
     const observedFrames = new Set(initialFrames);
     const controller = new AbortController();
+    const selectors = textSelectors(text);
 
     const locatorForFrames = (frames: Frame[]): Locator<Element> =>
       this.#locatorClass.race(
         frames.flatMap(frame =>
-          text.flatMap(value => {
-            const locators = [
-              frame.locator(`aria/${value}`),
-              frame.locator(`text/${value}`),
-            ];
-            const normalizedSelector = normalizedTextSelector(value);
-            if (normalizedSelector) {
-              locators.push(frame.locator(normalizedSelector));
-            }
-            return visible
-              ? locators.map(locator => locator.setVisibility('visible'))
-              : locators;
+          selectors.map(selector => {
+            const locator = frame.locator(selector);
+            return visible ? locator.setVisibility('visible') : locator;
           }),
         ),
       );
@@ -1868,6 +1873,126 @@ export class McpPage implements ContextPage {
       page.on('frameattached', onFrameAttached);
       void initialLocator.wait({signal: controller.signal}).then(finish, fail);
     });
+  }
+
+  async waitForTextToDisappear(
+    text: string[],
+    options: {timeout?: number; visible?: boolean} = {},
+  ): Promise<void> {
+    const timeoutMs = options.timeout || this.pptrPage.getDefaultTimeout();
+    const timeoutMessage = `Timed out after ${timeoutMs}ms waiting for text ${JSON.stringify(text)} to disappear`;
+    const deadline = Date.now() + timeoutMs;
+    const selectors = textSelectors(text);
+    const visible = options.visible ?? false;
+    const pollIntervalMs = 100;
+
+    const remainingMs = (): number => Math.max(0, deadline - Date.now());
+
+    const isMatchingInFrame = async (frame: Frame): Promise<boolean> => {
+      for (const selector of selectors) {
+        const remaining = remainingMs();
+        if (remaining === 0) {
+          throw new TimeoutError(timeoutMessage);
+        }
+        const queryPromise = frame.$$(selector);
+        let handles: Array<ElementHandle<Element>>;
+        try {
+          handles = await withTimeout(queryPromise, {
+            timeout: remaining,
+            message: timeoutMessage,
+          });
+        } catch (error) {
+          void queryPromise.then(
+            lateHandles =>
+              Promise.allSettled(lateHandles.map(handle => handle.dispose())),
+            () => {},
+          );
+          throw error;
+        }
+        try {
+          if (!visible) {
+            if (handles.length > 0) {
+              return true;
+            }
+          } else {
+            for (const handle of handles) {
+              const visRemaining = remainingMs();
+              if (visRemaining === 0) {
+                throw new TimeoutError(timeoutMessage);
+              }
+              if (
+                await withTimeout(handle.isVisible(), {
+                  timeout: visRemaining,
+                  message: timeoutMessage,
+                })
+              ) {
+                return true;
+              }
+            }
+          }
+        } finally {
+          void Promise.allSettled(handles.map(handle => handle.dispose()));
+        }
+      }
+      return false;
+    };
+
+    while (true) {
+      if (this.pptrPage.isClosed()) {
+        throw new Error('Target closed');
+      }
+
+      let stillPresent = false;
+      for (const frame of this.pptrPage.frames()) {
+        if (frame.detached) {
+          continue;
+        }
+        try {
+          if (await isMatchingInFrame(frame)) {
+            stillPresent = true;
+            break;
+          }
+        } catch (error) {
+          if (error instanceof TimeoutError || this.pptrPage.isClosed()) {
+            throw error;
+          }
+          if (frame.detached) {
+            continue;
+          }
+          if (
+            error instanceof Error &&
+            /Execution context was destroyed|Cannot find context with specified id|Cannot find default execution context|Frame was detached|Navigating frame was detached/i.test(
+              error.message,
+            )
+          ) {
+            logger?.(
+              'Transient error while waiting for text to disappear',
+              error,
+            );
+            stillPresent = true;
+            break;
+          }
+          throw error;
+        }
+      }
+
+      if (this.pptrPage.isClosed()) {
+        throw new Error('Target closed');
+      }
+
+      if (!stillPresent) {
+        return;
+      }
+
+      const remaining = remainingMs();
+      if (remaining === 0) {
+        throw new TimeoutError(timeoutMessage);
+      }
+
+      await new Promise(resolve =>
+        setTimeout(resolve, Math.min(pollIntervalMs, remaining)),
+      );
+    }
   }
 
   lighthouseNavigation(flags?: Flags): Promise<RunnerResult | undefined> {
