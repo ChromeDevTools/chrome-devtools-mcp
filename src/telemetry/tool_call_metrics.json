@@ -348,6 +348,10 @@
       {
         "name": "page_id",
         "argType": "number"
+      },
+      {
+        "name": "since_msg_id",
+        "argType": "number"
       }
     ]
   },

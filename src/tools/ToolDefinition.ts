@@ -310,6 +310,7 @@ export interface Response {
       types?: string[];
       includePreservedMessages?: boolean;
       includeStackTraces?: boolean;
+      sinceMsgId?: number;
       serviceWorkerId?: string;
     },
   ): void;

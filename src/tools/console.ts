@@ -86,6 +86,14 @@ export const listConsoleMessages: PageToolFactory = definePageTool(
           .describe(
             'Set to true to include the stack trace for each message when available. Increases the response size.',
           ),
+        sinceMsgId: zod
+          .number()
+          .int()
+          .min(0)
+          .optional()
+          .describe(
+            'Only return console messages with msgid greater than this value.',
+          ),
         ...(cliArgs.categoryExtensions
           ? {
               serviceWorkerId: zod
@@ -107,6 +115,7 @@ export const listConsoleMessages: PageToolFactory = definePageTool(
           types: request.params.types,
           includePreservedMessages: request.params.includePreservedMessages,
           includeStackTraces: request.params.includeStackTraces,
+          sinceMsgId: request.params.sinceMsgId,
           serviceWorkerId: request.params.serviceWorkerId,
         });
       },

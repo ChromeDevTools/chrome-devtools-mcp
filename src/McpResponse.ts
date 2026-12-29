@@ -157,6 +157,7 @@ export class McpResponse implements Response {
     types?: string[];
     includePreservedMessages?: boolean;
     includeStackTraces?: boolean;
+    sinceMsgId?: number;
     serviceWorkerId?: string;
   };
   #cssStylesData?: {
@@ -275,6 +276,7 @@ export class McpResponse implements Response {
       types?: string[];
       includePreservedMessages?: boolean;
       includeStackTraces?: boolean;
+      sinceMsgId?: number;
       serviceWorkerId?: string;
     },
   ): void {
@@ -295,6 +297,7 @@ export class McpResponse implements Response {
       types: options?.types,
       includePreservedMessages: options?.includePreservedMessages,
       includeStackTraces: options?.includeStackTraces,
+      sinceMsgId: options?.sinceMsgId,
       serviceWorkerId: options?.serviceWorkerId,
     };
   }
@@ -744,6 +747,13 @@ export class McpResponse implements Response {
       );
     }
 
+    if (this.#consoleDataOptions.sinceMsgId !== undefined) {
+      const sinceId = this.#consoleDataOptions.sinceMsgId;
+      messages = messages.filter(
+        m => this.getConsoleMessageStableId(m) > sinceId,
+      );
+    }
+
     return await this.#formatConsoleData(
       messages,
       page,
@@ -768,7 +778,7 @@ export class McpResponse implements Response {
     return await this.#formatConsoleData(
       errorsFrom.page.getConsoleDataAfter(errorsFrom.lastMessageId),
       errorsFrom.page,
-      {types: ['error']},
+      {types: ['error'], includeTopStackFrame: true},
     );
   }
 
@@ -777,7 +787,11 @@ export class McpResponse implements Response {
       ConsoleMessage | Error | DevTools.AggregatedIssue | UncaughtError
     >,
     page: McpPage | undefined,
-    options: {types?: string[]; includeStackTraces?: boolean},
+    options: {
+      types?: string[];
+      includeStackTraces?: boolean;
+      includeTopStackFrame?: boolean;
+    },
   ): Promise<Array<ConsoleFormatter | IssueFormatter>> {
     if (options.types?.length) {
       const normalizedTypes = new Set(options.types);
@@ -803,6 +817,7 @@ export class McpResponse implements Response {
                 id: consoleMessageStableId,
                 fetchDetailedData: false,
                 fetchStackTrace: options.includeStackTraces,
+                includeTopStackFrame: options.includeTopStackFrame,
                 devTools: page ? page.devtoolsUniverse : undefined,
               });
             }

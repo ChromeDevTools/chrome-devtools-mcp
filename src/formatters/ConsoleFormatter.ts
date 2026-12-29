@@ -23,6 +23,8 @@ export interface ConsoleFormatterOptions {
   fetchDetailedData?: boolean;
   // Fetches the stack trace and includes it in the concise output.
   fetchStackTrace?: boolean;
+  // Fetches the stack trace and includes only the top frame in concise output.
+  includeTopStackFrame?: boolean;
   id: number;
   devTools?: TargetUniverse;
   resolvedArgsForTesting?: unknown[];
@@ -116,6 +118,7 @@ export class ConsoleFormatter {
   readonly #stack?: FormattableStackTrace;
   readonly #cause?: SymbolizedError;
   readonly #includeStackInConcise: boolean;
+  readonly #includeTopStackFrame: boolean;
 
   readonly isIgnored: IgnoreCheck;
 
@@ -130,6 +133,7 @@ export class ConsoleFormatter {
     stack?: FormattableStackTrace;
     cause?: SymbolizedError;
     includeStackInConcise?: boolean;
+    includeTopStackFrame?: boolean;
   }) {
     this.#id = params.id;
     this.#type = params.type;
@@ -140,6 +144,7 @@ export class ConsoleFormatter {
     this.#stack = params.stack;
     this.#cause = params.cause;
     this.#includeStackInConcise = params.includeStackInConcise ?? false;
+    this.#includeTopStackFrame = params.includeTopStackFrame ?? false;
     this.isIgnored = params.isIgnored;
   }
 
@@ -178,7 +183,9 @@ export class ConsoleFormatter {
         targetId: msg.targetId,
         session: msg.session,
         includeStackAndCause:
-          options?.fetchDetailedData || options?.fetchStackTrace,
+          options.fetchDetailedData ||
+          options.fetchStackTrace ||
+          options.includeTopStackFrame,
         resolvedStackTraceForTesting: options?.resolvedStackTraceForTesting,
         resolvedCauseForTesting: options?.resolvedCauseForTesting,
       });
@@ -189,6 +196,7 @@ export class ConsoleFormatter {
         stack: error.stackTrace,
         cause: error.cause,
         includeStackInConcise: options.fetchStackTrace,
+        includeTopStackFrame: options.includeTopStackFrame,
         isIgnored,
       });
     }
@@ -241,7 +249,9 @@ export class ConsoleFormatter {
     if (options.resolvedStackTraceForTesting) {
       stack = options.resolvedStackTraceForTesting;
     } else if (
-      (options.fetchDetailedData || options.fetchStackTrace) &&
+      (options.fetchDetailedData ||
+        options.fetchStackTrace ||
+        options.includeTopStackFrame) &&
       options.devTools
     ) {
       try {
@@ -251,15 +261,26 @@ export class ConsoleFormatter {
       }
     }
 
+    let text = msg.text();
+    const locUrl = msg.location().url;
+    if (
+      locUrl &&
+      text.startsWith('Failed to load resource') &&
+      !text.includes(locUrl)
+    ) {
+      text = `${text} (${locUrl})`;
+    }
+
     return new ConsoleFormatter({
       id: options.id,
       type: msg.type(),
-      text: msg.text(),
+      text,
       argCount: resolvedArgs.length || msg.args().length,
       resolvedArgs,
       args: msg.args().map(arg => arg.remoteObject()),
       stack,
       includeStackInConcise: options.fetchStackTrace,
+      includeTopStackFrame: options.includeTopStackFrame,
       isIgnored,
     });
   }
@@ -307,6 +328,19 @@ export class ConsoleFormatter {
       json.stackTrace = formatStackTrace(this.#stack, this.#cause, this, {
         includeNote: false,
       });
+    } else if (this.#includeTopStackFrame && this.#stack) {
+      const fullStack = formatStackTrace(this.#stack, this.#cause, this, {
+        includeNote: false,
+      });
+      const firstLine = fullStack
+        .split('\n')
+        .map(l => l.trim())
+        .find(
+          l => l.length > 0 && !l.startsWith('Note:') && !l.startsWith('---'),
+        );
+      if (firstLine) {
+        json.stackTrace = firstLine;
+      }
     }
     return json;
   }
@@ -349,6 +383,7 @@ export class ConsoleFormatter {
               stack: message.#stack,
               cause: message.#cause,
               includeStackInConcise: message.#includeStackInConcise,
+              includeTopStackFrame: message.#includeTopStackFrame,
               isIgnored: message.isIgnored,
             },
             count,
@@ -384,6 +419,7 @@ export class GroupedConsoleFormatter extends ConsoleFormatter {
       stack?: FormattableStackTrace;
       cause?: SymbolizedError;
       includeStackInConcise?: boolean;
+      includeTopStackFrame?: boolean;
     },
     count: number,
   ) {

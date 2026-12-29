@@ -23,6 +23,7 @@ interface MockConsoleMessage {
     jsonValue: () => Promise<unknown>;
     remoteObject: () => Protocol.Runtime.RemoteObject;
   }>;
+  location?: () => {url?: string};
   stackTrace?: DevTools.StackTrace.StackTrace.StackTrace;
   _targetId?: () => string;
 }
@@ -34,6 +35,7 @@ const createMockMessage = (
     type: () => data.type?.() ?? 'log',
     text: () => data.text?.() ?? '',
     args: () => data.args?.() ?? [],
+    location: () => data.location?.() ?? {},
     ...data,
   } as unknown as ConsoleMessage;
 };
@@ -68,6 +70,19 @@ function formatterTestDetailed(
 
 describe('ConsoleFormatter', () => {
   describe('toString/toJSON', () => {
+    it('appends failing URL to Failed to load resource messages', async () => {
+      const message = createMockMessage({
+        type: () => 'error',
+        text: () =>
+          'Failed to load resource: the server responded with a status of 404 (Not Found)',
+        location: () => ({url: 'http://localhost:8080/favicon.ico'}),
+      });
+      const formatter = await ConsoleFormatter.from(message, {id: 1});
+      assert.ok(
+        formatter.toString().includes('(http://localhost:8080/favicon.ico)'),
+      );
+    });
+
     formatterTestConcise('formats a console.log message', async () => {
       const message = createMockMessage({
         type: () => 'log',

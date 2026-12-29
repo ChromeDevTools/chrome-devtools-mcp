@@ -983,6 +983,7 @@ describe('McpResponse', () => {
         id: -1,
         fetchDetailedData: false,
         fetchStackTrace: undefined,
+        includeTopStackFrame: true,
         devTools: universe,
       });
     });
