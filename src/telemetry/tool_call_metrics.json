@@ -1318,6 +1318,19 @@
       {
         "name": "computed_properties_count",
         "argType": "number"
+      },
+      {
+        "name": "properties_count",
+        "argType": "number",
+        "isDeprecated": true
+      },
+      {
+        "name": "include_user_agent_styles",
+        "argType": "boolean"
+      },
+      {
+        "name": "include_unused_custom_properties",
+        "argType": "boolean"
       }
     ]
   },

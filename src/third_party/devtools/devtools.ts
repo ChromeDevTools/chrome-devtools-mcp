@@ -19,6 +19,8 @@ export * as CSSMatchedStyles from '../../../../front_end/core/sdk/CSSMatchedStyl
 export * as CSSMetadata from '../../../../front_end/core/sdk/CSSMetadata.js';
 export * as CSSModel from '../../../../front_end/core/sdk/CSSModel.js';
 export * as CSSProperty from '../../../../front_end/core/sdk/CSSProperty.js';
+export * as CSSPropertyParser from '../../../../front_end/core/sdk/CSSPropertyParser.js';
+export * as CSSPropertyParserMatchers from '../../../../front_end/core/sdk/CSSPropertyParserMatchers.js';
 export * as CSSRule from '../../../../front_end/core/sdk/CSSRule.js';
 export * as CSSStyleDeclaration from '../../../../front_end/core/sdk/CSSStyleDeclaration.js';
 export {DebuggerModel, skipAllPausesSettingDescriptor} from '../../../../front_end/core/sdk/DebuggerModel.js';

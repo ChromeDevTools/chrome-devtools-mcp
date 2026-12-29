@@ -457,6 +457,8 @@ Results are paginated (10 entries per page by default); use pageIdx to page thro
 - **pageId** (number) **(required)**: Targets a specific page by ID.
 - **uid** (string) **(required)**: The uid of the element on the page from the page content snapshot to inspect CSS styles for
 - **computedProperties** (array) _(optional)_: Additional CSS property names (in kebab-case, e.g. "position", "z-index", "overflow") to include in Computed styles even when not matched by any CSS rule.
+- **includeUnusedCustomProperties** (boolean) _(optional)_: Include unreferenced inherited CSS custom properties (--*). Default is false.
+- **includeUserAgentStyles** (boolean) _(optional)_: Include user-agent stylesheet rules. Default is false.
 - **pageIdx** (integer) _(optional)_: Page number to return (0-based). Defaults to 0 (the first page).
 - **pageSize** (integer) _(optional)_: Maximum number of CSS rules to return per page. Defaults to 10.
 

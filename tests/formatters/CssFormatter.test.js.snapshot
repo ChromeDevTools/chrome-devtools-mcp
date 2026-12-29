@@ -650,11 +650,6 @@ exports[`CssFormatter > formats inherited pseudo-elements with ancestor node and
           "name": "color",
           "value": "white",
           "status": "active"
-        },
-        {
-          "name": "--selection-var",
-          "value": "red",
-          "status": "active"
         }
       ]
     },
@@ -668,11 +663,6 @@ exports[`CssFormatter > formats inherited pseudo-elements with ancestor node and
         {
           "name": "color",
           "value": "yellow",
-          "status": "active"
-        },
-        {
-          "name": "--highlight-color",
-          "value": "gold",
           "status": "active"
         }
       ]
@@ -764,13 +754,11 @@ Styles for p.paragraph (uid: "para-1"):
   Inherited from div.container (uid: "cont-10"):
     div.container::selection (theme.css:6) {
       color: white;
-      --selection-var: red;
     }
 
   Inherited from div.container (uid: "cont-10"):
     element.style {
       color: yellow;
-      --highlight-color: gold;
     }
 
   Inherited from div.container (uid: "cont-10"):
@@ -819,11 +807,6 @@ exports[`CssFormatter > formats inherited styles from ancestors and ignores non-
           "name": "color",
           "value": "black",
           "status": "active"
-        },
-        {
-          "name": "--custom-var",
-          "value": "10px",
-          "status": "active"
         }
       ]
     }
@@ -837,7 +820,6 @@ Styles for button (uid: "child-1"):
   Inherited from section#parent-sec:
     .parent-style (<style>) {
       color: black;
-      --custom-var: 10px;
     }
 `;
 

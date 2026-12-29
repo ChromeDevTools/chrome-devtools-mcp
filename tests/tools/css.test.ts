@@ -48,6 +48,8 @@ describe('get_css_styles', () => {
       pageSize: 10,
       pageIdx: 0,
       computedProperties: undefined,
+      includeUserAgentStyles: undefined,
+      includeUnusedCustomProperties: undefined,
     });
   });
 
@@ -82,6 +84,44 @@ describe('get_css_styles', () => {
       pageSize: 10,
       pageIdx: 2,
       computedProperties: ['position', 'z-index'],
+      includeUserAgentStyles: undefined,
+      includeUnusedCustomProperties: undefined,
+    });
+  });
+
+  it('forwards includeUserAgentStyles and includeUnusedCustomProperties', async () => {
+    const {page, context, response, args} = createHandlerMocks();
+    const mockStyles = sinon.createStubInstance(
+      DevTools.CSSMatchedStyles.CSSMatchedStyles,
+    );
+    const styles = {
+      matchedStyles: mockStyles,
+      computedStyles: null,
+    };
+    page.getCssStylesForUid.resolves(styles);
+
+    await getCssStyles(args).handler(
+      {
+        params: {
+          uid: 'element-1',
+          pageSize: 10,
+          pageIdx: 0,
+          includeUserAgentStyles: true,
+          includeUnusedCustomProperties: true,
+        },
+        page,
+      },
+      response,
+      context,
+    );
+
+    sinon.assert.calledOnceWithExactly(response.setIncludeCssStyles, styles, {
+      uid: 'element-1',
+      pageSize: 10,
+      pageIdx: 0,
+      computedProperties: undefined,
+      includeUserAgentStyles: true,
+      includeUnusedCustomProperties: true,
     });
   });
 });

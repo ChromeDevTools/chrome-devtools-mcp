@@ -829,4 +829,135 @@ describe('CssFormatter', () => {
       `Expected mixed rule to keep custom properties and non-empty declarations only, got:\n${output}`,
     );
   });
+
+  it('omits user-agent rules by default and includes them when includeUserAgentStyles is true', () => {
+    const uaStyle = createMockCSSStyleDeclaration(
+      [createMockCSSProperty('display', 'block')],
+      {rule: createMockCSSStyleRule('div', {origin: 'user-agent'})},
+    );
+    const authorStyle = createMockCSSStyleDeclaration(
+      [createMockCSSProperty('color', 'blue')],
+      {rule: createMockCSSStyleRule('.card', {sourceURL: 'app.css'})},
+    );
+    const matchedStyles = createMockCSSMatchedStyles({
+      node: 'div.card',
+      nodeStyles: [authorStyle, uaStyle],
+    });
+
+    const defaultOutput = new CssFormatter(
+      {matchedStyles},
+      {uid: '1_1'},
+    ).toString();
+    assert.ok(defaultOutput.includes('color: blue;'));
+    assert.ok(!defaultOutput.includes('user agent stylesheet'));
+
+    const withUaOutput = new CssFormatter(
+      {matchedStyles},
+      {uid: '1_1', includeUserAgentStyles: true},
+    ).toString();
+    assert.ok(withUaOutput.includes('user agent stylesheet'));
+    assert.ok(withUaOutput.includes('display: block;'));
+  });
+
+  it('omits unreferenced inherited custom properties while keeping transitive and direct refs', () => {
+    const targetStyle = createMockCSSStyleDeclaration(
+      [
+        createMockCSSProperty('color', 'var(--fg)'),
+        createMockCSSProperty('--local', 'var(--direct-from-var)'),
+      ],
+      {rule: createMockCSSStyleRule('.card', {sourceURL: 'app.css'})},
+    );
+    const inheritedStyle = createMockCSSStyleDeclaration(
+      [
+        createMockCSSProperty('--fg', 'var(--base)'),
+        createMockCSSProperty('--base', '#111'),
+        createMockCSSProperty('--direct-from-var', '#222'),
+        createMockCSSProperty('--unused', '#999'),
+        createMockCSSProperty('background', 'var(--ancestor-only)'),
+        createMockCSSProperty('--ancestor-only', '#333'),
+      ],
+      {rule: createMockCSSStyleRule(':root', {sourceURL: 'app.css'})},
+    );
+    const matchedStyles = createMockCSSMatchedStyles({
+      node: 'div.card',
+      nodeStyles: [targetStyle],
+      inheritedStyles: [inheritedStyle],
+      parentNode: 'html',
+    });
+
+    const defaultOutput = new CssFormatter(
+      {matchedStyles},
+      {uid: '1_1'},
+    ).toString();
+    assert.ok(defaultOutput.includes('--fg: var(--base);'));
+    assert.ok(defaultOutput.includes('--base: #111;'));
+    assert.ok(defaultOutput.includes('--direct-from-var: #222;'));
+    assert.ok(!defaultOutput.includes('--unused'));
+    assert.ok(!defaultOutput.includes('--ancestor-only'));
+
+    const withUnusedOutput = new CssFormatter(
+      {matchedStyles},
+      {uid: '1_1', includeUnusedCustomProperties: true},
+    ).toString();
+    assert.ok(withUnusedOutput.includes('--unused: #999;'));
+  });
+
+  it('ignores var() inside strings and comments and parses commented var() arguments', () => {
+    const targetStyle = createMockCSSStyleDeclaration(
+      [
+        createMockCSSProperty('content', '"var(--in-string)"'),
+        createMockCSSProperty(
+          'color',
+          '/* var(--in-comment) */ var(/* c */ --used)',
+        ),
+      ],
+      {rule: createMockCSSStyleRule('.card', {sourceURL: 'app.css'})},
+    );
+    const inheritedStyle = createMockCSSStyleDeclaration(
+      [
+        createMockCSSProperty('--in-string', 'red'),
+        createMockCSSProperty('--in-comment', 'blue'),
+        createMockCSSProperty('--used', 'green'),
+      ],
+      {rule: createMockCSSStyleRule(':root', {sourceURL: 'app.css'})},
+    );
+    const matchedStyles = createMockCSSMatchedStyles({
+      node: 'div.card',
+      nodeStyles: [targetStyle],
+      inheritedStyles: [inheritedStyle],
+      parentNode: 'html',
+    });
+
+    const output = new CssFormatter({matchedStyles}, {uid: '1_1'}).toString();
+    assert.ok(output.includes('--used: green;'));
+    assert.ok(!output.includes('--in-string: red;'));
+    assert.ok(!output.includes('--in-comment: blue;'));
+  });
+
+  it('keeps inherited custom properties referenced from @keyframes rules', () => {
+    const keyframesRule = createMockCSSKeyframesRule('fade', [
+      {
+        key: '100%',
+        properties: [createMockCSSProperty('opacity', 'var(--fade-end)')],
+      },
+    ]);
+    const inheritedStyle = createMockCSSStyleDeclaration(
+      [
+        createMockCSSProperty('--fade-end', '0.5'),
+        createMockCSSProperty('--unused', '1'),
+      ],
+      {rule: createMockCSSStyleRule(':root', {sourceURL: 'app.css'})},
+    );
+    const matchedStyles = createMockCSSMatchedStyles({
+      node: 'div.card',
+      nodeStyles: [],
+      inheritedStyles: [inheritedStyle],
+      parentNode: 'html',
+      keyframes: [keyframesRule],
+    });
+
+    const output = new CssFormatter({matchedStyles}, {uid: '1_1'}).toString();
+    assert.ok(output.includes('--fade-end: 0.5;'));
+    assert.ok(!output.includes('--unused'));
+  });
 });

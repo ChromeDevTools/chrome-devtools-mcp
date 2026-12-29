@@ -46,6 +46,16 @@ Results are paginated (10 entries per page by default); use pageIdx to page thro
       .describe(
         'Additional CSS property names (in kebab-case, e.g. "position", "z-index", "overflow") to include in Computed styles even when not matched by any CSS rule.',
       ),
+    includeUserAgentStyles: zod
+      .boolean()
+      .optional()
+      .describe('Include user-agent stylesheet rules. Default is false.'),
+    includeUnusedCustomProperties: zod
+      .boolean()
+      .optional()
+      .describe(
+        'Include unreferenced inherited CSS custom properties (--*). Default is false.',
+      ),
   },
   blockedByDialog: true,
   concurrency: 'page',
@@ -57,6 +67,9 @@ Results are paginated (10 entries per page by default); use pageIdx to page thro
       pageSize: request.params.pageSize,
       pageIdx: request.params.pageIdx,
       computedProperties: request.params.computedProperties,
+      includeUserAgentStyles: request.params.includeUserAgentStyles,
+      includeUnusedCustomProperties:
+        request.params.includeUnusedCustomProperties,
     });
   },
 }));
