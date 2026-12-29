@@ -25,21 +25,21 @@ chrome-devtools new_page "https://example.com"
 chrome-devtools navigate_page 1 --url "https://example.com" # or --type reload|back
 chrome-devtools select_page 1
 chrome-devtools close_page 1
-chrome-devtools wait_for 1 "Loaded" "Ready" # --visible true --timeout 5000
+chrome-devtools wait_for 1 "Loaded" "Ready" # --visible true --disappear true --includeSnapshot false --timeout 5000
 
 # Snapshots & input (<uid> from take_snapshot; most accept --includeSnapshot true)
-chrome-devtools take_snapshot 1 # --verbose true --filePath s.txt
-chrome-devtools click 1 "uid" # --dblClick true
-chrome-devtools fill 1 "uid" "text"
+chrome-devtools take_snapshot 1 # --rootUid "1_4" --verbose true --filePath s.txt
+chrome-devtools click 1 "uid" # --dblClick true --waitForNetworkIdle true
+chrome-devtools fill 1 "uid" "text" # --submit true
 chrome-devtools press_key 1 "Enter"
 chrome-devtools type_text 1 "hello" --submitKey "Enter"
 
 # Debugging & inspection
 chrome-devtools evaluate_script "() => document.title" --pageId 1
-chrome-devtools list_console_messages 1 # --types error
+chrome-devtools list_console_messages 1 # --types error --sinceMsgId 5
 chrome-devtools get_console_message 1 1
 chrome-devtools list_network_requests 1 # --resourceTypes fetch
-chrome-devtools get_network_request 1 --reqid 1
+chrome-devtools get_network_request 1 --reqid 1 # --includeAllHeaders true
 chrome-devtools take_screenshot 1 # --fullPage true --filePath s.png
 
 # Daemon (only for startup flags or --sessionId=<uuid>)
@@ -49,6 +49,6 @@ chrome-devtools start --headless=false # also: status | stop
 ## References (Load on Demand)
 
 - [references/debugging-and-network.md](references/debugging-and-network.md): Network mocking, body exports, CSS styles, logpoints, Lighthouse, screencasts, extra input (`hover`, `drag`, `handle_dialog`, `upload_file`) and navigation flags.
-- [references/performance-and-memory.md](references/performance-and-memory.md): Performance traces/insights, heap snapshots, and heap-snapshot memory analysis.
+- [references/performance-and-memory.md](references/performance-and-memory.md): Performance traces/insights, memory metrics, heap snapshots, and heap-snapshot memory analysis.
 - [references/emulation-extensions-and-pwa.md](references/emulation-extensions-and-pwa.md): Emulation, viewport resize, extensions, PWAs, experimental tools.
 - [references/installation.md](references/installation.md): One-time installation and troubleshooting.

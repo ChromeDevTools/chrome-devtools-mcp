@@ -9,7 +9,7 @@ This skill provides expert guidance and workflows for finding, diagnosing, and f
 
 ## Prerequisites
 
-Advanced memory debugging tools (`compare_heapsnapshots`, `get_heapsnapshot_details`, etc.) are only available when the server is started with the `--memoryDebugging` flag. First check if these tools are available; if not, try to read the MCP configuration file to check if `--memoryDebugging` is enabled.
+Memory debugging tools (`get_memory_metrics`, `compare_heapsnapshots`, `get_heapsnapshot_details`, etc.) are enabled by default. If these tools are not available, check the MCP configuration file to ensure `--no-memory-debugging` or `--slim` is not set.
 
 ## Core Principles
 
@@ -20,7 +20,14 @@ Advanced memory debugging tools (`compare_heapsnapshots`, `get_heapsnapshot_deta
 
 ## Workflows
 
-### 1. Capturing Snapshots
+### 1. Checking Memory Growth Quickly
+
+Before capturing full heap snapshots, use `get_memory_metrics` (with `pageId` and `collectGarbage: true`) to read lightweight JS heap, DOM node, and event listener counts.
+
+- Take a baseline reading, repeat the suspected user interaction several times, revert to the original state, and call `get_memory_metrics` with `collectGarbage: true` again.
+- Proceed to heap snapshots if JS heap size, DOM nodes, or listener counts keep growing across cycles.
+
+### 2. Capturing Snapshots
 
 When investigating a frontend web application memory leak, utilize the `chrome-devtools-mcp` tools to interact with the application and take snapshots.
 
@@ -29,7 +36,7 @@ When investigating a frontend web application memory leak, utilize the `chrome-d
 - Repeat the same user interactions 10 times to amplify the leak.
 - Use `take_heapsnapshot` (with `pageId`) to save `.heapsnapshot` files to disk at baseline, target (after actions), and final (after reverting actions) states.
 
-### 2. Comparing Snapshots
+### 3. Comparing Snapshots
 
 Once you have generated `.heapsnapshot` files using `take_heapsnapshot`, compare them with Chrome DevTools MCP memory tools.
 
@@ -37,7 +44,7 @@ Once you have generated `.heapsnapshot` files using `take_heapsnapshot`, compare
 - Use `compare_heapsnapshots` to compare baseline and target snapshots. Start without `classIndex` for the summary diff, then request detailed class diffs only for suspicious growth by specifying `classIndex`.
 - Use the summary output from `compare_heapsnapshots` before drilling into specific node IDs.
 
-### 3. Inspecting Retainers and Dominator Chains
+### 4. Inspecting Retainers and Dominator Chains
 
 When a class or object type grows unexpectedly, inspect the retaining chain and dominators with the MCP tools before changing code.
 
@@ -47,7 +54,7 @@ When a class or object type grows unexpectedly, inspect the retaining chain and 
 - Use `get_heapsnapshot_duplicate_strings` when string growth dominates the diff.
 - Read [references/common-leaks.md](references/common-leaks.md) for examples of common memory leaks and how to fix them after the retaining path points at application code.
 
-### 4. Advanced Analysis and Categorized Filters
+### 5. Advanced Analysis and Categorized Filters
 
 Use built-in MCP memory tools and filters to pinpoint specific leak categories directly without external tools.
 

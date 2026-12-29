@@ -45,7 +45,7 @@ The trace results will include LCP timing and available insight sets. Note the i
 
 Use `performance_analyze_insight` to drill into LCP-specific insights. Look for these insight names in the trace results:
 
-- **LCPBreakdown** — Shows the four LCP subparts with timing for each.
+- **LCPBreakdown** — Shows the four LCP subparts with timing for each, plus main-thread long tasks during element render delay.
 - **DocumentLatency** — Server response time issues affecting TTFB.
 - **RenderBlocking** — Resources blocking the LCP element from rendering.
 - **LCPDiscovery** — Whether the LCP resource was discoverable early.

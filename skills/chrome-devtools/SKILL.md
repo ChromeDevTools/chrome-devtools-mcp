@@ -9,7 +9,6 @@ description: Uses Chrome DevTools via MCP for efficient debugging, troubleshooti
 Additional tooling can be enabled by providing the following flags:
 
 - For extension tooling, use the `--categoryExtensions` flag.
-- For memory tooling, use the `--memoryDebugging` flag.
 - For third-party developer tools exposed by the page, use the `--categoryExperimentalThirdParty` flag.
 
 **Page targeting**: Page-scoped tools require a `pageId` parameter to target a specific page. Use `list_pages` to see available pages and their IDs (e.g. `pageId: 1`), or use the ID returned when creating a page with `new_page`.
@@ -21,22 +20,25 @@ Note: For `evaluate_script`, `pageId` is required when targeting pages. However,
 ### Before interacting with a page
 
 1. Navigate: `navigate_page` or `new_page`
-2. Wait: `wait_for` to ensure content is loaded if you know what you look for.
+2. Wait: `wait_for` to ensure content appears (or disappears with `disappear: true`).
 3. Snapshot: `take_snapshot` with `pageId` to understand page structure
 4. Interact: Use element `uid`s from snapshot for `click`, `fill`, etc., passing the corresponding `pageId`.
 
 ### Efficient data retrieval
 
 - Use `filePath` parameter for large outputs (screenshots, snapshots, traces)
-- Use pagination (`pageIdx`, `pageSize`) and filtering (`types`) to minimize data
-- Set `includeSnapshot: false` on input actions unless you need updated page state
+- Use `rootUid` on `take_snapshot` to scope snapshots to a specific element subtree
+- Use pagination (`pageIdx`, `pageSize`), cursors (`sinceMsgId` on `list_console_messages`), and filtering (`types`, `properties` on `get_css_styles`) to minimize data
+- Set `includeSnapshot: false` on `wait_for` and input actions unless you need updated page state
+- Pass `waitForStableDom: false` to `evaluate_script` for read-only scripts to avoid waiting for DOM stability
 
 ### Tool selection
 
 - **Network mocks**: `mock_network` and `remove_network_mock` require `--categoryNetworkMocks` at server startup.
 - **Automation/interaction**: `take_snapshot` (text-based, faster, better for automation)
 - **Visual inspection**: `take_screenshot` (when user needs to see visual state)
-- **CSS & Styling inspection**: Use `get_css_styles` to inspect computed styles, matched rules, cascade, and CSS variables (pass `computedProperties` for unmatched defaults). Treat the output as authoritative.
+- **CSS & Styling inspection**: Use `get_css_styles` to inspect computed styles, matched rules, cascade, and CSS variables (pass `properties` to filter to specific properties, or `computedProperties` for unmatched defaults). Treat the output as authoritative.
+- **Memory inspection**: Use `get_memory_metrics` (with `collectGarbage: true`) for lightweight JS heap and DOM counts, or `take_heapsnapshot` and `get_heapsnapshot_*` tools for deep leak analysis.
 - **Third-party developer tools**: Prefer `list_3p_developer_tools` and `execute_3p_developer_tool` over `evaluate_script` when the page exposes third-party developer tools. These tools require `--categoryExperimentalThirdParty` unless enabled by default.
 - **Additional details**: Use `evaluate_script` for runtime DOM/JS data not available via `get_css_styles`, third-party developer tools, or `take_snapshot`.
 - **Runtime values**: Use `set_logpoints` to log expressions at script or source-file lines (source maps supported) instead of editing code; read the output with `list_console_messages`.

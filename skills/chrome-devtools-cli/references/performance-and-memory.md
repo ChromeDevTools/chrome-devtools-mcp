@@ -16,6 +16,8 @@ chrome-devtools performance_stop_trace 1 --filePath "t.json.gz" # Stop trace and
 ## Memory
 
 ```bash
+chrome-devtools get_memory_metrics 1 # Read lightweight JS heap and DOM memory metrics
+chrome-devtools get_memory_metrics 1 --collectGarbage true # Force GC before reading memory metrics
 chrome-devtools take_heapsnapshot 1 "./snap.heapsnapshot" # Capture a memory heap snapshot
 ```
 
