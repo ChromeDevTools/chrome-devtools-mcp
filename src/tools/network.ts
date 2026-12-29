@@ -146,6 +146,12 @@ export const getNetworkRequest: PageToolFactory = definePageTool(
         .describe(
           'The absolute or relative path to a .network-response file to save the response body to. If omitted, the body is returned inline.',
         ),
+      includeAllHeaders: zod
+        .boolean()
+        .optional()
+        .describe(
+          'Include all request headers including boilerplate browser headers (sec-ch-ua*, sec-fetch-*, user-agent). Default is false.',
+        ),
       ...(args.categoryExtensions
         ? {
             serviceWorkerId: zod
@@ -174,6 +180,9 @@ export const getNetworkRequest: PageToolFactory = definePageTool(
         response.attachNetworkRequest(request.params.reqid, {
           requestFilePath: request.params.requestFilePath,
           responseFilePath: request.params.responseFilePath,
+          ...(request.params.includeAllHeaders !== undefined
+            ? {includeAllHeaders: request.params.includeAllHeaders}
+            : {}),
           serviceWorkerId,
         });
       } else {
@@ -186,6 +195,9 @@ export const getNetworkRequest: PageToolFactory = definePageTool(
           response.attachNetworkRequest(reqid, {
             requestFilePath: request.params.requestFilePath,
             responseFilePath: request.params.responseFilePath,
+            ...(request.params.includeAllHeaders !== undefined
+              ? {includeAllHeaders: request.params.includeAllHeaders}
+              : {}),
           });
         } else {
           response.appendResponseLine(

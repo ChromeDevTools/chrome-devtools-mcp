@@ -330,6 +330,7 @@ export interface Response {
     options?: {
       requestFilePath?: string;
       responseFilePath?: string;
+      includeAllHeaders?: boolean;
       serviceWorkerId?: string;
     },
   ): void;

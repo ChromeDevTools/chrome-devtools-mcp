@@ -80,9 +80,9 @@ describe('truncateUrl', () => {
     assert.strictEqual(truncateUrl(url), url);
   });
 
-  it('cuts a long data URL at 255 characters', () => {
+  it('compacts a long data URL to header and byte size', () => {
     const url = 'data:image/png;base64,' + 'A'.repeat(5000);
-    assert.strictEqual(truncateUrl(url), url.slice(0, 255) + '... <truncated>');
+    assert.strictEqual(truncateUrl(url), 'data:image/png;base64,<3750B>');
   });
 
   it('truncates a URL whose length equals the limit plus suffix length', () => {

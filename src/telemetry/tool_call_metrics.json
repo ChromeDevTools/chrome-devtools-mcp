@@ -245,6 +245,10 @@
       {
         "name": "page_id",
         "argType": "number"
+      },
+      {
+        "name": "include_all_headers",
+        "argType": "boolean"
       }
     ]
   },

@@ -74,6 +74,18 @@ function utf8ExpectedByteCount(leadByte: number): number {
  * prefix still percent-decodes cleanly.
  */
 export function truncateUrl(url: string): string {
+  if (url.startsWith('data:') && url.length > 64) {
+    const commaIdx = url.indexOf(',');
+    if (commaIdx !== -1 && commaIdx <= URL_SIZE_LIMIT) {
+      const header = url.slice(0, commaIdx);
+      const payload = url.slice(commaIdx + 1);
+      const isBase64 = header.endsWith(';base64');
+      const byteSize = isBase64
+        ? Math.floor((payload.replace(/=+$/, '').length * 3) / 4)
+        : payload.length;
+      return `${header},<${byteSize}B>`;
+    }
+  }
   if (url.length <= URL_SIZE_LIMIT) {
     return url;
   }

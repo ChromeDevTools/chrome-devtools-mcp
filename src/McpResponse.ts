@@ -114,6 +114,7 @@ export class McpResponse implements Response {
   #attachedNetworkRequestOptions?: {
     requestFilePath?: string;
     responseFilePath?: string;
+    includeAllHeaders?: boolean;
     serviceWorkerId?: string;
   };
   #attachedConsoleMessageId?: number;
@@ -328,6 +329,7 @@ export class McpResponse implements Response {
     options?: {
       requestFilePath?: string;
       responseFilePath?: string;
+      includeAllHeaders?: boolean;
       serviceWorkerId?: string;
     },
   ): void {
@@ -641,6 +643,7 @@ export class McpResponse implements Response {
       fetchData: true,
       requestFilePath: this.#attachedNetworkRequestOptions?.requestFilePath,
       responseFilePath: this.#attachedNetworkRequestOptions?.responseFilePath,
+      includeAllHeaders: this.#attachedNetworkRequestOptions?.includeAllHeaders,
       saveFile: (data, filename, extension) =>
         context.saveFile(data, filename, extension),
       redactNetworkHeaders: this.#config.resolved.redactNetworkHeaders,

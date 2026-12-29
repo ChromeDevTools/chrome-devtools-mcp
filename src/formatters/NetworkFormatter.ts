@@ -33,6 +33,26 @@ function responseBodyTimeoutMessage(error: ResponseBodyTimeoutError): string {
   return `<Response body not available: the response did not finish loading within ${error.timeout} ms>`;
 }
 
+const BOILERPLATE_REQUEST_HEADERS = new Set([
+  'user-agent',
+  'sec-ch-ua',
+  'sec-ch-ua-mobile',
+  'sec-ch-ua-platform',
+  'sec-ch-ua-full-version',
+  'sec-ch-ua-full-version-list',
+  'sec-ch-ua-arch',
+  'sec-ch-ua-bitness',
+  'sec-ch-ua-model',
+  'sec-fetch-site',
+  'sec-fetch-mode',
+  'sec-fetch-dest',
+  'sec-fetch-user',
+  'accept-encoding',
+  'accept-language',
+  'upgrade-insecure-requests',
+  'priority',
+]);
+
 export interface NetworkFormatterOptions {
   requestId?: number | string;
   selectedInDevToolsUI?: boolean;
@@ -46,6 +66,7 @@ export interface NetworkFormatterOptions {
     extension: '.network-request' | '.network-response',
   ) => Promise<{filename: string}>;
   redactNetworkHeaders: boolean;
+  includeAllHeaders?: boolean;
   /** Defaults to `RESPONSE_BODY_TIMEOUT_MS`. */
   responseBodyTimeout?: number;
 }
@@ -233,11 +254,20 @@ export class NetworkFormatter {
 
     const responseHeaders = this.#request.response()?.headers();
 
+    const rawRequestHeaders = this.#options.redactNetworkHeaders
+      ? this.#redactNetworkHeaders(this.#request.headers())
+      : this.#request.headers();
+    const requestHeaders = this.#options.includeAllHeaders
+      ? rawRequestHeaders
+      : Object.fromEntries(
+          Object.entries(rawRequestHeaders).filter(
+            ([name]) => !BOILERPLATE_REQUEST_HEADERS.has(name.toLowerCase()),
+          ),
+        );
+
     return {
       ...this.toJSON(),
-      requestHeaders: this.#options.redactNetworkHeaders
-        ? this.#redactNetworkHeaders(this.#request.headers())
-        : this.#request.headers(),
+      requestHeaders,
       requestBody: this.#requestBody,
       requestBodyFilePath: this.#requestBodyFilePath,
       responseHeaders:

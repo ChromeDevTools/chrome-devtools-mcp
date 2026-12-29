@@ -166,7 +166,7 @@ describe('NetworkFormatter', () => {
 
       assert.strictEqual(
         formatter.toString(),
-        `reqid=1 GET ${dataUrl.substring(0, 255)}... <truncated> [pending]`,
+        `reqid=1 GET data:image/png;base64,<3750B> [pending]`,
       );
     });
 
@@ -709,6 +709,29 @@ describe('NetworkFormatter', () => {
       });
     });
 
+    it('omits boilerplate browser request headers by default', async () => {
+      const request = getMockRequest({
+        headers: {
+          'user-agent': 'Mozilla/5.0',
+          'sec-ch-ua': '"Chromium";v="130"',
+          'sec-fetch-mode': 'cors',
+          authorization: 'Bearer token',
+          'x-custom': '1',
+        },
+      });
+      const formatter = await NetworkFormatter.from(request, {
+        requestId: 1,
+        fetchData: true,
+        saveFile: async () => ({filename: ''}),
+        redactNetworkHeaders: false,
+      });
+      const result = formatter.toJSONDetailed();
+      assert.deepEqual(result.requestHeaders, {
+        authorization: 'Bearer token',
+        'x-custom': '1',
+      });
+    });
+
     it('redacts headers', async () => {
       const response = getMockResponse({
         headers: {
@@ -729,6 +752,7 @@ describe('NetworkFormatter', () => {
         fetchData: true,
         saveFile: async () => ({filename: ''}),
         redactNetworkHeaders: true,
+        includeAllHeaders: true,
       });
       const result = formatter.toJSONDetailed();
       assert.deepEqual(result.requestHeaders, {

@@ -189,21 +189,21 @@ describe('snapshotFormatter', () => {
     });
   });
 
-  it('truncates long data url attributes in text and JSON output', () => {
+  it('compacts long data url attributes in text and JSON output', () => {
     const url = 'data:image/png;base64,' + 'A'.repeat(5000);
-    const truncated = url.slice(0, 255) + '... <truncated>';
+    const compacted = 'data:image/png;base64,<3750B>';
     const node = {...createNode('1_1', 'image', 'logo'), url};
 
     const formatter = new SnapshotFormatter({root: node} as TextSnapshot);
     assert.strictEqual(
       formatter.toString(),
-      `uid=1_1 image "logo" url="${truncated}"\n`,
+      `uid=1_1 image "logo" url="${compacted}"\n`,
     );
     assert.deepStrictEqual(formatter.toJSON(), {
       id: '1_1',
       role: 'image',
       name: 'logo',
-      url: truncated,
+      url: compacted,
     });
   });
 
