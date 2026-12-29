@@ -1321,8 +1321,7 @@
       },
       {
         "name": "properties_count",
-        "argType": "number",
-        "isDeprecated": true
+        "argType": "number"
       },
       {
         "name": "include_user_agent_styles",

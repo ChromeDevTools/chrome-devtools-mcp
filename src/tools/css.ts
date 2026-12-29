@@ -46,6 +46,13 @@ Results are paginated (10 entries per page by default); use pageIdx to page thro
       .describe(
         'Additional CSS property names (in kebab-case, e.g. "position", "z-index", "overflow") to include in Computed styles even when not matched by any CSS rule.',
       ),
+    properties: zod
+      .array(zod.string().trim().min(1))
+      .min(1)
+      .optional()
+      .describe(
+        'Filter Computed styles and matched/inherited CSS rules to only these property names (shorthands and custom properties supported).',
+      ),
     includeUserAgentStyles: zod
       .boolean()
       .optional()
@@ -67,6 +74,7 @@ Results are paginated (10 entries per page by default); use pageIdx to page thro
       pageSize: request.params.pageSize,
       pageIdx: request.params.pageIdx,
       computedProperties: request.params.computedProperties,
+      properties: request.params.properties,
       includeUserAgentStyles: request.params.includeUserAgentStyles,
       includeUnusedCustomProperties:
         request.params.includeUnusedCustomProperties,

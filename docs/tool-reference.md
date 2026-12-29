@@ -461,6 +461,7 @@ Results are paginated (10 entries per page by default); use pageIdx to page thro
 - **includeUserAgentStyles** (boolean) _(optional)_: Include user-agent stylesheet rules. Default is false.
 - **pageIdx** (integer) _(optional)_: Page number to return (0-based). Defaults to 0 (the first page).
 - **pageSize** (integer) _(optional)_: Maximum number of CSS rules to return per page. Defaults to 10.
+- **properties** (array) _(optional)_: Filter Computed styles and matched/inherited CSS rules to only these property names (shorthands and custom properties supported).
 
 ---
 

@@ -28,6 +28,7 @@ export interface CssFormatterOptions {
   resolveUid?: UidResolver;
   containerDetails?: Map<ContainerQuery, ResolvedContainerDetails>;
   computedProperties?: readonly string[];
+  properties?: readonly string[];
   includeUserAgentStyles?: boolean;
   includeUnusedCustomProperties?: boolean;
 }
@@ -712,6 +713,7 @@ function appendCssSectionsToString(
 interface StyleFilterOptions {
   includeUserAgentStyles: boolean;
   referencedCustomProperties?: Set<string>;
+  propertyFilter?: Set<string>;
 }
 
 class VariableNameCollector
@@ -854,6 +856,43 @@ export class CssFormatter {
     return referenced;
   }
 
+  static #buildPropertyFilterSet(
+    properties?: readonly string[],
+  ): Set<string> | undefined {
+    if (!properties?.length) {
+      return undefined;
+    }
+    const filter = new Set<string>();
+    const metadata = DevTools.CSSMetadata.cssMetadata();
+    for (const rawName of properties) {
+      const trimmed = rawName.trim();
+      if (!trimmed) {
+        continue;
+      }
+      const name = metadata.canonicalPropertyName(trimmed);
+      filter.add(name);
+      const longhands = metadata.getLonghands(name);
+      if (longhands) {
+        for (const longhand of longhands) {
+          filter.add(longhand);
+          const intermediateShorthands = metadata.getShorthands(longhand);
+          if (intermediateShorthands) {
+            for (const shorthand of intermediateShorthands) {
+              filter.add(shorthand);
+            }
+          }
+        }
+      }
+      const shorthands = metadata.getShorthands(name);
+      if (shorthands) {
+        for (const shorthand of shorthands) {
+          filter.add(shorthand);
+        }
+      }
+    }
+    return filter.size > 0 ? filter : undefined;
+  }
+
   /**
    * Aggregates all cascading rules impacting the target node.
    */
@@ -865,6 +904,9 @@ export class CssFormatter {
     const includeUserAgentStyles = options.includeUserAgentStyles ?? false;
     const includeUnusedCustomProperties =
       options.includeUnusedCustomProperties ?? false;
+    const propertyFilter = CssFormatter.#buildPropertyFilterSet(
+      options.properties,
+    );
     const referencedCustomProperties = includeUnusedCustomProperties
       ? undefined
       : CssFormatter.#collectReferencedCustomProperties(
@@ -874,10 +916,11 @@ export class CssFormatter {
     const filterOptions: StyleFilterOptions = {
       includeUserAgentStyles,
       referencedCustomProperties,
+      propertyFilter,
     };
 
     const rules: CascadeRule[] = [];
-    CssFormatter.#collectComputedStyles(rules, styles, options);
+    CssFormatter.#collectComputedStyles(rules, styles, options, propertyFilter);
     CssFormatter.#collectNodeStyles(
       rules,
       matchedStyles,
@@ -904,7 +947,7 @@ export class CssFormatter {
     options: CssFormatterOptions,
     filterOptions: StyleFilterOptions,
   ): void {
-    const {includeUserAgentStyles} = filterOptions;
+    const {includeUserAgentStyles, propertyFilter} = filterOptions;
     for (const style of matchedStyles.nodeStyles?.() ?? []) {
       const properties = CssFormatter.#getStyleProperties(style);
       if (!properties.length) {
@@ -931,6 +974,7 @@ export class CssFormatter {
       const formattedProps = CssFormatter.#formatProperties(
         properties,
         matchedStyles,
+        propertyFilter,
       );
       if (!formattedProps.length) {
         continue;
@@ -1028,18 +1072,22 @@ export class CssFormatter {
     options: CssFormatterOptions,
     filterOptions: StyleFilterOptions,
   ): InheritedRule | undefined {
-    const {referencedCustomProperties} = filterOptions;
+    const {referencedCustomProperties, propertyFilter} = filterOptions;
     const node = getParentNodeInfo(style, matchedStyles, options.resolveUid);
     if (!node) {
       return undefined;
     }
     let inheritableProps = getInheritableProperties(properties, matchedStyles);
     if (referencedCustomProperties) {
-      inheritableProps = inheritableProps.filter(
-        prop =>
-          !prop.name.startsWith('--') ||
-          referencedCustomProperties.has(prop.name),
-      );
+      inheritableProps = inheritableProps.filter(prop => {
+        if (!prop.name.startsWith('--')) {
+          return true;
+        }
+        return (
+          referencedCustomProperties.has(prop.name) ||
+          Boolean(propertyFilter?.has(prop.name))
+        );
+      });
     }
     if (!inheritableProps.length) {
       return undefined;
@@ -1047,6 +1095,7 @@ export class CssFormatter {
     const formattedProps = CssFormatter.#formatProperties(
       inheritableProps,
       matchedStyles,
+      propertyFilter,
     );
     if (!formattedProps.length) {
       return undefined;
@@ -1116,7 +1165,8 @@ export class CssFormatter {
     filterOptions: StyleFilterOptions,
     isHighlight = false,
   ): void {
-    const {includeUserAgentStyles, referencedCustomProperties} = filterOptions;
+    const {includeUserAgentStyles, referencedCustomProperties, propertyFilter} =
+      filterOptions;
     for (const style of pseudoStyles) {
       const allProps = CssFormatter.#getStyleProperties(style);
       if (!allProps.length) {
@@ -1130,11 +1180,15 @@ export class CssFormatter {
         ? getInheritableProperties(allProps, matchedStyles, isHighlight)
         : allProps;
       if (node && referencedCustomProperties) {
-        properties = properties.filter(
-          prop =>
-            !prop.name.startsWith('--') ||
-            referencedCustomProperties.has(prop.name),
-        );
+        properties = properties.filter(prop => {
+          if (!prop.name.startsWith('--')) {
+            return true;
+          }
+          return (
+            referencedCustomProperties.has(prop.name) ||
+            Boolean(propertyFilter?.has(prop.name))
+          );
+        });
       }
       if (!properties.length) {
         continue;
@@ -1142,6 +1196,7 @@ export class CssFormatter {
       const formattedProps = CssFormatter.#formatProperties(
         properties,
         matchedStyles,
+        propertyFilter,
       );
       if (!formattedProps.length) {
         continue;
@@ -1336,8 +1391,16 @@ export class CssFormatter {
   static #formatProperties(
     props: DevTools.CSSProperty.CSSProperty[],
     matchedStyles: MatchedStyles,
+    propertyFilter?: Set<string>,
   ): StructuredCssProperty[] {
-    return props.map(p =>
+    let filtered = props;
+    if (propertyFilter) {
+      const metadata = DevTools.CSSMetadata.cssMetadata();
+      filtered = props.filter(p =>
+        propertyFilter.has(metadata.canonicalPropertyName(p.name)),
+      );
+    }
+    return filtered.map(p =>
       CssFormatter.#formatStructuredProperty(p, matchedStyles),
     );
   }
@@ -1424,6 +1487,7 @@ export class CssFormatter {
     rules: CascadeRule[],
     styles: ElementCssStyles,
     options: CssFormatterOptions,
+    propertyFilter?: Set<string>,
   ): void {
     const {matchedStyles, computedStyles} = styles;
     const {computedProperties} = options;
@@ -1432,6 +1496,28 @@ export class CssFormatter {
     }
 
     const metadata = DevTools.CSSMetadata.cssMetadata();
+    if (propertyFilter) {
+      const allComputed =
+        DevTools.ComputedStyle.ComputedStyleModel.filterComputedStyleProperties(
+          computedStyles,
+          matchedStyles,
+          {showAll: true},
+        );
+      const properties: Record<string, string> = {};
+      for (const prop of allComputed) {
+        if (propertyFilter.has(metadata.canonicalPropertyName(prop.name))) {
+          properties[prop.name] = prop.value;
+        }
+      }
+      if (Object.keys(properties).length > 0) {
+        rules.push({
+          type: 'computed',
+          properties,
+        });
+      }
+      return;
+    }
+
     let extraProperties: Set<string> | undefined;
     if (computedProperties?.length) {
       extraProperties = new Set<string>();

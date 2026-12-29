@@ -902,6 +902,36 @@ describe('CssFormatter', () => {
     assert.ok(withUnusedOutput.includes('--unused: #999;'));
   });
 
+  it('filters matched and computed styles by properties including shorthands and custom properties', () => {
+    const style = createMockCSSStyleDeclaration(
+      [
+        createMockCSSProperty('margin', '8px'),
+        createMockCSSProperty('color', 'red'),
+        createMockCSSProperty('--Accent', 'green'),
+      ],
+      {rule: createMockCSSStyleRule('.card', {sourceURL: 'app.css'})},
+    );
+    const matchedStyles = createMockCSSMatchedStyles({
+      node: 'div.card',
+      nodeStyles: [style],
+    });
+    const computedStyles = new Map([
+      ['margin-top', '8px'],
+      ['color', 'rgb(255, 0, 0)'],
+      ['display', 'block'],
+    ]);
+
+    const output = new CssFormatter(
+      {matchedStyles, computedStyles},
+      {uid: '1_1', properties: ['margin-top', '--Accent']},
+    ).toString();
+    assert.ok(output.includes('margin-top: 8px;'));
+    assert.ok(output.includes('margin: 8px;'));
+    assert.ok(output.includes('--Accent: green;'));
+    assert.ok(!output.includes('color:'));
+    assert.ok(!output.includes('display:'));
+  });
+
   it('ignores var() inside strings and comments and parses commented var() arguments', () => {
     const targetStyle = createMockCSSStyleDeclaration(
       [
@@ -959,5 +989,28 @@ describe('CssFormatter', () => {
     const output = new CssFormatter({matchedStyles}, {uid: '1_1'}).toString();
     assert.ok(output.includes('--fade-end: 0.5;'));
     assert.ok(!output.includes('--unused'));
+  });
+
+  it('matches intermediate shorthands and canonical aliases in properties filter', () => {
+    const style = createMockCSSStyleDeclaration(
+      [
+        createMockCSSProperty('border-top', '1px solid red'),
+        createMockCSSProperty('overflow-wrap', 'break-word'),
+        createMockCSSProperty('color', 'blue'),
+      ],
+      {rule: createMockCSSStyleRule('.card', {sourceURL: 'app.css'})},
+    );
+    const matchedStyles = createMockCSSMatchedStyles({
+      node: 'div.card',
+      nodeStyles: [style],
+    });
+
+    const output = new CssFormatter(
+      {matchedStyles},
+      {uid: '1_1', properties: ['border', 'word-wrap']},
+    ).toString();
+    assert.ok(output.includes('border-top: 1px solid red;'));
+    assert.ok(output.includes('overflow-wrap: break-word;'));
+    assert.ok(!output.includes('color:'));
   });
 });

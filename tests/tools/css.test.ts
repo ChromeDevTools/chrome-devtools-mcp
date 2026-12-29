@@ -48,6 +48,7 @@ describe('get_css_styles', () => {
       pageSize: 10,
       pageIdx: 0,
       computedProperties: undefined,
+      properties: undefined,
       includeUserAgentStyles: undefined,
       includeUnusedCustomProperties: undefined,
     });
@@ -84,12 +85,13 @@ describe('get_css_styles', () => {
       pageSize: 10,
       pageIdx: 2,
       computedProperties: ['position', 'z-index'],
+      properties: undefined,
       includeUserAgentStyles: undefined,
       includeUnusedCustomProperties: undefined,
     });
   });
 
-  it('forwards includeUserAgentStyles and includeUnusedCustomProperties', async () => {
+  it('forwards properties, includeUserAgentStyles, and includeUnusedCustomProperties', async () => {
     const {page, context, response, args} = createHandlerMocks();
     const mockStyles = sinon.createStubInstance(
       DevTools.CSSMatchedStyles.CSSMatchedStyles,
@@ -106,6 +108,7 @@ describe('get_css_styles', () => {
           uid: 'element-1',
           pageSize: 10,
           pageIdx: 0,
+          properties: ['color', '--theme'],
           includeUserAgentStyles: true,
           includeUnusedCustomProperties: true,
         },
@@ -120,8 +123,16 @@ describe('get_css_styles', () => {
       pageSize: 10,
       pageIdx: 0,
       computedProperties: undefined,
+      properties: ['color', '--theme'],
       includeUserAgentStyles: true,
       includeUnusedCustomProperties: true,
     });
+  });
+
+  it('rejects empty properties arrays and blank entries', () => {
+    const {args} = createHandlerMocks();
+    const schema = getCssStyles(args).schema.properties;
+    assert.strictEqual(schema.safeParse([]).success, false);
+    assert.strictEqual(schema.safeParse(['   ']).success, false);
   });
 });
