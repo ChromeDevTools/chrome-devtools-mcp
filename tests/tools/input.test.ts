@@ -701,10 +701,14 @@ describe('input', () => {
         context,
       );
 
-      sinon.assert.calledOnceWithExactly(page.pptrPage.waitForNetworkIdle, {
-        idleTime: 500,
-        timeout: 15_000,
-      });
+      sinon.assert.calledOnceWithMatch(
+        page.pptrPage.waitForNetworkIdle,
+        sinon.match({
+          idleTime: 500,
+          timeout: 15_000,
+          signal: sinon.match.instanceOf(AbortSignal),
+        }),
+      );
       sinon.assert.calledOnceWithExactly(
         response.appendResponseLine,
         'Successfully clicked on the element',
@@ -2563,6 +2567,13 @@ describe('input', () => {
         context,
       );
 
+      sinon.assert.calledOnceWithMatch(
+        page.pptrPage.waitForFileChooser,
+        sinon.match({
+          timeout: 3000,
+          signal: sinon.match.instanceOf(AbortSignal),
+        }),
+      );
       sinon.assert.calledOnceWithExactly(
         response.appendResponseLine,
         'The element was clicked to upload a file and it opened a dialog.',

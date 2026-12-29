@@ -209,6 +209,7 @@ export const click: PageToolFactory = definePageTool(() => ({
                 request.page.pptrPage.waitForNetworkIdle({
                   idleTime: 500,
                   timeout: request.page.pptrPage.getDefaultNavigationTimeout(),
+                  signal,
                 }),
                 signal,
               );
@@ -747,7 +748,10 @@ export const uploadFile: PageToolFactory = definePageTool(() => ({
             try {
               [fileChooser] = await Promise.all([
                 raceWithSignal(
-                  request.page.pptrPage.waitForFileChooser({timeout: 3000}),
+                  request.page.pptrPage.waitForFileChooser({
+                    timeout: 3000,
+                    signal,
+                  }),
                   signal,
                 ),
                 handle.asLocator().click({signal}),
