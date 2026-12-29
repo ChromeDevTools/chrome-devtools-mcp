@@ -43,7 +43,9 @@
     "!**/*-tsconfig*.json",
     "!**/*.meta.json",
     "!**/*.stamp",
-    "!**/*.d"
+    "!**/*.d",
+    "!**/*.test.js",
+    "!**/*.test.js.snapshot"
   ],
   "repository": "ChromeDevTools/chrome-devtools-mcp",
   "author": "Google LLC",

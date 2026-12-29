@@ -53,6 +53,8 @@ function verifyPackageContents() {
       '.meta.json',
       '.stamp',
       '.d',
+      '.test.js',
+      '.snapshot',
     ];
     for (const file of files) {
       if (forbiddenSuffixes.some(suffix => file.endsWith(suffix))) {
