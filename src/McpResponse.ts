@@ -1850,7 +1850,11 @@ Call ${handleDialog(this.#config.resolved).name} to handle it before continuing.
         response.push('No third-party developer tools available.');
       } else {
         for (const toolGroup of thirdPartyDeveloperTools) {
-          response.push(`${toolGroup.name}: ${toolGroup.description}`);
+          response.push(
+            toolGroup.description
+              ? `${toolGroup.name}: ${toolGroup.description}`
+              : toolGroup.name,
+          );
           response.push('Available tools:');
           const toolDefinitionsMessage = toolGroup.tools
             .map(tool => {

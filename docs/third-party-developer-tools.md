@@ -34,7 +34,7 @@ export interface ToolDefinition {
 
 export interface ToolGroup {
   name: string;
-  description: string;
+  description?: string;
   tools: ToolDefinition[];
 }
 ```

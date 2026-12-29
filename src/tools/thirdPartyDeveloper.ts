@@ -20,7 +20,7 @@ export interface ToolDefinition {
 
 export interface ToolGroup<T extends ToolDefinition> {
   name: string;
-  description: string;
+  description?: string;
   tools: T[];
 }
 
