@@ -98,6 +98,7 @@ group("tests") {
   public_deps = [
     ":helpers",
     ":root_tests",
+    "../src:unittests",
     "collectors",
     "config",
     "daemon",

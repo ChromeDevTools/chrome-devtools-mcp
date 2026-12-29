@@ -109,3 +109,8 @@ group("all") {
     "utils:disclaimers",
   ]
 }
+
+group("unittests") {
+  testonly = true
+  public_deps = [ "formatters:unittests" ]
+}

@@ -16,7 +16,6 @@ for_agents_test_module("formatters") {
     "MemoryMetricsFormatter.test.ts",
     "NetworkFormatter.test.ts",
     "RemoteObjectFormatter.test.ts",
-    "WebAuthnFormatter.test.ts",
     "snapshotFormatter.test.ts",
   ]
 

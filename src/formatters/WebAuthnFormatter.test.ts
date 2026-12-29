@@ -5,7 +5,7 @@
 import assert from 'node:assert';
 import {describe, it} from 'node:test';
 
-import {WebAuthnFormatter} from '../../src/formatters/WebAuthnFormatter.js';
+import {WebAuthnFormatter} from './WebAuthnFormatter.js';
 
 describe('WebAuthnFormatter', () => {
   function formatterTest(label: string, setup: () => WebAuthnFormatter) {

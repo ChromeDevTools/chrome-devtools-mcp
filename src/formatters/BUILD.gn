@@ -43,3 +43,11 @@ for_agents_module("formatters") {
     "../utils",
   ]
 }
+
+for_agents_test_module("unittests") {
+  sources = [ "WebAuthnFormatter.test.ts" ]
+
+  data = [ "WebAuthnFormatter.test.js.snapshot" ]
+
+  ts_deps = [ ":formatters" ]
+}
