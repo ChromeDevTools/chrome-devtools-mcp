@@ -152,6 +152,314 @@ describe('snapshotFormatter', () => {
     );
   });
 
+  it('drops LineBreak nodes, empty string attributes, and shortens same-origin URLs in default mode', () => {
+    const root: TextSnapshotNode = {
+      ...createNode('1_0', 'RootWebArea', 'Home', [
+        createNode('1_1', 'LineBreak', '\n'),
+        {
+          ...createNode('1_2', 'link', 'Books'),
+          url: 'http://localhost:3000/books/1',
+          valuetext: '',
+        },
+        {
+          ...createNode('1_3', 'link', 'External'),
+          url: 'https://other.example/page',
+        },
+      ]),
+      url: 'http://localhost:3000/',
+    };
+
+    const formatter = new SnapshotFormatter(
+      new TextSnapshot({
+        root,
+        idToNode: new Map(),
+        snapshotId: '1',
+        hasSelectedElement: false,
+        verbose: false,
+      }),
+    );
+    assert.strictEqual(
+      formatter.toString(),
+      `uid=1_0 RootWebArea "Home" url="http://localhost:3000/"
+  uid=1_2 link "Books" url="/books/1"
+  uid=1_3 link "External" url="https://other.example/page"
+`,
+    );
+    assert.deepStrictEqual(formatter.toJSON(), {
+      id: '1_0',
+      role: 'RootWebArea',
+      name: 'Home',
+      url: 'http://localhost:3000/',
+      children: [
+        {id: '1_2', role: 'link', name: 'Books', url: '/books/1'},
+        {
+          id: '1_3',
+          role: 'link',
+          name: 'External',
+          url: 'https://other.example/page',
+        },
+      ],
+    });
+  });
+
+  it('keeps LineBreak nodes, empty string attributes, and full URLs in verbose mode', () => {
+    const root: TextSnapshotNode = {
+      ...createNode('1_0', 'RootWebArea', 'Home', [
+        createNode('1_1', 'LineBreak', '\n'),
+        {
+          ...createNode('1_2', 'link', 'Books'),
+          url: 'http://localhost:3000/books/1',
+          valuetext: '',
+        },
+      ]),
+      url: 'http://localhost:3000/',
+    };
+
+    const formatter = new SnapshotFormatter(
+      new TextSnapshot({
+        root,
+        idToNode: new Map(),
+        snapshotId: '1',
+        hasSelectedElement: false,
+        verbose: true,
+      }),
+    );
+    assert.strictEqual(
+      formatter.toString(),
+      `uid=1_0 RootWebArea "Home" url="http://localhost:3000/"
+  uid=1_1 LineBreak "\n"
+  uid=1_2 link "Books" url="http://localhost:3000/books/1" valuetext=""
+`,
+    );
+    assert.deepStrictEqual(formatter.toJSON(), {
+      id: '1_0',
+      role: 'RootWebArea',
+      name: 'Home',
+      url: 'http://localhost:3000/',
+      children: [
+        {id: '1_1', role: 'LineBreak', name: '\n'},
+        {
+          id: '1_2',
+          role: 'link',
+          name: 'Books',
+          url: 'http://localhost:3000/books/1',
+          valuetext: '',
+        },
+      ],
+    });
+  });
+
+  it('keeps a LineBreak node when it is the selected element', () => {
+    const root: TextSnapshotNode = createNode('1_0', 'paragraph', 'a b', [
+      createNode('1_1', 'StaticText', 'a'),
+      createNode('1_2', 'LineBreak', '\n'),
+      createNode('1_3', 'StaticText', 'b'),
+    ]);
+
+    const formatter = new SnapshotFormatter(
+      new TextSnapshot({
+        root,
+        idToNode: new Map(),
+        snapshotId: '1',
+        hasSelectedElement: true,
+        selectedElementUid: '1_2',
+        verbose: false,
+      }),
+    );
+    assert.strictEqual(
+      formatter.toString(),
+      `uid=1_0 paragraph "a b"
+  uid=1_1 "a"
+  uid=1_2 LineBreak "\n" [selected in the DevTools Elements panel]
+  uid=1_3 "b"
+`,
+    );
+    assert.deepStrictEqual(formatter.toJSON(), {
+      id: '1_0',
+      role: 'paragraph',
+      name: 'a b',
+      children: [
+        {id: '1_1', role: 'StaticText', name: 'a'},
+        {id: '1_2', role: 'LineBreak', name: '\n'},
+        {id: '1_3', role: 'StaticText', name: 'b'},
+      ],
+    });
+  });
+
+  it('skips redundant StaticText children separated by LineBreak', () => {
+    const root: TextSnapshotNode = createNode(
+      '1_0',
+      'link',
+      'First line Second line',
+      [
+        createNode('1_1', 'StaticText', 'First line'),
+        createNode('1_2', 'LineBreak', '\n'),
+        createNode('1_3', 'StaticText', 'Second line'),
+      ],
+    );
+
+    const formatter = new SnapshotFormatter(
+      new TextSnapshot({
+        root,
+        idToNode: new Map(),
+        snapshotId: '1',
+        hasSelectedElement: false,
+        verbose: false,
+      }),
+    );
+    assert.strictEqual(
+      formatter.toString(),
+      `uid=1_0 link "First line Second line"\n`,
+    );
+  });
+
+  it('scopes URL shortening to each RootWebArea origin', () => {
+    const root: TextSnapshotNode = {
+      ...createNode('1_0', 'RootWebArea', 'Main', [
+        {
+          ...createNode('1_1', 'link', 'Main Link'),
+          url: 'https://a.example/home',
+        },
+        {
+          ...createNode('1_2', 'RootWebArea', 'Embedded', [
+            {
+              ...createNode('1_3', 'link', 'Top Origin'),
+              url: 'https://a.example/home',
+            },
+            {
+              ...createNode('1_4', 'link', 'Iframe Same Origin'),
+              url: 'https://b.example/details',
+            },
+          ]),
+          url: 'https://b.example/embed',
+        },
+      ]),
+      url: 'https://a.example/',
+    };
+
+    const formatter = new SnapshotFormatter(
+      new TextSnapshot({
+        root,
+        idToNode: new Map(),
+        snapshotId: '1',
+        hasSelectedElement: false,
+        verbose: false,
+      }),
+    );
+    assert.strictEqual(
+      formatter.toString(),
+      `uid=1_0 RootWebArea "Main" url="https://a.example/"
+  uid=1_1 link "Main Link" url="/home"
+  uid=1_2 RootWebArea "Embedded" url="https://b.example/embed"
+    uid=1_3 link "Top Origin" url="https://a.example/home"
+    uid=1_4 link "Iframe Same Origin" url="/details"
+`,
+    );
+    assert.deepStrictEqual(formatter.toJSON(), {
+      id: '1_0',
+      role: 'RootWebArea',
+      name: 'Main',
+      url: 'https://a.example/',
+      children: [
+        {id: '1_1', role: 'link', name: 'Main Link', url: '/home'},
+        {
+          id: '1_2',
+          role: 'RootWebArea',
+          name: 'Embedded',
+          url: 'https://b.example/embed',
+          children: [
+            {
+              id: '1_3',
+              role: 'link',
+              name: 'Top Origin',
+              url: 'https://a.example/home',
+            },
+            {
+              id: '1_4',
+              role: 'link',
+              name: 'Iframe Same Origin',
+              url: '/details',
+            },
+          ],
+        },
+      ],
+    });
+  });
+
+  it('does not shorten URLs when root is not a RootWebArea', () => {
+    const root: TextSnapshotNode = createNode('1_0', 'navigation', 'Nav', [
+      {
+        ...createNode('1_1', 'link', 'Home'),
+        url: 'https://a.example/home',
+      },
+    ]);
+
+    const formatter = new SnapshotFormatter(
+      new TextSnapshot({
+        root,
+        idToNode: new Map(),
+        snapshotId: '1',
+        hasSelectedElement: false,
+        verbose: false,
+      }),
+    );
+    assert.strictEqual(
+      formatter.toString(),
+      `uid=1_0 navigation "Nav"
+  uid=1_1 link "Home" url="https://a.example/home"
+`,
+    );
+  });
+
+  it('keeps a LineBreak root node, omits empty url, and preserves double-slash URLs', () => {
+    const lineBreakRoot = createNode('1_0', 'LineBreak', '\n');
+    const lineBreakFormatter = new SnapshotFormatter(
+      new TextSnapshot({
+        root: lineBreakRoot,
+        idToNode: new Map(),
+        snapshotId: '1',
+        hasSelectedElement: false,
+        verbose: false,
+      }),
+    );
+    assert.strictEqual(
+      lineBreakFormatter.toString(),
+      'uid=1_0 LineBreak "\n"\n',
+    );
+    assert.deepStrictEqual(lineBreakFormatter.toJSON(), {
+      id: '1_0',
+      role: 'LineBreak',
+      name: '\n',
+    });
+
+    const urlRoot: TextSnapshotNode = {
+      ...createNode('1_0', 'RootWebArea', 'Main', [
+        {...createNode('1_1', 'link', 'Empty'), url: ''},
+        {
+          ...createNode('1_2', 'link', 'Double Slash'),
+          url: 'https://a.example//other.example/path',
+        },
+      ]),
+      url: 'https://a.example/',
+    };
+    const urlFormatter = new SnapshotFormatter(
+      new TextSnapshot({
+        root: urlRoot,
+        idToNode: new Map(),
+        snapshotId: '1',
+        hasSelectedElement: false,
+        verbose: false,
+      }),
+    );
+    assert.strictEqual(
+      urlFormatter.toString(),
+      `uid=1_0 RootWebArea "Main" url="https://a.example/"
+  uid=1_1 link "Empty"
+  uid=1_2 link "Double Slash" url="https://a.example//other.example/path"
+`,
+    );
+  });
+
   it('omits redundant option attributes in text output', () => {
     const node = createNode('1_1', 'combobox', 'Language', [
       {...createNode('1_2', 'option', 'English'), value: 'English'},
