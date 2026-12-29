@@ -31,7 +31,7 @@ exports[`THIRD_PARTY_NOTICES > generates per-bundle notices matching snapshot 1`
     },
     {
       "name": "intl-messageformat",
-      "license": "BSD-3-Clause"
+      "license": "BSD-3-Clause, 0BSD"
     },
     {
       "name": "legacy-javascript",
@@ -139,7 +139,7 @@ exports[`THIRD_PARTY_NOTICES > generates per-bundle notices matching snapshot 1`
     },
     {
       "name": "intl-messageformat",
-      "license": "BSD-3-Clause"
+      "license": "BSD-3-Clause, 0BSD"
     }
   ],
   "devtools-heap-snapshot-worker.js": [
@@ -153,7 +153,7 @@ exports[`THIRD_PARTY_NOTICES > generates per-bundle notices matching snapshot 1`
     },
     {
       "name": "intl-messageformat",
-      "license": "BSD-3-Clause"
+      "license": "BSD-3-Clause, 0BSD"
     }
   ],
   "index.js": [
@@ -2089,7 +2089,7 @@ License: Apache-2.0
 Name: intl-messageformat
 URL: https://github.com/formatjs/formatjs
 Version: <VERSION>
-License: BSD-3-Clause
+License: BSD-3-Clause, 0BSD
 
 Copyright (c) 2019, Oath Inc.
 
@@ -2124,6 +2124,21 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+## tslib
+
+Copyright (c) Microsoft Corporation.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY
+AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
+LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
+OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+PERFORMANCE OF THIS SOFTWARE.
 
 
 -------------------- DEPENDENCY DIVIDER --------------------
