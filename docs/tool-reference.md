@@ -97,6 +97,7 @@
 - **button** (enum: "left", "right", "middle") _(optional)_: The mouse button to press. Default is "left".
 - **dblClick** (boolean) _(optional)_: Set to true for double clicks. Default is false.
 - **includeSnapshot** (boolean) _(optional)_: Whether to include a snapshot in the response. Default is false.
+- **waitForNetworkIdle** (boolean) _(optional)_: If true, wait briefly for network activity triggered by the [`click`](#click) to settle before returning. Default is false.
 
 ---
 
@@ -121,8 +122,9 @@
 
 - **pageId** (number) **(required)**: Targets a specific page by ID.
 - **uid** (string) **(required)**: The uid of an element on the page from the page content snapshot
-- **value** (string) **(required)**: The value to [`fill`](#fill) in. "true" or "false" for checkboxes and toggles, "true" for radio buttons.
+- **value** (string) **(required)**: Value to [`fill`](#fill) in. Use visible option text for &lt;select&gt;, "HH:MM" (24-hour) for time inputs, "true"/"false" for checkboxes/toggles, and "true" for radio buttons.
 - **includeSnapshot** (boolean) _(optional)_: Whether to include a snapshot in the response. Default is false.
+- **submit** (boolean) _(optional)_: If true, press Enter after filling the element to submit the form or search. Default is false.
 
 ---
 
@@ -431,7 +433,7 @@
 - **pageId** (number) _(optional)_: Targets a specific page by ID. Required when not evaluating in a service worker.
 - **serviceWorkerId** (string) _(optional)_: The optional service worker id to evaluate the script in. If provided, 'pageId' should be omitted. Note: 'args' (element UIDs) cannot be used when evaluating in a service worker.
 - **sourcePath** (string) _(optional)_: The absolute or relative path to a JavaScript file on the MCP server's local filesystem. Provide either this or function, but not both.
-- **waitForStableDom** (boolean) _(optional)_: Whether to wait for the DOM to settle. Pass false if the script only reads data. Defaults to true.
+- **waitForStableDom** (boolean) _(optional)_: Wait for DOM stability after execution. Pass false for read-only scripts to avoid unnecessary latency. Defaults to true.
 
 ---
 

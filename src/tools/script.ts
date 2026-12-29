@@ -92,7 +92,7 @@ Example with arguments: \`(el) => el.innerText\`
           .boolean()
           .optional()
           .describe(
-            'Whether to wait for the DOM to settle. Pass false if the script only reads data. Defaults to true.',
+            'Wait for DOM stability after execution. Pass false for read-only scripts to avoid unnecessary latency. Defaults to true.',
           ),
         ...(cliArgs.categoryExtensions
           ? {

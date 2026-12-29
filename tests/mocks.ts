@@ -50,6 +50,7 @@ import {
   CdpFrame,
   CdpHTTPRequest,
   CdpJSHandle,
+  CdpKeyboard,
   CdpMouse,
   CdpPage,
   CDPSession,
@@ -87,6 +88,7 @@ export type MockPuppeteerPage = sinon.SinonStubbedInstance<Page> & {
   webmcp: sinon.SinonStubbedInstance<WebMCP>;
   tracing: sinon.SinonStubbedInstance<Tracing>;
   mouse: sinon.SinonStubbedInstance<Mouse>;
+  keyboard: sinon.SinonStubbedInstance<CdpKeyboard>;
   accessibility: sinon.SinonStubbedInstance<Accessibility>;
   mainFrameId: string;
   cdpSession: {
@@ -337,6 +339,13 @@ export function createMockPuppeteerPage(): MockPuppeteerPage {
     configurable: true,
   });
 
+  const keyboard = sinon.createStubInstance(CdpKeyboard);
+  Object.defineProperty(page, 'keyboard', {
+    value: keyboard,
+    writable: true,
+    configurable: true,
+  });
+
   const accessibility = sinon.createStubInstance(Accessibility);
   Object.defineProperty(page, 'accessibility', {
     value: accessibility,
@@ -352,6 +361,7 @@ export function createMockPuppeteerPage(): MockPuppeteerPage {
     webmcp,
     tracing,
     mouse,
+    keyboard,
     accessibility,
     mainFrameId,
     cdpSession,
@@ -520,6 +530,7 @@ export function createMockElementHandle(): {
   const handle =
     sinon.createStubInstance<ElementHandle<Element>>(ElementHandle);
   handle.backendNodeId = sinon.stub();
+  handle.uploadFile = sinon.stub();
   handle.remoteObject.returns({type: 'object', objectId: '<mock-object-id>'});
   handle.dispose.resolves();
   const locator = sinon.createStubInstance<Locator<Element>>(Locator);

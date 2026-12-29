@@ -8,7 +8,7 @@ import sinon from 'sinon';
 
 import {McpResponse} from '../../src/McpResponse.js';
 import {TextSnapshot} from '../../src/TextSnapshot.js';
-import {TimeoutError} from '../../src/third_party/browser.js';
+import {Target, TimeoutError} from '../../src/third_party/browser.js';
 import {zod} from '../../src/third_party/index.js';
 import {
   click,
@@ -680,6 +680,118 @@ describe('input', () => {
         'The element was right clicked and it opened a dialog.',
       );
       sinon.assert.notCalled(response.includeSnapshot);
+    });
+
+    it('waits for network idle with the scaled navigation timeout when waitForNetworkIdle is true', async () => {
+      const {page, context, response, args} = createHandlerMocks();
+      const {handle} = createMockElementHandle();
+      page.getElementByUid.resolves(handle);
+      page.pptrPage.getDefaultNavigationTimeout.returns(15_000);
+      page.pptrPage.waitForNetworkIdle.resolves();
+
+      await click(args).handler(
+        {
+          params: {
+            uid: '1_1',
+            waitForNetworkIdle: true,
+          },
+          page,
+        },
+        response,
+        context,
+      );
+
+      sinon.assert.calledOnceWithExactly(page.pptrPage.waitForNetworkIdle, {
+        idleTime: 500,
+        timeout: 15_000,
+      });
+      sinon.assert.calledOnceWithExactly(
+        response.appendResponseLine,
+        'Successfully clicked on the element',
+      );
+    });
+
+    it('does not call waitForNetworkIdle when omitted', async () => {
+      const {page, context, response, args} = createHandlerMocks();
+      const {handle} = createMockElementHandle();
+      page.getElementByUid.resolves(handle);
+
+      await click(args).handler(
+        {params: {uid: '1_1'}, page},
+        response,
+        context,
+      );
+
+      sinon.assert.notCalled(page.pptrPage.waitForNetworkIdle);
+      sinon.assert.calledOnceWithExactly(
+        response.appendResponseLine,
+        'Successfully clicked on the element',
+      );
+    });
+
+    it('ignores TimeoutError from waitForNetworkIdle and succeeds', async () => {
+      const {page, context, response, args} = createHandlerMocks();
+      const {handle} = createMockElementHandle();
+      page.getElementByUid.resolves(handle);
+      page.pptrPage.getDefaultNavigationTimeout.returns(5000);
+      page.pptrPage.waitForNetworkIdle.rejects(
+        new TimeoutError('Timed out waiting for network idle'),
+      );
+
+      await click(args).handler(
+        {params: {uid: '1_1', waitForNetworkIdle: true}, page},
+        response,
+        context,
+      );
+
+      sinon.assert.calledOnceWithExactly(
+        response.appendResponseLine,
+        'Successfully clicked on the element',
+      );
+    });
+
+    it('rethrows non-timeout errors from waitForNetworkIdle', async () => {
+      const {page, context, response, args} = createHandlerMocks();
+      const {handle} = createMockElementHandle();
+      page.getElementByUid.resolves(handle);
+      page.pptrPage.getDefaultNavigationTimeout.returns(5000);
+      page.pptrPage.waitForNetworkIdle.rejects(new Error('Target closed'));
+
+      await assert.rejects(
+        click(args).handler(
+          {params: {uid: '1_1', waitForNetworkIdle: true}, page},
+          response,
+          context,
+        ),
+        /Target closed/,
+      );
+      sinon.assert.notCalled(response.appendResponseLine);
+    });
+
+    it('aborts waitForNetworkIdle when a dialog opens', async () => {
+      const {page, context, response, args} = createHandlerMocks();
+      const {handle} = createMockElementHandle();
+      page.getElementByUid.resolves(handle);
+      page.pptrPage.getDefaultNavigationTimeout.returns(5000);
+      page.pptrPage.waitForNetworkIdle.returns(new Promise(() => {}));
+      page.waitForEventsAfterAction.callsFake(async fn => {
+        const controller = new AbortController();
+        page.getDialog.returns(createMockDialog({message: 'Alert!'}));
+        controller.abort(new Error('Action interrupted by a dialog'));
+        await fn(controller.signal);
+        return {};
+      });
+
+      await click(args).handler(
+        {params: {uid: '1_1', waitForNetworkIdle: true}, page},
+        response,
+        context,
+      );
+
+      sinon.assert.calledOnceWithExactly(
+        response.appendResponseLine,
+        'The element was clicked and it opened a dialog.',
+      );
     });
   });
 
@@ -1572,6 +1684,124 @@ describe('input', () => {
       );
       sinon.assert.notCalled(response.includeSnapshot);
     });
+
+    it('submits with Enter and merges wait results when submit is true', async () => {
+      const {page, context, response, args} = createHandlerMocks();
+      const {handle} = createMockElementHandle();
+      const target1 = sinon.createStubInstance(Target);
+      const target2 = sinon.createStubInstance(Target);
+      page.getElementByUid.resolves(handle);
+      page.pptrPage.getDefaultTimeout.returns(5000);
+      page.pptrPage.keyboard.press.resolves();
+      page.waitForEventsAfterAction.onFirstCall().callsFake(async fn => {
+        await fn(new AbortController().signal);
+        return {
+          navigatedToUrl: 'https://example.com/step1',
+          sameDocument: false,
+          openedPages: new Set([target1]),
+          dialogHandled: false,
+        };
+      });
+      page.waitForEventsAfterAction.onSecondCall().callsFake(async fn => {
+        await fn(new AbortController().signal);
+        return {
+          navigatedToUrl: 'https://example.com/results#done',
+          sameDocument: true,
+          openedPages: new Set([target2]),
+          dialogHandled: true,
+        };
+      });
+
+      await fill(args).handler(
+        {
+          params: {
+            uid: '1_1',
+            value: 'query',
+            submit: true,
+            includeSnapshot: true,
+          },
+          page,
+        },
+        response,
+        context,
+      );
+
+      sinon.assert.calledOnceWithExactly(page.pptrPage.keyboard.press, 'Enter');
+      sinon.assert.calledOnceWithExactly(
+        response.appendResponseLine,
+        'Successfully filled out and submitted the element',
+      );
+      sinon.assert.calledOnceWithExactly(response.attachWaitForResult, {
+        navigatedToUrl: 'https://example.com/results#done',
+        sameDocument: false,
+        openedPages: new Set([target1, target2]),
+        dialogHandled: true,
+      });
+      sinon.assert.calledOnceWithExactly(response.includeSnapshot);
+    });
+
+    it('skips Enter when filling opens a dialog before submit', async () => {
+      const {page, context, response, args} = createHandlerMocks();
+      const {handle} = createMockElementHandle();
+      page.getElementByUid.resolves(handle);
+      page.pptrPage.getDefaultTimeout.returns(5000);
+      page.getDialog.returns(createMockDialog({message: 'Check?'}));
+
+      await fill(args).handler(
+        {
+          params: {
+            uid: '1_1',
+            value: 'query',
+            submit: true,
+            includeSnapshot: true,
+          },
+          page,
+        },
+        response,
+        context,
+      );
+
+      sinon.assert.notCalled(page.pptrPage.keyboard.press);
+      sinon.assert.calledOnceWithExactly(
+        response.appendResponseLine,
+        'The element was filled out and it opened a dialog.',
+      );
+      sinon.assert.calledOnce(response.attachWaitForResult);
+      sinon.assert.notCalled(response.includeSnapshot);
+    });
+
+    it('reports dialog when submitting with Enter opens a dialog', async () => {
+      const {page, context, response, args} = createHandlerMocks();
+      const {handle} = createMockElementHandle();
+      page.getElementByUid.resolves(handle);
+      page.pptrPage.getDefaultTimeout.returns(5000);
+      page.getDialog.onFirstCall().returns(undefined);
+      page.getDialog.returns(createMockDialog({message: 'Confirm submit?'}));
+      page.waitForEventsAfterAction
+        .onSecondCall()
+        .rejects(new Error('Action interrupted by a dialog'));
+
+      await fill(args).handler(
+        {
+          params: {
+            uid: '1_1',
+            value: 'query',
+            submit: true,
+            includeSnapshot: true,
+          },
+          page,
+        },
+        response,
+        context,
+      );
+
+      sinon.assert.calledOnceWithExactly(
+        response.appendResponseLine,
+        'The element was filled out and submitting opened a dialog.',
+      );
+      sinon.assert.calledOnce(response.attachWaitForResult);
+      sinon.assert.notCalled(response.includeSnapshot);
+    });
   });
 
   describe('drags', () => {
@@ -2268,6 +2498,105 @@ describe('input', () => {
         );
         sinon.assert.notCalled(waitForFileChooser);
       });
+    });
+
+    it('attaches wait result after uploading a file', async () => {
+      const {page, context, response, args} = createHandlerMocks();
+      const {handle} = createMockElementHandle();
+      handle.uploadFile.resolves();
+      page.getElementByUid.resolves(handle);
+      const waitResult = {
+        navigatedToUrl: 'https://example.com/done',
+        sameDocument: false,
+      };
+      page.waitForEventsAfterAction.callsFake(async fn => {
+        await fn(new AbortController().signal);
+        return waitResult;
+      });
+
+      await uploadFile(args).handler(
+        {
+          params: {
+            uid: '1_1',
+            filePaths: ['/tmp/a.txt'],
+            includeSnapshot: true,
+          },
+          page,
+        },
+        response,
+        context,
+      );
+
+      sinon.assert.calledOnceWithExactly(handle.uploadFile, '/tmp/a.txt');
+      sinon.assert.calledOnceWithExactly(
+        response.attachWaitForResult,
+        waitResult,
+      );
+      sinon.assert.calledOnceWithExactly(response.includeSnapshot);
+      sinon.assert.calledOnceWithExactly(
+        response.appendResponseLine,
+        'File uploaded from /tmp/a.txt.',
+      );
+    });
+
+    it('reports a click-triggered dialog when proxy click opens a dialog', async () => {
+      const {page, context, response, args} = createHandlerMocks();
+      const {handle, locator} = createMockElementHandle();
+      handle.uploadFile.rejects(new Error('Not a file input'));
+      page.pptrPage.waitForFileChooser.returns(new Promise(() => {}));
+      locator.click.callsFake(async () => {
+        page.getDialog.returns(createMockDialog({message: 'Allow?'}));
+        throw new Error('Action interrupted by a dialog');
+      });
+      page.getElementByUid.resolves(handle);
+
+      await uploadFile(args).handler(
+        {
+          params: {
+            uid: '1_1',
+            filePaths: ['/tmp/a.txt'],
+            includeSnapshot: true,
+          },
+          page,
+        },
+        response,
+        context,
+      );
+
+      sinon.assert.calledOnceWithExactly(
+        response.appendResponseLine,
+        'The element was clicked to upload a file and it opened a dialog.',
+      );
+      sinon.assert.notCalled(response.includeSnapshot);
+    });
+
+    it('reports an upload-triggered dialog when direct upload opens a dialog', async () => {
+      const {page, context, response, args} = createHandlerMocks();
+      const {handle} = createMockElementHandle();
+      handle.uploadFile.callsFake(async () => {
+        page.getDialog.returns(createMockDialog({message: 'Uploaded!'}));
+        throw new Error('Action interrupted by a dialog');
+      });
+      page.getElementByUid.resolves(handle);
+
+      await uploadFile(args).handler(
+        {
+          params: {
+            uid: '1_1',
+            filePaths: ['/tmp/a.txt'],
+            includeSnapshot: true,
+          },
+          page,
+        },
+        response,
+        context,
+      );
+
+      sinon.assert.calledOnceWithExactly(
+        response.appendResponseLine,
+        'File uploaded from /tmp/a.txt and it opened a dialog.',
+      );
+      sinon.assert.notCalled(response.includeSnapshot);
     });
   });
 

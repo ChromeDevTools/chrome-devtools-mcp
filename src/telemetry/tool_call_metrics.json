@@ -17,6 +17,10 @@
       {
         "name": "button",
         "argType": "string"
+      },
+      {
+        "name": "wait_for_network_idle",
+        "argType": "boolean"
       }
     ]
   },
@@ -202,6 +206,10 @@
       {
         "name": "page_id",
         "argType": "number"
+      },
+      {
+        "name": "submit",
+        "argType": "boolean"
       }
     ]
   },

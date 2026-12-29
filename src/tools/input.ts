@@ -169,6 +169,12 @@ export const click: PageToolFactory = definePageTool(() => ({
       ),
     dblClick: dblClickSchema,
     button: buttonSchema,
+    waitForNetworkIdle: zod
+      .boolean()
+      .optional()
+      .describe(
+        'If true, wait briefly for network activity triggered by the click to settle before returning. Default is false.',
+      ),
     includeSnapshot: includeSnapshotSchema,
   },
   blockedByDialog: true,
@@ -188,17 +194,35 @@ export const click: PageToolFactory = definePageTool(() => ({
       const result = await request.page.waitForEventsAfterAction(
         async signal => {
           if (
-            shouldSelectNativeOption &&
-            (await selectNativeSelectOption(handle, signal))
+            !shouldSelectNativeOption ||
+            !(await selectNativeSelectOption(handle, signal))
           ) {
-            return;
+            await handle.asLocator().click({
+              button,
+              count: request.params.dblClick ? 2 : 1,
+              signal,
+            });
           }
-
-          await handle.asLocator().click({
-            button,
-            count: request.params.dblClick ? 2 : 1,
-            signal,
-          });
+          if (request.params.waitForNetworkIdle) {
+            try {
+              await raceWithSignal(
+                request.page.pptrPage.waitForNetworkIdle({
+                  idleTime: 500,
+                  timeout: request.page.pptrPage.getDefaultNavigationTimeout(),
+                }),
+                signal,
+              );
+            } catch (error) {
+              if (signal.aborted) {
+                throw error;
+              }
+              const {TimeoutError} = await loadBrowser();
+              if (!(error instanceof TimeoutError)) {
+                throw error;
+              }
+              // Best-effort wait; proceed if long-polling keeps connections open.
+            }
+          }
         },
       );
       response.appendResponseLine(
@@ -440,7 +464,13 @@ export const fill: PageToolFactory = definePageTool(() => ({
     value: zod
       .string()
       .describe(
-        'The value to fill in. "true" or "false" for checkboxes and toggles, "true" for radio buttons.',
+        'Value to fill in. Use visible option text for <select>, "HH:MM" (24-hour) for time inputs, "true"/"false" for checkboxes/toggles, and "true" for radio buttons.',
+      ),
+    submit: zod
+      .boolean()
+      .optional()
+      .describe(
+        'If true, press Enter after filling the element to submit the form or search. Default is false.',
       ),
     includeSnapshot: includeSnapshotSchema,
   },
@@ -458,8 +488,61 @@ export const fill: PageToolFactory = definePageTool(() => ({
       );
       return;
     }
-    response.appendResponseLine(`Successfully filled out the element`);
-    response.attachWaitForResult(result);
+    if (request.params.submit) {
+      if (request.page.getDialog()) {
+        response.appendResponseLine(
+          `The element was filled out and it opened a dialog.`,
+        );
+        response.attachWaitForResult(result);
+        return;
+      }
+      const submitResult = await waitForEventsAfterRawInput(
+        request.page,
+        async () => {
+          await request.page.pptrPage.keyboard.press('Enter');
+        },
+      );
+      if (!submitResult) {
+        response.appendResponseLine(
+          `The element was filled out and submitting opened a dialog.`,
+        );
+        response.attachWaitForResult(result);
+        return;
+      }
+      const mergedResult: WaitForEventsResult = {};
+      if (submitResult.navigatedToUrl !== undefined) {
+        mergedResult.navigatedToUrl = submitResult.navigatedToUrl;
+        mergedResult.sameDocument = Boolean(
+          submitResult.sameDocument && result.sameDocument !== false,
+        );
+      } else if (result.navigatedToUrl !== undefined) {
+        mergedResult.navigatedToUrl = result.navigatedToUrl;
+        mergedResult.sameDocument = result.sameDocument;
+      }
+      if (result.openedPages?.size || submitResult.openedPages?.size) {
+        mergedResult.openedPages = new Set([
+          ...(result.openedPages ?? []),
+          ...(submitResult.openedPages ?? []),
+        ]);
+      }
+      if (result.dialogHandled || submitResult.dialogHandled) {
+        mergedResult.dialogHandled = true;
+      }
+      if (request.page.getDialog()) {
+        response.appendResponseLine(
+          `The element was filled out and submitting opened a dialog.`,
+        );
+        response.attachWaitForResult(mergedResult);
+        return;
+      }
+      response.appendResponseLine(
+        `Successfully filled out and submitted the element`,
+      );
+      response.attachWaitForResult(mergedResult);
+    } else {
+      response.appendResponseLine(`Successfully filled out the element`);
+      response.attachWaitForResult(result);
+    }
     if (request.params.includeSnapshot) {
       response.includeSnapshot();
     }
@@ -556,7 +639,7 @@ export const fillForm: PageToolFactory = definePageTool(() => ({
             value: zod
               .string()
               .describe(
-                'Value for the element. "true" or "false" for checkboxes and toggles, "true" for radio buttons.',
+                'Value for the element. Use visible option text for <select>, "HH:MM" (24-hour) for time inputs, "true"/"false" for checkboxes/toggles, and "true" for radio buttons.',
               ),
           })
           .describe('An element to fill out'),
@@ -632,42 +715,80 @@ export const uploadFile: PageToolFactory = definePageTool(() => ({
       uid,
     )) as ElementHandle<HTMLInputElement>;
 
+    let uploadAttempted = false;
     try {
-      await handle.uploadFile(...filePaths);
-    } catch (err) {
-      // Puppeteer rejects multiple files for any element without the
-      // `multiple` property, including chooser-opening proxy elements. Only
-      // rethrow for real file inputs; proxies fall through to the file
-      // chooser, which enforces the limit on the input it opens.
-      if (
-        err instanceof Error &&
-        err.message.includes('Multiple file uploads') &&
-        (await handle.evaluate(
-          el => el instanceof HTMLInputElement && el.type === 'file',
-        ))
-      ) {
-        throw err;
-      }
-      // Some sites use a proxy element to trigger file upload instead of
-      // a type=file element. In this case, we want to default to
-      // Page.waitForFileChooser() and upload the file this way.
-      let fileChooser;
-      try {
-        [fileChooser] = await Promise.all([
-          request.page.pptrPage.waitForFileChooser({timeout: 3000}),
-          handle.asLocator().click(),
-        ]);
-      } catch {
-        throw new Error(
-          `Failed to upload file. The element could not accept the file directly, and clicking it did not trigger a file chooser.`,
+      const result = await request.page.waitForEventsAfterAction(
+        async signal => {
+          try {
+            uploadAttempted = true;
+            await raceWithSignal(handle.uploadFile(...filePaths), signal);
+          } catch (err) {
+            if (signal.aborted || request.page.getDialog()) {
+              throw err;
+            }
+            // Puppeteer rejects multiple files for any element without the
+            // `multiple` property, including chooser-opening proxy elements. Only
+            // rethrow for real file inputs; proxies fall through to the file
+            // chooser, which enforces the limit on the input it opens.
+            if (
+              err instanceof Error &&
+              err.message.includes('Multiple file uploads') &&
+              (await handle.evaluate(
+                el => el instanceof HTMLInputElement && el.type === 'file',
+              ))
+            ) {
+              throw err;
+            }
+            // Some sites use a proxy element to trigger file upload instead of
+            // a type=file element. In this case, we want to default to
+            // Page.waitForFileChooser() and upload the file this way.
+            uploadAttempted = false;
+            let fileChooser;
+            try {
+              [fileChooser] = await Promise.all([
+                raceWithSignal(
+                  request.page.pptrPage.waitForFileChooser({timeout: 3000}),
+                  signal,
+                ),
+                handle.asLocator().click({signal}),
+              ]);
+            } catch (chooserErr) {
+              if (signal.aborted || request.page.getDialog()) {
+                throw chooserErr;
+              }
+              throw new Error(
+                `Failed to upload file. The element could not accept the file directly, and clicking it did not trigger a file chooser.`,
+              );
+            }
+            uploadAttempted = true;
+            await raceWithSignal(fileChooser.accept(filePaths), signal);
+          }
+        },
+      );
+      response.attachWaitForResult(result);
+      if (request.page.getDialog()) {
+        response.appendResponseLine(
+          `File uploaded from ${filePaths.join(', ')} and it opened a dialog.`,
         );
+        return;
       }
-      await fileChooser.accept(filePaths);
+      if (request.params.includeSnapshot) {
+        response.includeSnapshot();
+      }
+      response.appendResponseLine(
+        `File uploaded from ${filePaths.join(', ')}.`,
+      );
+    } catch (error) {
+      if (request.page.getDialog()) {
+        response.appendResponseLine(
+          uploadAttempted
+            ? `File uploaded from ${filePaths.join(', ')} and it opened a dialog.`
+            : `The element was clicked to upload a file and it opened a dialog.`,
+        );
+        return;
+      }
+      throw error;
     }
-    if (request.params.includeSnapshot) {
-      response.includeSnapshot();
-    }
-    response.appendResponseLine(`File uploaded from ${filePaths.join(', ')}.`);
   },
 }));
 
