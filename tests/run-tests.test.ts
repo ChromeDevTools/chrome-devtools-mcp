@@ -26,13 +26,14 @@ import {
 import {createTempDir} from './utils.js';
 
 const SAMPLE_TESTS = [
-  'McpContext.test.js',
-  'cli.test.js',
-  'e2e/telemetry.test.js',
-  'tools/pages.test.js',
-  'tools/slim/tools.test.js',
-  'utils/bytes.test.js',
-  'utils/id.test.js',
+  'src/formatters/WebAuthnFormatter.test.js',
+  'tests/McpContext.test.js',
+  'tests/cli.test.js',
+  'tests/e2e/telemetry.test.js',
+  'tests/tools/pages.test.js',
+  'tests/tools/slim/tools.test.js',
+  'tests/utils/bytes.test.js',
+  'tests/utils/id.test.js',
 ];
 
 const PROJECT_ROOT = path.resolve('/repo');
@@ -184,37 +185,72 @@ describe('run-tests', () => {
 
     it('matches exact paths, directories, and CLI globs', () => {
       assert.strictEqual(
-        matchesTestPattern('utils/bytes.test.js', 'tests/utils/bytes.test.js'),
+        matchesTestPattern(
+          'tests/utils/bytes.test.js',
+          'tests/utils/bytes.test.js',
+        ),
         true,
       );
       assert.strictEqual(
-        matchesTestPattern('utils/bytes.test.js', 'utils/bytes.test.js'),
+        matchesTestPattern('tests/utils/bytes.test.js', 'utils/bytes.test.js'),
         true,
       );
       assert.strictEqual(
-        matchesTestPattern('utils/bytes.test.js', 'tests/utils/'),
+        matchesTestPattern('tests/utils/bytes.test.js', 'tests/utils/'),
         true,
       );
       assert.strictEqual(
-        matchesTestPattern('utils/bytes.test.js', 'tests/utils'),
+        matchesTestPattern('tests/utils/bytes.test.js', 'tests/utils'),
         true,
       );
       assert.strictEqual(
-        matchesTestPattern('tools/pages.test.js', 'tests/tools/*.test.js'),
+        matchesTestPattern(
+          'tests/tools/pages.test.js',
+          'tests/tools/*.test.js',
+        ),
         true,
       );
       assert.strictEqual(
-        matchesTestPattern('tools/slim/tools.test.js', 'tests/tools/*.test.js'),
+        matchesTestPattern(
+          'tests/tools/slim/tools.test.js',
+          'tests/tools/*.test.js',
+        ),
         false,
       );
       assert.strictEqual(
         matchesTestPattern(
-          'tools/slim/tools.test.js',
+          'tests/tools/slim/tools.test.js',
           'tests/tools/**/*.test.js',
         ),
         true,
       );
-      assert.strictEqual(matchesTestPattern('cli.test.js', 'tests'), true);
+      assert.strictEqual(
+        matchesTestPattern('tests/cli.test.js', 'tests'),
+        true,
+      );
+      assert.strictEqual(
+        matchesTestPattern('src/formatters/WebAuthnFormatter.test.js', 'tests'),
+        false,
+      );
+      assert.strictEqual(
+        matchesTestPattern('src/formatters/WebAuthnFormatter.test.js', 'src'),
+        true,
+      );
+      assert.strictEqual(
+        matchesTestPattern('src/formatters/WebAuthnFormatter.test.js', 'src/'),
+        true,
+      );
+      assert.strictEqual(
+        matchesTestPattern(
+          'src/formatters/WebAuthnFormatter.test.js',
+          'src/formatters/WebAuthnFormatter.test.js',
+        ),
+        true,
+      );
+      assert.strictEqual(
+        matchesTestPattern('src/formatters/WebAuthnFormatter.test.js', '*'),
+        true,
+      );
     });
   });
 
@@ -579,7 +615,7 @@ describe('run-tests', () => {
           ? 'for_agents/'
           : '';
       const shard0 = resolveTestSelection({
-        allTests: ['utils/bytes.test.js'],
+        allTests: ['tests/utils/bytes.test.js'],
         userArgs: [],
         filterTokens: [],
         shardConfig: {shardIndex: 0, totalShards: 2},
@@ -947,6 +983,22 @@ describe('run-tests', () => {
               line: 'crbug.com/1 [ linux ] for_agents/tests/utils/bytes.test.ts [ Failure Pass ]',
               testName: 'for_agents/tests/utils/bytes.test.ts',
               results: ['Failure', 'Pass'],
+              platforms: ['linux'],
+            },
+          ],
+          'linux',
+          'for_agents/',
+        ),
+        true,
+      );
+
+      assert.strictEqual(
+        hasActiveExpectations(
+          [
+            {
+              line: 'crbug.com/1 [ linux ] for_agents/src/formatters/WebAuthnFormatter.test.ts [ Failure ]',
+              testName: 'for_agents/src/formatters/WebAuthnFormatter.test.ts',
+              results: ['Failure'],
               platforms: ['linux'],
             },
           ],

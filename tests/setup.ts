@@ -15,15 +15,17 @@ afterEach(() => {
   sinon.restore();
 });
 
+const genDir = path.resolve(import.meta.dirname, '..');
+
 // This is run by Node when we execute the tests via the --import flag.
 it.snapshot.setResolveSnapshotPath(testPath => {
   if (!testPath) {
     return '';
   }
   // By default the snapshots go into the build directory, but we want them
-  // in the source tests/ directory regardless of the GN output directory.
-  const relativePath = path.relative(import.meta.dirname, testPath);
-  return path.join(path.resolve('tests'), `${relativePath}.snapshot`);
+  // next to the source test file regardless of the GN output directory.
+  const relativePath = path.relative(genDir, testPath);
+  return path.resolve(`${relativePath}.snapshot`);
 });
 
 // The default serializer is JSON.stringify which outputs a very hard to read

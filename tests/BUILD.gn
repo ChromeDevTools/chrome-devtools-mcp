@@ -120,7 +120,7 @@ generated_file("test_inputs") {
   outputs = [ "$target_gen_dir/tests.txt" ]
   data = outputs
   data_keys = [ "tests" ]
-  rebase = target_gen_dir
+  rebase = get_path_info("..", "gen_dir")
 
   deps = [ ":tests" ]
 }

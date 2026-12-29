@@ -145,34 +145,34 @@ export function normalizeTestPattern(
 }
 
 export function matchesTestPattern(
-  relToTests: string,
+  relToGen: string,
   normalizedPattern: string,
 ): boolean {
-  if (
-    normalizedPattern === 'tests' ||
-    normalizedPattern === 'tests/' ||
-    normalizedPattern === '*'
-  ) {
+  if (normalizedPattern === '*') {
     return true;
   }
-  const projectRel = `tests/${relToTests}`;
+  const relToTests = relToGen.startsWith('tests/')
+    ? relToGen.slice('tests/'.length)
+    : undefined;
   if (GLOB_CHAR_REGEX.test(normalizedPattern)) {
     return (
-      path.posix.matchesGlob(projectRel, normalizedPattern) ||
-      path.posix.matchesGlob(relToTests, normalizedPattern)
+      path.posix.matchesGlob(relToGen, normalizedPattern) ||
+      (relToTests !== undefined &&
+        path.posix.matchesGlob(relToTests, normalizedPattern))
     );
   }
   if (normalizedPattern.endsWith('/')) {
     return (
-      projectRel.startsWith(normalizedPattern) ||
-      relToTests.startsWith(normalizedPattern)
+      relToGen.startsWith(normalizedPattern) ||
+      (relToTests !== undefined && relToTests.startsWith(normalizedPattern))
     );
   }
   return (
-    projectRel === normalizedPattern ||
-    relToTests === normalizedPattern ||
-    projectRel.startsWith(`${normalizedPattern}/`) ||
-    relToTests.startsWith(`${normalizedPattern}/`)
+    relToGen === normalizedPattern ||
+    relToGen.startsWith(`${normalizedPattern}/`) ||
+    (relToTests !== undefined &&
+      (relToTests === normalizedPattern ||
+        relToTests.startsWith(`${normalizedPattern}/`)))
   );
 }
 
@@ -301,6 +301,13 @@ export function parseShardConfig(env: NodeJS.ProcessEnv): ShardConfig {
   return {shardIndex, totalShards};
 }
 
+function isSuiteTestName(name: string, sourcePathPrefix: string): boolean {
+  return (
+    name.startsWith(`${sourcePathPrefix}tests/`) ||
+    name.startsWith(`${sourcePathPrefix}src/`)
+  );
+}
+
 export function resolveTestSelection(
   options: TestSelectionOptions,
 ): TestSelectionResult {
@@ -322,10 +329,8 @@ export function resolveTestSelection(
     const normalizedUserArgs = options.userArgs.map(arg =>
       normalizeTestPattern(arg, normalizeOpts),
     );
-    selected = selected.filter(relToTests =>
-      normalizedUserArgs.some(pattern =>
-        matchesTestPattern(relToTests, pattern),
-      ),
+    selected = selected.filter(relToGen =>
+      normalizedUserArgs.some(pattern => matchesTestPattern(relToGen, pattern)),
     );
   }
 
@@ -333,18 +338,17 @@ export function resolveTestSelection(
     const normalizedPositiveFiles = positiveFilters.map(filter =>
       normalizeTestPattern(filter.filePattern, normalizeOpts),
     );
-    selected = selected.filter(relToTests =>
+    selected = selected.filter(relToGen =>
       normalizedPositiveFiles.some(pattern =>
-        matchesTestPattern(relToTests, pattern),
+        matchesTestPattern(relToGen, pattern),
       ),
     );
   }
 
   const matchedBeforeExclusions = selected.length;
 
-  const suiteTestPrefix = `${options.sourcePathPrefix}tests/`;
   const parsedSkipped = (options.skippedTestNames ?? [])
-    .filter(name => name.startsWith(suiteTestPrefix))
+    .filter(name => isSuiteTestName(name, options.sourcePathPrefix))
     .map(name => parseTestIdToken(`-${name}`))
     .filter(token => token.filePattern.length > 0);
 
@@ -353,9 +357,9 @@ export function resolveTestSelection(
     .map(filter => normalizeTestPattern(filter.filePattern, normalizeOpts));
   if (fileLevelNegatives.length > 0) {
     selected = selected.filter(
-      relToTests =>
+      relToGen =>
         !fileLevelNegatives.some(pattern =>
-          matchesTestPattern(relToTests, pattern),
+          matchesTestPattern(relToGen, pattern),
         ),
     );
   }
@@ -363,8 +367,8 @@ export function resolveTestSelection(
   const matchedBeforeSharding = selected.length;
 
   if (options.shardConfig.totalShards > 1) {
-    selected = selected.filter(relToTests => {
-      const repoRelPath = `${options.sourcePathPrefix}tests/${relToTests}`;
+    selected = selected.filter(relToGen => {
+      const repoRelPath = `${options.sourcePathPrefix}${relToGen}`;
       return shardFilter(
         {
           shardCount: options.shardConfig.totalShards,
@@ -403,17 +407,16 @@ export function resolveTestSelection(
       normalizeOpts,
     );
     if (
-      selected.some(relToTests =>
-        matchesTestPattern(relToTests, normalizedSkippedFile),
+      selected.some(relToGen =>
+        matchesTestPattern(relToGen, normalizedSkippedFile),
       )
     ) {
       skipPatterns.push(caseNameToPattern(skipped.caseName));
     }
   }
 
-  const relGenTestsDir = `${options.relGenDir}/tests`;
   return {
-    files: selected.map(relToTests => `${relGenTestsDir}/${relToTests}`),
+    files: selected.map(relToGen => `${options.relGenDir}/${relToGen}`),
     matchedBeforeSharding,
     matchedBeforeExclusions,
     namePatterns,
@@ -562,9 +565,8 @@ export function hasActiveExpectations(
   currentPlatform: Platform,
   sourcePathPrefix: string,
 ): boolean {
-  const suiteTestPrefix = `${sourcePathPrefix}tests/`;
   return expectations.some(entry => {
-    if (!entry.testName?.startsWith(suiteTestPrefix)) {
+    if (!entry.testName || !isSuiteTestName(entry.testName, sourcePathPrefix)) {
       return false;
     }
     if (
