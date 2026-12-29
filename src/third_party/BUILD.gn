@@ -155,6 +155,7 @@ action("third_party_notices") {
 
   inputs = [
     _script,
+    "../../LICENSE",
     "../../package-lock.json",
     "../../package.json",
     "../../../LICENSE",
@@ -162,11 +163,20 @@ action("third_party_notices") {
     "../../../front_end/third_party/lighthouse/LIGHTHOUSE_MCP_BUNDLE_THIRD_PARTY_NOTICES",
   ]
   deps = []
-  outputs = [
-    "$target_gen_dir/THIRD_PARTY_NOTICES",
-    "$target_gen_dir/bundled-packages.json",
+  _notices_dir = "$target_gen_dir/notices"
+  _per_bundle_notices = [
+    "$_notices_dir/browser.js.THIRD_PARTY_NOTICES",
+    "$_notices_dir/cli.js.THIRD_PARTY_NOTICES",
+    "$_notices_dir/devtools-formatter-worker.js.THIRD_PARTY_NOTICES",
+    "$_notices_dir/devtools-heap-snapshot-worker.js.THIRD_PARTY_NOTICES",
+    "$_notices_dir/index.js.THIRD_PARTY_NOTICES",
+    "$_notices_dir/lighthouse-devtools-mcp-bundle.js.THIRD_PARTY_NOTICES",
   ]
-  data = [ "$target_gen_dir/THIRD_PARTY_NOTICES" ]
+  outputs = [
+              "$target_gen_dir/THIRD_PARTY_NOTICES",
+              "$target_gen_dir/bundled-packages.json",
+            ] + _per_bundle_notices
+  data = [ "$target_gen_dir/THIRD_PARTY_NOTICES" ] + _per_bundle_notices
 
   args = [ rebase_path(_script, root_build_dir) ]
   foreach(_bundle, _bundles) {
@@ -181,6 +191,8 @@ action("third_party_notices") {
   args += [
     "--notices",
     rebase_path(outputs[0], root_build_dir),
+    "--bundle-notices-dir",
+    rebase_path(_notices_dir, root_build_dir),
     "--bundled-packages",
     rebase_path(outputs[1], root_build_dir),
   ]
