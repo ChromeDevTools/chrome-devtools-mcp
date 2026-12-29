@@ -39,6 +39,7 @@ import type {
   GetPWAStateOptions,
   InstallPWAOptions,
   LaunchPWAOptions,
+  Metrics,
   PWAState,
   ScreenRecording,
   UninstallPWAOptions,
@@ -248,6 +249,16 @@ export interface DevToolsData {
   cdpBackendNodeId?: number;
 }
 
+export type MemoryMetrics = Pick<
+  Metrics,
+  | 'JSHeapUsedSize'
+  | 'JSHeapTotalSize'
+  | 'Nodes'
+  | 'JSEventListeners'
+  | 'Documents'
+  | 'Frames'
+>;
+
 export interface Response {
   appendResponseLine(value: string): void;
   setHeapSnapshotAggregates(
@@ -343,6 +354,7 @@ export interface Response {
   attachWebAuthnAuthenticator(
     authenticator: WebAuthnAuthenticatorState | undefined,
   ): void;
+  attachMemoryMetrics(metrics: MemoryMetrics): void;
   // Allows re-using DevTools data queried by some tools.
   attachDevToolsData(data: DevToolsData): void;
   setTabId(tabId: string): void;
@@ -604,6 +616,9 @@ export type ContextPage = Readonly<{
     text: string[],
     options?: {timeout?: number; visible?: boolean},
   ): Promise<void>;
+  getMemoryMetrics(options?: {
+    collectGarbage?: boolean;
+  }): Promise<MemoryMetrics>;
   getDevToolsPage(): Promise<Page | undefined>;
   openDevTools(): Promise<Page | undefined>;
   ensureDevToolsCommentBridge(

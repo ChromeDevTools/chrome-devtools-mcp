@@ -111,8 +111,9 @@ export const mcpOptions: McpOptions = {
   },
   memoryDebugging: {
     type: 'boolean',
-    default: false,
-    describe: 'Whether to enable memory debugging tools.',
+    default: true,
+    describe:
+      'Whether to enable memory debugging tools. Use --no-memory-debugging to disable.',
     alias: 'experimentalMemory',
     reloadable: true,
   },
@@ -325,10 +326,6 @@ export const mcpOptionsForViaCli: McpOptions = {
   ...getCategoryOptionsForViaCli(),
   headless: {
     ...mcpOptions.headless,
-    default: true,
-  },
-  memoryDebugging: {
-    ...mcpOptions.memoryDebugging,
     default: true,
   },
   experimentalStructuredContent: {

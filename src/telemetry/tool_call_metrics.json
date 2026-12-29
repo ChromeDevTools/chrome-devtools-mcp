@@ -1574,5 +1574,18 @@
         "argType": "number"
       }
     ]
+  },
+  {
+    "name": "get_memory_metrics",
+    "args": [
+      {
+        "name": "page_id",
+        "argType": "number"
+      },
+      {
+        "name": "collect_garbage",
+        "argType": "boolean"
+      }
+    ]
   }
 ]

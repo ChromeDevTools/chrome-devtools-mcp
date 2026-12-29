@@ -187,9 +187,9 @@ The Chrome DevTools MCP server supports the following configuration option:
   - **Default:** `false`
 
 - **`--memoryDebugging`/ `--memory-debugging`, `--experimentalMemory`**
-  Whether to enable memory debugging tools.
+  Whether to enable memory debugging tools. Use --no-memory-debugging to disable.
   - **Type:** boolean
-  - **Default:** `false`
+  - **Default:** `true`
 
 - **`--experimentalStructuredContent`/ `--experimental-structured-content`**
   Whether to output structured formatted content.

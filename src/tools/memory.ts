@@ -86,6 +86,33 @@ export const takeHeapSnapshot: PageToolFactory = definePageTool(() => ({
   },
 }));
 
+export const getMemoryMetrics: PageToolFactory = definePageTool(() => ({
+  name: 'get_memory_metrics',
+  description:
+    'Return lightweight JS heap and DOM memory metrics for the target page via CDP Performance.getMetrics, optionally forcing garbage collection first.',
+  annotations: {
+    category: ToolCategory.MEMORY,
+    readOnlyHint: true,
+  },
+  schema: {
+    collectGarbage: zod
+      .boolean()
+      .optional()
+      .describe(
+        'If true, trigger V8 garbage collection (HeapProfiler.collectGarbage) before reading metrics. Default is false.',
+      ),
+  },
+  blockedByDialog: true,
+  concurrency: 'page',
+  verifyFilesSchema: {},
+  handler: async (request, response) => {
+    const metrics = await request.page.getMemoryMetrics({
+      collectGarbage: request.params.collectGarbage,
+    });
+    response.attachMemoryMetrics(metrics);
+  },
+}));
+
 export const getHeapSnapshotSummary: BrowserlessToolFactory =
   defineBrowserlessTool(() => ({
     name: 'get_heapsnapshot_summary',

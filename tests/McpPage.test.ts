@@ -2035,6 +2035,77 @@ describe('McpPage', () => {
     });
   });
 
+  describe('getMemoryMetrics()', () => {
+    it('reads selected memory metrics without GC by default', async () => {
+      const {mcpPage, pptrPage} = await createMcpPage();
+      pptrPage.createCDPSession.resetHistory();
+      pptrPage.metrics.resolves({
+        JSHeapUsedSize: 2 * 1024 * 1024,
+        Nodes: 42,
+        LayoutCount: 5,
+      });
+
+      const metrics = await mcpPage.getMemoryMetrics();
+
+      sinon.assert.notCalled(pptrPage.createCDPSession);
+      sinon.assert.calledOnceWithExactly(pptrPage.metrics);
+      assert.deepStrictEqual(metrics, {
+        JSHeapUsedSize: 2 * 1024 * 1024,
+        Nodes: 42,
+      });
+    });
+
+    it('triggers HeapProfiler.collectGarbage before reading metrics when collectGarbage is true', async () => {
+      const {mcpPage, pptrPage} = await createMcpPage();
+      pptrPage.createCDPSession.resetHistory();
+      const client = createMockCDPSession();
+      pptrPage.createCDPSession.resolves(client);
+      pptrPage.metrics.resolves({JSHeapUsedSize: 1024 * 1024, Nodes: 10});
+
+      const metrics = await mcpPage.getMemoryMetrics({collectGarbage: true});
+
+      sinon.assert.calledOnceWithExactly(pptrPage.createCDPSession);
+      sinon.assert.calledOnceWithExactly(
+        client.send,
+        'HeapProfiler.collectGarbage',
+      );
+      sinon.assert.calledOnceWithExactly(client.detach);
+      sinon.assert.calledOnceWithExactly(pptrPage.metrics);
+      sinon.assert.callOrder(client.send, client.detach, pptrPage.metrics);
+      assert.deepStrictEqual(metrics, {
+        JSHeapUsedSize: 1024 * 1024,
+        Nodes: 10,
+      });
+    });
+
+    it('detaches the CDP session when HeapProfiler.collectGarbage rejects', async () => {
+      const {mcpPage, pptrPage} = await createMcpPage();
+      const client = createMockCDPSession();
+      client.send.rejects(new Error('GC failed'));
+      pptrPage.createCDPSession.resolves(client);
+
+      await assert.rejects(
+        mcpPage.getMemoryMetrics({collectGarbage: true}),
+        /GC failed/,
+      );
+      sinon.assert.calledOnceWithExactly(client.detach);
+      sinon.assert.notCalled(pptrPage.metrics);
+    });
+
+    it('ignores client.detach() rejection and still returns metrics', async () => {
+      const {mcpPage, pptrPage} = await createMcpPage();
+      const client = createMockCDPSession();
+      client.detach.rejects(new Error('Session already closed'));
+      pptrPage.createCDPSession.resolves(client);
+      pptrPage.metrics.resolves({Nodes: 5});
+
+      const metrics = await mcpPage.getMemoryMetrics({collectGarbage: true});
+
+      sinon.assert.calledOnceWithExactly(client.detach);
+      assert.deepStrictEqual(metrics, {Nodes: 5});
+    });
+  });
+
   describe('DevToolsCommentBridge lifecycle', () => {
     it('does not create commentBridge on construction or getDevToolsPage', async () => {
       const {mcpPage, pptrPage} = await createMcpPage();

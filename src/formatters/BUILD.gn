@@ -24,6 +24,7 @@ for_agents_module("formatters") {
     "ConsoleFormatter.ts",
     "IssueFormatter.ts",
     "LogpointFormatter.ts",
+    "MemoryMetricsFormatter.ts",
     "NetworkFormatter.ts",
     "NetworkOverridesFormatter.ts",
     "RemoteObjectFormatter.ts",

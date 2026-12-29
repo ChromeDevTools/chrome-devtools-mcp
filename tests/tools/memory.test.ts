@@ -10,6 +10,7 @@ import sinon from 'sinon';
 
 import {
   takeHeapSnapshot,
+  getMemoryMetrics,
   getHeapSnapshotSummary,
   getHeapSnapshotDetails,
   getHeapSnapshotClassNodes,
@@ -87,6 +88,46 @@ describe('memory', () => {
         response.appendResponseLine,
         'Heap snapshot saved to /canonical/test.heapsnapshot',
       );
+    });
+  });
+
+  describe('get_memory_metrics', () => {
+    it('fetches memory metrics without GC by default and attaches them', async () => {
+      const {page, context, response, args} = createHandlerMocks();
+      const metrics = {
+        JSHeapUsedSize: 2 * 1024 * 1024,
+        JSHeapTotalSize: 4 * 1024 * 1024,
+        Nodes: 42,
+      };
+      page.getMemoryMetrics.resolves(metrics);
+
+      await getMemoryMetrics(args).handler(
+        {params: {}, page},
+        response,
+        context,
+      );
+
+      sinon.assert.calledOnceWithExactly(page.getMemoryMetrics, {
+        collectGarbage: undefined,
+      });
+      sinon.assert.calledOnceWithExactly(response.attachMemoryMetrics, metrics);
+    });
+
+    it('forwards collectGarbage: true to page.getMemoryMetrics', async () => {
+      const {page, context, response, args} = createHandlerMocks();
+      const metrics = {JSHeapUsedSize: 1024 * 1024, Nodes: 10};
+      page.getMemoryMetrics.resolves(metrics);
+
+      await getMemoryMetrics(args).handler(
+        {params: {collectGarbage: true}, page},
+        response,
+        context,
+      );
+
+      sinon.assert.calledOnceWithExactly(page.getMemoryMetrics, {
+        collectGarbage: true,
+      });
+      sinon.assert.calledOnceWithExactly(response.attachMemoryMetrics, metrics);
     });
   });
 

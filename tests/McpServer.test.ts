@@ -705,7 +705,7 @@ describe('McpServer', () => {
     });
 
     it('enables tools that were disabled', async () => {
-      const {server} = await createTestServer();
+      const {server} = await createTestServer(['--no-memory-debugging']);
       assert.ok(
         !(await listServerToolNames(server)).includes(
           'get_heapsnapshot_summary',
@@ -900,7 +900,7 @@ describe('McpServer', () => {
       await server.applyConfig(parseConfig());
       sinon.assert.notCalled(sendToolListChanged);
 
-      await server.applyConfig(parseConfig(['--memoryDebugging']));
+      await server.applyConfig(parseConfig(['--no-memory-debugging']));
       sinon.assert.called(sendToolListChanged);
     });
 

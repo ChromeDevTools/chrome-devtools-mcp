@@ -13,6 +13,7 @@ for_agents_test_module("formatters") {
     "HeapSnapshotFormatter.test.ts",
     "IssueFormatter.test.ts",
     "LogpointFormatter.test.ts",
+    "MemoryMetricsFormatter.test.ts",
     "NetworkFormatter.test.ts",
     "RemoteObjectFormatter.test.ts",
     "WebAuthnFormatter.test.ts",

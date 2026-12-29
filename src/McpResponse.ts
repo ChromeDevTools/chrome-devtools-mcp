@@ -27,6 +27,7 @@ import {
   isNodeLike,
 } from './formatters/HeapSnapshotFormatter.js';
 import {IssueFormatter} from './formatters/IssueFormatter.js';
+import {MemoryMetricsFormatter} from './formatters/MemoryMetricsFormatter.js';
 import {NetworkFormatter} from './formatters/NetworkFormatter.js';
 import {SnapshotFormatter} from './formatters/SnapshotFormatter.js';
 import {WebAuthnFormatter} from './formatters/WebAuthnFormatter.js';
@@ -73,6 +74,7 @@ import type {
   Response,
   SnapshotParams,
   WebAuthnAuthenticatorState,
+  MemoryMetrics,
 } from './tools/ToolDefinition.js';
 import {LIST_CONSOLE_MESSAGES_TOOL_NAME} from './tools/toolNames.js';
 import type {CD4ACommentThread, PaginationOptions} from './types.js';
@@ -178,6 +180,7 @@ export class McpResponse implements Response {
   #reconnectNotice = false;
   #devToolsComments?: CD4ACommentThread[];
   #webAuthnFormatter?: WebAuthnFormatter;
+  #memoryMetricsFormatter?: MemoryMetricsFormatter;
 
   get #deviceScope(): DevTools.CrUXManager.DeviceScope {
     return this.#page?.viewport?.isMobile ? 'PHONE' : 'DESKTOP';
@@ -349,6 +352,10 @@ export class McpResponse implements Response {
     authenticator: WebAuthnAuthenticatorState | undefined,
   ): void {
     this.#webAuthnFormatter = new WebAuthnFormatter(authenticator);
+  }
+
+  attachMemoryMetrics(metrics: MemoryMetrics): void {
+    this.#memoryMetricsFormatter = new MemoryMetricsFormatter(metrics);
   }
 
   attachTraceSummary(result: TraceResult): void {
@@ -1104,6 +1111,7 @@ export class McpResponse implements Response {
       commentsSnapshotRegenerated?: 'standard' | 'verbose';
       matchedStyles?: object;
       webauthnAuthenticator?: WebAuthnAuthenticatorState | null;
+      memoryMetrics?: MemoryMetrics;
       errorMessage?: string;
       navigatedToUrl?: string;
       sameDocument?: boolean;
@@ -1979,6 +1987,15 @@ Call ${handleDialog(this.#config.resolved).name} to handle it before continuing.
         compactEncode
           ? compactEncode(structuredContent.webauthnAuthenticator)
           : this.#webAuthnFormatter.toString(),
+      );
+    }
+
+    if (this.#memoryMetricsFormatter) {
+      structuredContent.memoryMetrics = this.#memoryMetricsFormatter.toJSON();
+      response.push(
+        compactEncode
+          ? compactEncode(structuredContent.memoryMetrics)
+          : this.#memoryMetricsFormatter.toString(),
       );
     }
 

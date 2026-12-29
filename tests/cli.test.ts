@@ -68,7 +68,7 @@ describe('cli args parsing', () => {
     experimentalToonFormat: false,
     experimentalIncludeAllPages: false,
     experimentalInteropTools: false,
-    memoryDebugging: false,
+    memoryDebugging: true,
     experimentalStructuredContent: false,
     pageIdRouting: true,
     sourceMaps: true,
@@ -981,7 +981,7 @@ describe('cli args parsing', () => {
       assert.strictEqual(args.viaCli, false);
       assert.strictEqual(args.headless, false);
       assert.strictEqual(args.isolated, false);
-      assert.strictEqual(args.memoryDebugging, false);
+      assert.strictEqual(args.memoryDebugging, true);
     });
 
     it('applies viaCli defaults when viaCli is set in the config file', async () => {

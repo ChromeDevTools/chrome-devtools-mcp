@@ -50,6 +50,7 @@ import type {ToolGroups} from './tools/thirdPartyDeveloper.js';
 import type {
   ContextPage,
   DevToolsData,
+  MemoryMetrics,
   Response,
   ScreenRecorderData,
   StoppedScreencast,
@@ -2005,6 +2006,42 @@ export class McpPage implements ContextPage {
     return lighthouseSnapshot(this.pptrPage, {
       flags,
     });
+  }
+
+  async getMemoryMetrics(
+    options: {collectGarbage?: boolean} = {},
+  ): Promise<MemoryMetrics> {
+    if (options.collectGarbage) {
+      const client = await this.pptrPage.createCDPSession();
+      try {
+        await client.send('HeapProfiler.collectGarbage');
+      } finally {
+        await client.detach().catch(() => {
+          // Ignore detach errors if page closed.
+        });
+      }
+    }
+    const metrics = await this.pptrPage.metrics();
+    const memoryMetrics: MemoryMetrics = {};
+    if (metrics.JSHeapUsedSize !== undefined) {
+      memoryMetrics.JSHeapUsedSize = metrics.JSHeapUsedSize;
+    }
+    if (metrics.JSHeapTotalSize !== undefined) {
+      memoryMetrics.JSHeapTotalSize = metrics.JSHeapTotalSize;
+    }
+    if (metrics.Nodes !== undefined) {
+      memoryMetrics.Nodes = metrics.Nodes;
+    }
+    if (metrics.JSEventListeners !== undefined) {
+      memoryMetrics.JSEventListeners = metrics.JSEventListeners;
+    }
+    if (metrics.Documents !== undefined) {
+      memoryMetrics.Documents = metrics.Documents;
+    }
+    if (metrics.Frames !== undefined) {
+      memoryMetrics.Frames = metrics.Frames;
+    }
+    return memoryMetrics;
   }
 
   /**
