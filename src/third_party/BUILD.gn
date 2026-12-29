@@ -178,6 +178,9 @@ action("third_party_notices") {
             ] + _per_bundle_notices
   data = [ "$target_gen_dir/THIRD_PARTY_NOTICES" ] + _per_bundle_notices
 
+  _depfile = "$target_gen_dir/$target_name.d"
+  depfile = _depfile
+
   args = [ rebase_path(_script, root_build_dir) ]
   foreach(_bundle, _bundles) {
     _metafile = "$target_gen_dir/$_bundle.meta.json"
@@ -195,6 +198,8 @@ action("third_party_notices") {
     rebase_path(_notices_dir, root_build_dir),
     "--bundled-packages",
     rebase_path(outputs[1], root_build_dir),
+    "--depfile",
+    rebase_path(_depfile, root_build_dir),
   ]
 }
 

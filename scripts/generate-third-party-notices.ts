@@ -272,12 +272,37 @@ function getRecord(value: unknown, key: string): Record<string, unknown> {
   return isRecord(property) ? property : {};
 }
 
+const readFiles = new Set<string>();
+
+function readUtf8(filePath: string): string {
+  readFiles.add(path.resolve(filePath));
+  return fs.readFileSync(filePath, 'utf-8');
+}
+
 function readJson(filePath: string): unknown {
-  return JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+  return JSON.parse(readUtf8(filePath));
 }
 
 function readText(filePath: string): string {
-  return fs.readFileSync(filePath, 'utf-8').replaceAll('\r', '');
+  return readUtf8(filePath).replaceAll('\r', '');
+}
+
+function escapeDepfilePath(filePath: string): string {
+  return filePath.replaceAll('\\', '/').replaceAll(' ', '\\ ');
+}
+
+function writeDepfile(
+  depfilePath: string,
+  outputPath: string,
+  inputs: Iterable<string>,
+): void {
+  const cwd = process.cwd();
+  const relativeInputs = Array.from(inputs, inputPath =>
+    escapeDepfilePath(path.relative(cwd, inputPath)),
+  ).sort();
+  const content = `${escapeDepfilePath(outputPath)}: ${relativeInputs.join(' ')}\n`;
+  fs.mkdirSync(path.dirname(depfilePath), {recursive: true});
+  fs.writeFileSync(depfilePath, content, 'utf-8');
 }
 
 function writeIfChanged(filePath: string, content: string): void {
@@ -428,7 +453,7 @@ function collectEmbeddedDependencies(
     if (!packageDir || !fs.existsSync(file)) {
       continue;
     }
-    const content = fs.readFileSync(file, 'utf-8');
+    const content = readUtf8(file);
     for (const match of content.matchAll(EMBEDDED_REGION_RE)) {
       const pnpmSegment = match[1];
       const embeddedName = match[2];
@@ -575,7 +600,7 @@ function parseReadmeChromium(directory: string): Record<string, string> {
     throw new Error(`Missing README.chromium in ${directory}`);
   }
   const fields: Record<string, string> = {};
-  for (const line of fs.readFileSync(readmePath, 'utf-8').split('\n')) {
+  for (const line of readUtf8(readmePath).split('\n')) {
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith('Description:')) {
       break;
@@ -666,6 +691,7 @@ function main(): void {
       notices: {type: 'string'},
       'bundle-notices-dir': {type: 'string'},
       'bundled-packages': {type: 'string'},
+      depfile: {type: 'string'},
     },
     strict: true,
   });
@@ -711,12 +737,11 @@ function main(): void {
       path.join(devtoolsRoot, 'front_end/third_party/lighthouse/LICENSE'),
     ),
   ].join('\n');
-  const lighthouseNotices = fs.readFileSync(
+  const lighthouseNotices = readUtf8(
     path.join(
       devtoolsRoot,
       'front_end/third_party/lighthouse/LIGHTHOUSE_MCP_BUNDLE_THIRD_PARTY_NOTICES',
     ),
-    'utf-8',
   );
 
   const allPackageDirs = new Set<string>();
@@ -784,6 +809,10 @@ function main(): void {
     Array.from(allPackageNotices.values(), notice => notice.name),
   );
   writeBundledPackages(bundledPackagesPath, bundledNames, devToolsCommit);
+
+  if (values.depfile) {
+    writeDepfile(values.depfile, noticesPath, readFiles);
+  }
 }
 
 main();
