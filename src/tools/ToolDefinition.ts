@@ -185,11 +185,13 @@ export interface ImageContentData {
   mimeType: string;
 }
 
-export interface SnapshotParams {
-  selector?: string;
+export type SnapshotScope =
+  {selector?: string; rootUid?: never} | {selector?: never; rootUid?: string};
+
+export type SnapshotParams = SnapshotScope & {
   verbose?: boolean;
   filePath?: string;
-}
+};
 
 export interface LighthouseAuditNode {
   selector?: string;

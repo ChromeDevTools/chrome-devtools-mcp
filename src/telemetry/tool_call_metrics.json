@@ -677,6 +677,10 @@
         "name": "selector_length",
         "argType": "number",
         "isDeprecated": true
+      },
+      {
+        "name": "root_uid_length",
+        "argType": "number"
       }
     ]
   },

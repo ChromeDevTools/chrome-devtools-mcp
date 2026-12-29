@@ -598,8 +598,12 @@ export class McpResponse implements Response {
     if (!this.#page) {
       throw new Error('Response must have a page');
     }
+    const scope =
+      this.#snapshotParams.rootUid !== undefined
+        ? {rootUid: this.#snapshotParams.rootUid}
+        : {selector: this.#snapshotParams.selector};
     this.#page.textSnapshot = await TextSnapshot.create(this.#page, {
-      selector: this.#snapshotParams.selector,
+      ...scope,
       verbose: this.#snapshotParams.verbose,
       devtoolsData: this.#devToolsData,
     });

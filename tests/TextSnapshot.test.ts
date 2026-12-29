@@ -169,6 +169,251 @@ describe('TextSnapshot', () => {
     sinon.assert.notCalled(page.pptrPage.accessibility.snapshot);
   });
 
+  describe('rootUid scoping', () => {
+    it('scopes the snapshot to the node matching rootUid and preserves selected element scoping', async () => {
+      const page = createMockMcpPage();
+      page.uniqueBackendNodeIdToMcpId = new Map();
+      page.extraHandles = [];
+      const tree = createMockAXNode('RootWebArea', {
+        loaderId: '1',
+        backendNodeId: 1,
+        children: [
+          createMockAXNode('button', {loaderId: '1', backendNodeId: 2}),
+          createMockAXNode('navigation', {
+            loaderId: '1',
+            backendNodeId: 3,
+            children: [
+              createMockAXNode('link', {loaderId: '1', backendNodeId: 4}),
+            ],
+          }),
+        ],
+      });
+      page.pptrPage.accessibility.snapshot.resolves(tree);
+
+      const initial = await TextSnapshot.create(page);
+      page.textSnapshot = initial;
+      const navUid = initial.resolveCdpElementId(3);
+      assert.ok(navUid);
+
+      const scoped = await TextSnapshot.create(page, {
+        rootUid: navUid,
+        devtoolsData: {cdpBackendNodeId: 2},
+      });
+      assert.strictEqual(scoped.root.role, 'navigation');
+      assert.strictEqual(scoped.root.id, navUid);
+      assert.strictEqual(scoped.hasSelectedElement, false);
+      assert.strictEqual(scoped.selectedElementUid, undefined);
+
+      const scopedWithSelection = await TextSnapshot.create(page, {
+        rootUid: navUid,
+        devtoolsData: {cdpBackendNodeId: 4},
+      });
+      assert.strictEqual(scopedWithSelection.hasSelectedElement, true);
+      assert.strictEqual(
+        scopedWithSelection.selectedElementUid,
+        scopedWithSelection.resolveCdpElementId(4),
+      );
+    });
+
+    it('groups promoted children when a rootUid container is pruned in non-verbose mode', async () => {
+      const page = createMockMcpPage();
+      page.uniqueBackendNodeIdToMcpId = new Map();
+      page.extraHandles = [];
+      page.pptrPage.accessibility.snapshot.onFirstCall().resolves(
+        createMockAXNode('RootWebArea', {
+          loaderId: '1',
+          backendNodeId: 1,
+          children: [
+            createMockAXNode('generic', {
+              loaderId: '1',
+              backendNodeId: 10,
+              children: [
+                createMockAXNode('button', {loaderId: '1', backendNodeId: 11}),
+              ],
+            }),
+          ],
+        }),
+      );
+      page.pptrPage.accessibility.snapshot.onSecondCall().resolves(
+        createMockAXNode('RootWebArea', {
+          loaderId: '1',
+          backendNodeId: 1,
+          children: [
+            createMockAXNode('button', {loaderId: '1', backendNodeId: 11}),
+            createMockAXNode('button', {loaderId: '1', backendNodeId: 12}),
+          ],
+        }),
+      );
+      page.pptrPage.cdpSession.send.resolves({
+        node: {
+          backendNodeId: 10,
+          children: [{backendNodeId: 11}],
+        },
+      });
+
+      const verboseSnapshot = await TextSnapshot.create(page, {verbose: true});
+      page.textSnapshot = verboseSnapshot;
+      const containerUid = verboseSnapshot.resolveCdpElementId(10);
+      assert.ok(containerUid);
+
+      const scoped = await TextSnapshot.create(page, {
+        rootUid: containerUid,
+        verbose: false,
+      });
+      assert.strictEqual(scoped.root.role, 'generic');
+      assert.deepStrictEqual(
+        scoped.root.children.map(node => node.backendNodeId),
+        [11],
+      );
+    });
+
+    it('rejects a missing rootUid without taking a snapshot or mutating page.textSnapshot', async () => {
+      const page = createMockMcpPage();
+      const existing = new TextSnapshot({
+        root: {
+          id: '1_0',
+          role: 'RootWebArea',
+          children: [],
+          elementHandle: async () => null,
+        },
+        idToNode: new Map(),
+        snapshotId: '1',
+        hasSelectedElement: false,
+        verbose: false,
+      });
+      page.textSnapshot = existing;
+
+      await assert.rejects(
+        TextSnapshot.create(page, {rootUid: '99_99'}),
+        /No element with uid "99_99" found in the previous snapshot/,
+      );
+      sinon.assert.notCalled(page.pptrPage.accessibility.snapshot);
+      assert.strictEqual(page.textSnapshot, existing);
+    });
+
+    it('rejects an empty rootUid string instead of returning a full snapshot', async () => {
+      const page = createMockMcpPage();
+      await assert.rejects(
+        TextSnapshot.create(page, {rootUid: ''}),
+        /No element with uid "" found in the previous snapshot/,
+      );
+      sinon.assert.notCalled(page.pptrPage.accessibility.snapshot);
+    });
+
+    it('does not query main-frame DOM.describeNode for a missing cross-frame rootUid', async () => {
+      const page = createMockMcpPage();
+      page.uniqueBackendNodeIdToMcpId = new Map();
+      page.extraHandles = [];
+      page.pptrPage.accessibility.snapshot.onFirstCall().resolves(
+        createMockAXNode('RootWebArea', {
+          loaderId: 'main',
+          backendNodeId: 1,
+          children: [
+            createMockAXNode('RootWebArea', {
+              loaderId: 'iframe',
+              backendNodeId: 2,
+              children: [
+                createMockAXNode('navigation', {
+                  loaderId: 'iframe',
+                  backendNodeId: 10,
+                }),
+              ],
+            }),
+          ],
+        }),
+      );
+      page.pptrPage.accessibility.snapshot.onSecondCall().resolves(
+        createMockAXNode('RootWebArea', {
+          loaderId: 'main',
+          backendNodeId: 1,
+        }),
+      );
+
+      const initial = await TextSnapshot.create(page);
+      page.textSnapshot = initial;
+      const iframeNavUid = initial.resolveCdpElementId(10);
+      assert.ok(iframeNavUid);
+
+      await assert.rejects(
+        TextSnapshot.create(page, {rootUid: iframeNavUid}),
+        /No element with uid .* found in the current snapshot.*Take a full snapshot first/,
+      );
+      sinon.assert.notCalled(page.pptrPage.cdpSession.send);
+    });
+
+    it('does not query main-frame DOM.describeNode for DevTools selection on a cross-frame rootUid', async () => {
+      const page = createMockMcpPage();
+      page.uniqueBackendNodeIdToMcpId = new Map();
+      page.extraHandles = [];
+      const tree = createMockAXNode('RootWebArea', {
+        loaderId: 'main',
+        backendNodeId: 1,
+        children: [
+          createMockAXNode('RootWebArea', {
+            loaderId: 'iframe',
+            backendNodeId: 2,
+            children: [
+              createMockAXNode('navigation', {
+                loaderId: 'iframe',
+                backendNodeId: 10,
+              }),
+            ],
+          }),
+        ],
+      });
+      page.pptrPage.accessibility.snapshot.resolves(tree);
+
+      const initial = await TextSnapshot.create(page);
+      page.textSnapshot = initial;
+      const iframeNavUid = initial.resolveCdpElementId(10);
+      assert.ok(iframeNavUid);
+
+      const scoped = await TextSnapshot.create(page, {
+        rootUid: iframeNavUid,
+        devtoolsData: {cdpBackendNodeId: 999},
+      });
+      assert.strictEqual(scoped.root.id, iframeNavUid);
+      assert.strictEqual(scoped.hasSelectedElement, false);
+      sinon.assert.notCalled(page.pptrPage.cdpSession.send);
+    });
+
+    it('throws an actionable error when a removed rootUid fails DOM.describeNode', async () => {
+      const page = createMockMcpPage();
+      page.uniqueBackendNodeIdToMcpId = new Map();
+      page.extraHandles = [];
+      page.pptrPage.accessibility.snapshot.onFirstCall().resolves(
+        createMockAXNode('RootWebArea', {
+          loaderId: '1',
+          backendNodeId: 1,
+          children: [
+            createMockAXNode('navigation', {loaderId: '1', backendNodeId: 10}),
+          ],
+        }),
+      );
+      page.pptrPage.accessibility.snapshot.onSecondCall().resolves(
+        createMockAXNode('RootWebArea', {
+          loaderId: '1',
+          backendNodeId: 1,
+        }),
+      );
+      page.pptrPage.cdpSession.send.rejects(
+        new Error(
+          'Protocol error (DOM.describeNode): Could not find node with given id',
+        ),
+      );
+
+      const initial = await TextSnapshot.create(page);
+      page.textSnapshot = initial;
+      const navUid = initial.resolveCdpElementId(10);
+      assert.ok(navUid);
+
+      await assert.rejects(
+        TextSnapshot.create(page, {rootUid: navUid}),
+        /No element with uid .* found in the current snapshot.*Take a full snapshot first/,
+      );
+    });
+  });
+
   it('releases the root handle when the accessibility snapshot fails', async () => {
     const page = createMockMcpPage();
     const {handle} = createMockElementHandle();

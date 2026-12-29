@@ -8,7 +8,7 @@ import type {
   SerializedAXNode,
   ElementHandle,
 } from './third_party/browser.js';
-import type {DevToolsData} from './tools/ToolDefinition.js';
+import type {DevToolsData, SnapshotScope} from './tools/ToolDefinition.js';
 import type {TextSnapshotNode} from './types.js';
 import {logger} from './utils/logger.js';
 import {withTimeout} from './utils/timeout.js';
@@ -104,14 +104,22 @@ export class TextSnapshot {
 
   static async create(
     page: McpPage,
-    options: {
-      selector?: string;
+    options: SnapshotScope & {
       verbose?: boolean;
       devtoolsData?: DevToolsData;
       extraHandles?: ElementHandle[];
     } = {},
   ): Promise<TextSnapshot> {
     const verbose = options.verbose ?? false;
+    let previousRootNode: TextSnapshotNode | undefined;
+    if (options.rootUid !== undefined) {
+      previousRootNode = page.textSnapshot?.idToNode.get(options.rootUid);
+      if (!previousRootNode) {
+        throw new Error(
+          `No element with uid "${options.rootUid}" found in the previous snapshot. Take a full snapshot first.`,
+        );
+      }
+    }
     await using root = options.selector
       ? await page.pptrPage.$(options.selector)
       : undefined;
@@ -200,26 +208,62 @@ export class TextSnapshot {
     );
 
     let outputRoot = rootNodeWithId;
-    const backendNodeId = await root?.backendNodeId();
+    const backendNodeId =
+      (await root?.backendNodeId()) ?? previousRootNode?.backendNodeId;
+    const scopeLabel = options.selector
+      ? `selector "${options.selector}"`
+      : options.rootUid !== undefined
+        ? `uid "${options.rootUid}"`
+        : undefined;
+    const isMainFrameScope =
+      options.rootUid === undefined ||
+      previousRootNode?.loaderId === rootNodeWithId.loaderId ||
+      previousRootNode?.loaderId === undefined;
     let descendants: Set<number> | undefined;
-    if (backendNodeId !== undefined) {
-      const selected = idToNode
-        .values()
-        .find(
-          node =>
-            node.backendNodeId === backendNodeId &&
-            (node.loaderId === rootNodeWithId.loaderId ||
-              node.loaderId === undefined),
-        );
+    if (scopeLabel) {
+      const selected =
+        options.rootUid !== undefined
+          ? idToNode.get(options.rootUid)
+          : backendNodeId !== undefined
+            ? idToNode
+                .values()
+                .find(
+                  node =>
+                    node.backendNodeId === backendNodeId &&
+                    (node.loaderId === rootNodeWithId.loaderId ||
+                      node.loaderId === undefined),
+                )
+            : undefined;
       if (selected) {
         outputRoot = selected;
       } else {
+        if (!isMainFrameScope) {
+          throw new Error(
+            `No element with uid "${options.rootUid}" found in the current snapshot. The element may have been removed from the page. Take a full snapshot first.`,
+          );
+        }
         // Compact trees can promote several children past an uninteresting container.
-        descendants = await findDescendantNodes(
-          page,
-          backendNodeId,
-          'selector',
-        );
+        try {
+          descendants = await findDescendantNodes(
+            page,
+            backendNodeId,
+            'selector',
+          );
+        } catch (error) {
+          if (
+            options.rootUid !== undefined &&
+            error instanceof Error &&
+            /Could not find node with given id|No node with given id/i.test(
+              error.message,
+            )
+          ) {
+            throw new Error(
+              `No element with uid "${options.rootUid}" found in the current snapshot. The element may have been removed from the page. Take a full snapshot first.`,
+              {cause: error},
+            );
+          }
+          throw error;
+        }
         const scopedIds = descendants;
         const children: TextSnapshotNode[] = [];
         const collect = (node: TextSnapshotNode): void => {
@@ -236,9 +280,7 @@ export class TextSnapshot {
         };
         collect(rootNodeWithId);
         if (!children.length) {
-          throw new Error(
-            `No accessibility nodes for selector "${options.selector}".`,
-          );
+          throw new Error(`No accessibility nodes for ${scopeLabel}.`);
         }
         outputRoot = {
           id: '',
@@ -260,7 +302,7 @@ export class TextSnapshot {
     if (data?.cdpBackendNodeId) {
       const selectedId = data.cdpBackendNodeId;
       const uid = snapshot.resolveCdpElementId(selectedId);
-      if (backendNodeId === undefined) {
+      if (!scopeLabel) {
         snapshot.hasSelectedElement = true;
         snapshot.selectedElementUid = uid;
       } else if (uid) {
@@ -270,7 +312,7 @@ export class TextSnapshot {
           snapshot.hasSelectedElement = true;
           snapshot.selectedElementUid = uid;
         }
-      } else if (!verbose) {
+      } else if (!verbose && backendNodeId !== undefined && isMainFrameScope) {
         descendants ??= await findDescendantNodes(
           page,
           backendNodeId,

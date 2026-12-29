@@ -464,6 +464,21 @@ describe('McpResponse', () => {
     });
   });
 
+  it('forwards rootUid to TextSnapshot.create', async () => {
+    const page = createMockMcpPage();
+    const response = new McpResponse(createMockServerConfig());
+    response.setPage(page);
+    response.includeSnapshot({rootUid: '1_5'});
+    const error = new Error('snapshot failed');
+    const create = sinon.stub(TextSnapshot, 'create').rejects(error);
+    await assert.rejects(response.handle(createMockMcpContext()), error);
+    sinon.assert.calledOnceWithExactly(create, page, {
+      rootUid: '1_5',
+      verbose: undefined,
+      devtoolsData: undefined,
+    });
+  });
+
   it('preserves mapping ids across multiple snapshots', async () => {
     await withMcpContext(async (response, context) => {
       const page = context.getSelectedMcpPage().pptrPage;

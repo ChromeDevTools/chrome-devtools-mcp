@@ -19,6 +19,7 @@ describe('snapshot', () => {
       sinon.assert.calledOnceWithExactly(response.includeSnapshot, {
         verbose: false,
         filePath: undefined,
+        rootUid: undefined,
       });
     });
 
@@ -29,6 +30,7 @@ describe('snapshot', () => {
           params: {
             verbose: true,
             filePath: 'custom/path.txt',
+            rootUid: '1_5',
           },
           page,
         },
@@ -38,7 +40,14 @@ describe('snapshot', () => {
       sinon.assert.calledOnceWithExactly(response.includeSnapshot, {
         verbose: true,
         filePath: 'custom/path.txt',
+        rootUid: '1_5',
       });
+    });
+
+    it('rejects an empty rootUid in schema validation', () => {
+      const {args} = createHandlerMocks();
+      const result = takeSnapshot(args).schema.rootUid.safeParse('');
+      assert.strictEqual(result.success, false);
     });
   });
 

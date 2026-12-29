@@ -34,6 +34,13 @@ in the DevTools Elements panel (if any).`,
       .describe(
         'The absolute path, or a path relative to the current working directory, to save the snapshot to instead of attaching it to the response.',
       ),
+    rootUid: zod
+      .string()
+      .min(1)
+      .optional()
+      .describe(
+        'Optional uid of an element from a previous snapshot to scope the snapshot to that element subtree.',
+      ),
   },
   blockedByDialog: true,
   concurrency: 'page',
@@ -44,6 +51,7 @@ in the DevTools Elements panel (if any).`,
     response.includeSnapshot({
       verbose: request.params.verbose ?? false,
       filePath: request.params.filePath,
+      rootUid: request.params.rootUid,
     });
   },
 }));
