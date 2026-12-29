@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import assert from 'node:assert';
 import {describe, it} from 'node:test';
 
 import {
@@ -751,4 +752,81 @@ describe('CssFormatter', () => {
       );
     },
   );
+
+  it('marks shorthand as partially overloaded only when its own longhand is overloaded', () => {
+    const overriddenEarlierLonghand = createMockCSSProperty(
+      'margin-top',
+      '1px',
+    );
+    const activeLonghandTop = createMockCSSProperty('margin-top', '10px');
+    const activeLonghandRight = createMockCSSProperty('margin-right', '10px');
+    const activeShorthand = createMockCSSProperty('margin', '10px');
+    activeShorthand.getLonghandProperties.returns([
+      activeLonghandTop,
+      activeLonghandRight,
+    ]);
+
+    const partialLonghandTop = createMockCSSProperty('padding-top', '5px');
+    const partialLonghandRight = createMockCSSProperty('padding-right', '5px');
+    const partialShorthand = createMockCSSProperty('padding', '5px');
+    partialShorthand.getLonghandProperties.returns([
+      partialLonghandTop,
+      partialLonghandRight,
+    ]);
+
+    const style = createMockCSSStyleDeclaration(
+      [overriddenEarlierLonghand, activeShorthand, partialShorthand],
+      {rule: createMockCSSStyleRule('.card', {sourceURL: 'app.css'})},
+    );
+    const matchedStyles = createMockCSSMatchedStyles({
+      node: 'div.card',
+      nodeStyles: [style],
+      propertyStates: new Map([
+        [overriddenEarlierLonghand, 'Overloaded'],
+        [partialLonghandTop, 'Overloaded'],
+      ]),
+    });
+
+    const output = new CssFormatter({matchedStyles}, {uid: '1_1'}).toString();
+    assert.ok(
+      output.includes('    margin: 10px;\n'),
+      `Expected active shorthand not to be marked partially overloaded, got:\n${output}`,
+    );
+    assert.ok(
+      output.includes('[partially overloaded: padding-top] padding: 5px;'),
+      `Expected partially overridden shorthand to be marked, got:\n${output}`,
+    );
+  });
+
+  it('omits empty non-custom declarations while keeping empty custom properties', () => {
+    const emptyOnlyStyle = createMockCSSStyleDeclaration(
+      [createMockCSSProperty('background', '   ')],
+      {rule: createMockCSSStyleRule('.empty-only', {sourceURL: 'app.css'})},
+    );
+    const mixedStyle = createMockCSSStyleDeclaration(
+      [
+        createMockCSSProperty('margin', ''),
+        createMockCSSProperty('--tw-ring-inset', '   '),
+        createMockCSSProperty('color', 'red'),
+      ],
+      {rule: createMockCSSStyleRule('.mixed', {sourceURL: 'app.css'})},
+    );
+    const matchedStyles = createMockCSSMatchedStyles({
+      node: 'div.box',
+      nodeStyles: [emptyOnlyStyle, mixedStyle],
+    });
+
+    const output = new CssFormatter({matchedStyles}, {uid: '1_1'}).toString();
+    assert.ok(
+      !output.includes('.empty-only'),
+      `Expected empty-only rule to be omitted, got:\n${output}`,
+    );
+    assert.ok(
+      output.includes('.mixed') &&
+        output.includes('color: red;') &&
+        output.includes('--tw-ring-inset:') &&
+        !output.includes('margin:'),
+      `Expected mixed rule to keep custom properties and non-empty declarations only, got:\n${output}`,
+    );
+  });
 });

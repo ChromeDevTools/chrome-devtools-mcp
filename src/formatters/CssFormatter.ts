@@ -80,6 +80,7 @@ export interface StructuredCssProperty {
   value: string;
   resolvedValue?: string;
   status: CssPropertyStatus;
+  overloadedLonghands?: string[];
   important?: boolean;
 }
 
@@ -475,7 +476,12 @@ function getCSSStyleRuleMetadata(
  * - 'overloaded' | 'invalid' | 'disabled': Tagged prefix (e.g. `[overloaded] color: blue;`).
  */
 function formatPropertyLine(prop: StructuredCssProperty): string {
-  const stateStr = prop.status === 'active' ? '' : `[${prop.status}] `;
+  const stateStr =
+    prop.status !== 'active'
+      ? `[${prop.status}] `
+      : prop.overloadedLonghands?.length
+        ? `[partially overloaded: ${prop.overloadedLonghands.join(', ')}] `
+        : '';
   const imp =
     prop.important && !/\s*!\s*important$/i.test(prop.value)
       ? ' !important'
@@ -705,7 +711,9 @@ export class CssFormatter {
   static #getStyleProperties(
     style: DevTools.CSSStyleDeclaration.CSSStyleDeclaration,
   ): DevTools.CSSProperty.CSSProperty[] {
-    return style.leadingProperties?.() ?? style.allProperties();
+    return (style.leadingProperties?.() ?? style.allProperties()).filter(
+      p => p.name.startsWith('--') || p.value.trim() !== '',
+    );
   }
 
   /**
@@ -1180,11 +1188,29 @@ export class CssFormatter {
       matchedStyles,
     );
 
+    let overloadedLonghands: string[] | undefined;
+    if (status === 'active') {
+      const longhands = prop.getLonghandProperties();
+      if (longhands.length > 0) {
+        const overridden: string[] = [];
+        for (const lh of longhands) {
+          const lhState = matchedStyles.propertyState(lh);
+          if (lhState === DevTools.CSSMatchedStyles.PropertyState.OVERLOADED) {
+            overridden.push(lh.name);
+          }
+        }
+        if (overridden.length > 0 && overridden.length < longhands.length) {
+          overloadedLonghands = overridden;
+        }
+      }
+    }
+
     return {
       name: prop.name,
       value,
       ...(resolvedValue ? {resolvedValue} : {}),
       status,
+      ...(overloadedLonghands ? {overloadedLonghands} : {}),
       ...(isImportant ? {important: true} : {}),
     };
   }
