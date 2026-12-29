@@ -797,6 +797,47 @@ describe('input', () => {
         'The element was clicked and it opened a dialog.',
       );
     });
+
+    it('rejects clicking an element occluded by an overlay', async () => {
+      await withMcpContext(async (response, context, args) => {
+        const mcpPage = context.getSelectedMcpPage();
+        const page = mcpPage.pptrPage;
+        page.setDefaultTimeout(500);
+        await page.setContent(html`
+          <button
+            id="target"
+            onclick="this.dataset.clicked = 'true'"
+          >
+            Target
+          </button>
+          <div
+            id="overlay"
+            style="position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5);"
+            onclick="this.dataset.clicked = 'true'"
+          >
+            Blocking overlay
+          </div>
+        `);
+        mcpPage.textSnapshot = await TextSnapshot.create(mcpPage);
+        const buttonUid = [...mcpPage.textSnapshot.idToNode.values()].find(
+          node => node.role === 'button' && node.name === 'Target',
+        )?.id;
+        assert.ok(buttonUid);
+
+        await assert.rejects(
+          click(args).handler(
+            {params: {uid: buttonUid}, page: mcpPage},
+            response,
+            context,
+          ),
+          /Failed to interact with the element with uid .* The element did not become interactive within the configured timeout/,
+        );
+        const targetClicked = await page.evaluate(
+          () => document.getElementById('target')?.dataset.clicked,
+        );
+        assert.strictEqual(targetClicked, undefined);
+      });
+    });
   });
 
   describe('hover', () => {
@@ -859,6 +900,45 @@ describe('input', () => {
         'Successfully hovered over the element',
       );
       sinon.assert.calledOnce(response.includeSnapshot);
+    });
+
+    it('hovers at the coordinates of an occluded element without triggering target mouseenter', async () => {
+      await withMcpContext(async (response, context, args) => {
+        const mcpPage = context.getSelectedMcpPage();
+        const page = mcpPage.pptrPage;
+        await page.setContent(html`
+          <button
+            id="target"
+            onmouseenter="this.dataset.hovered = 'true'"
+          >
+            Target
+          </button>
+          <div
+            id="overlay"
+            style="position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5);"
+            onmouseenter="this.dataset.hovered = 'true'"
+          >
+            Blocking overlay
+          </div>
+        `);
+        mcpPage.textSnapshot = await TextSnapshot.create(mcpPage);
+        const buttonUid = [...mcpPage.textSnapshot.idToNode.values()].find(
+          node => node.role === 'button' && node.name === 'Target',
+        )?.id;
+        assert.ok(buttonUid);
+
+        await hover(args).handler(
+          {params: {uid: buttonUid}, page: mcpPage},
+          response,
+          context,
+        );
+        const states = await page.evaluate(() => ({
+          target: document.getElementById('target')?.dataset.hovered,
+          overlay: document.getElementById('overlay')?.dataset.hovered,
+        }));
+        assert.strictEqual(states.target, undefined);
+        assert.strictEqual(states.overlay, 'true');
+      });
     });
 
     it('does not fail when the hover opens a dialog', async () => {
