@@ -74,13 +74,19 @@ for_agents_module("cli_commands") {
 for_agents_test_module("unittests") {
   sources = [
     "ConfigLocator.test.ts",
+    "ConfigParser.test.ts",
     "ConfigWatcher.test.ts",
     "ServerConfig.test.ts",
     "mcp-options.test.ts",
   ]
 
   ts_deps = [
+    ":cli_commands",
+    ":cli_options",
     ":config",
     "../../tests:helpers",
+    "../collectors:constants",
+    "../telemetry",
+    "../third_party",
   ]
 }

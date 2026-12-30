@@ -7,27 +7,27 @@ import path from 'node:path';
 import {describe, it} from 'node:test';
 import sinon from 'sinon';
 
-import {DEFAULT_MAX_NAVIGATION_SAVED} from '../src/collectors/constants.js';
+import {createTempFile} from '../../tests/utils.js';
+import {DEFAULT_MAX_NAVIGATION_SAVED} from '../collectors/constants.js';
+import {computeFlagUsage} from '../telemetry/flagUtils.js';
+import {yargs} from '../third_party/cli.js';
+
 import {
   buildCommand,
   getCommandArgSpec,
   registerCommandArgs,
   shieldLiteralArgs,
-} from '../src/config/cli-commands.js';
-import {commands} from '../src/config/cli-options.js';
-import {ConfigLocator} from '../src/config/ConfigLocator.js';
-import {ConfigParser} from '../src/config/ConfigParser.js';
+} from './cli-commands.js';
+import {commands} from './cli-options.js';
+import {ConfigLocator} from './ConfigLocator.js';
+import {ConfigParser} from './ConfigParser.js';
 import {
   getCliOptions,
   mcpOptions,
   DEFAULT_FILESYSTEM_ROOT,
   MAX_NAVIGATION_SAVED_LIMIT,
-} from '../src/config/mcp-options.js';
-import {puppeteerOptions} from '../src/config/puppeteer-options.js';
-import {computeFlagUsage} from '../src/telemetry/flagUtils.js';
-import {yargs} from '../src/third_party/cli.js';
-
-import {createTempFile} from './utils.js';
+} from './mcp-options.js';
+import {puppeteerOptions} from './puppeteer-options.js';
 
 function parseConfig(argv: string[], env: NodeJS.ProcessEnv = {}) {
   const locator = new ConfigLocator();
