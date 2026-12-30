@@ -7,9 +7,5 @@ import("../../for_agents.gni")
 for_agents_test_module("utils") {
   sources = [ "WaitForHelper.test.ts" ]
 
-  ts_deps = [
-    "..:helpers",
-    "../../src/third_party",
-    "../../src/utils",
-  ]
+  ts_deps = [ "..:helpers" ]
 }

@@ -47,6 +47,7 @@ for_agents_test_module("unittests") {
   sources = [
     "IdleTimer.test.ts",
     "TaskRunner.test.ts",
+    "WaitForHelper.test.ts",
     "bytes.test.ts",
     "check-for-updates.test.ts",
     "duration.test.ts",
