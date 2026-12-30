@@ -114,6 +114,7 @@ for_agents_test_module("root_unittests") {
   sources = [
     "AuthTokenFile.test.ts",
     "AuthTokenStore.test.ts",
+    "BrowserManager.test.ts",
     "McpWorker.test.ts",
     "NetworkOverrideManager.test.ts",
     "SlimMcpResponse.test.ts",
