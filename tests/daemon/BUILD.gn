@@ -6,16 +6,13 @@ import("../../for_agents.gni")
 
 for_agents_test_module("daemon") {
   sources = [
-    "chrome-devtools-cli.test.ts",
     "cli-mocks.ts",
-    "client.test.ts",
     "symlink.test.ts",
     "utils.test.ts",
   ]
 
   ts_deps = [
     "..:helpers",
-    "../../src:types",
     "../../src/config",
     "../../src/daemon",
     "../../src/daemon:utils",

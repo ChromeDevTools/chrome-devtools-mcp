@@ -68,3 +68,30 @@ for_agents_module("tools") {
     "slim",
   ]
 }
+
+for_agents_test_module("unittests") {
+  sources = [
+    "comments.test.ts",
+    "css.test.ts",
+    "emulation.test.ts",
+    "extensions.test.ts",
+    "logpoints.test.ts",
+    "network.test.ts",
+    "snapshot.test.ts",
+    "tools.test.ts",
+  ]
+
+  data = [ "comments.test.js.snapshot" ]
+
+  ts_deps = [
+    ":definition",
+    ":tools",
+    "..:core",
+    "..:mcp_lib",
+    "../../tests:helpers",
+    "../devtools",
+    "../formatters",
+    "../third_party",
+    "../utils",
+  ]
+}

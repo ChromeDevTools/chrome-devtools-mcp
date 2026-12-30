@@ -441,7 +441,7 @@ describe('resultsink-reporter', () => {
           [
             path.join(import.meta.dirname, 'run-tests.js'),
             `--isolated-script-test-output=${outputPath}`,
-            'tests/utils/bytes.test.ts',
+            'src/utils/bytes.test.ts',
           ],
           {
             cwd: process.cwd(),
@@ -477,7 +477,7 @@ describe('resultsink-reporter', () => {
         );
         assert.strictEqual(
           result.testIdStructured?.coarseName,
-          `${EXPECTED_SOURCE_PATH_PREFIX}tests/utils/`,
+          `${EXPECTED_SOURCE_PATH_PREFIX}src/utils/`,
         );
         assert.strictEqual(result.testIdStructured?.fineName, 'bytes.test.ts');
       }

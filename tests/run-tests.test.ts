@@ -586,7 +586,7 @@ describe('run-tests', () => {
 
       const {exitCode, stdout, stderr} = await runRunner([
         `--isolated-script-test-output=${outputPath}`,
-        '--isolated-script-test-filter=tests/utils/bytes.test.ts:parseByteSize:should parse bytes units',
+        '--isolated-script-test-filter=src/utils/bytes.test.ts:parseByteSize:should parse bytes units',
       ]);
 
       assert.strictEqual(exitCode, 0, stderr);
@@ -609,13 +609,13 @@ describe('run-tests', () => {
       using dir = createTempDir('run-tests-e2e-empty-shard-');
       const outputPath = path.join(dir.path, 'output.json');
 
-      // Find a shard out of 2 that does not contain utils/bytes.test.js.
+      // Find a shard out of 2 that does not contain src/utils/bytes.test.js.
       const sourcePathPrefix =
         path.basename(path.resolve(import.meta.dirname, '..')) === 'for_agents'
           ? 'for_agents/'
           : '';
       const shard0 = resolveTestSelection({
-        allTests: ['tests/utils/bytes.test.js'],
+        allTests: ['src/utils/bytes.test.js'],
         userArgs: [],
         filterTokens: [],
         shardConfig: {shardIndex: 0, totalShards: 2},
@@ -629,7 +629,7 @@ describe('run-tests', () => {
       const {exitCode, stdout, stderr} = await runRunner(
         [
           `--isolated-script-test-output=${outputPath}`,
-          'tests/utils/bytes.test.ts',
+          'src/utils/bytes.test.ts',
         ],
         {
           GTEST_SHARD_INDEX: emptyShardIndex,
@@ -652,7 +652,7 @@ describe('run-tests', () => {
       const {exitCode, stdout, stderr} = await runRunner([
         '--repeat=2',
         `--isolated-script-test-output=${outputPath}`,
-        '--isolated-script-test-filter=tests/utils/bytes.test.ts:parseByteSize:should parse bytes units',
+        '--isolated-script-test-filter=src/utils/bytes.test.ts:parseByteSize:should parse bytes units',
       ]);
 
       assert.strictEqual(exitCode, 0, stderr);
@@ -676,7 +676,7 @@ describe('run-tests', () => {
     it('runs multiple iterations with --isolated-script-test-repeat', async () => {
       const {exitCode, stdout, stderr} = await runRunner([
         '--isolated-script-test-repeat=2',
-        '--isolated-script-test-filter=tests/utils/bytes.test.ts:parseByteSize:should parse bytes units',
+        '--isolated-script-test-filter=src/utils/bytes.test.ts:parseByteSize:should parse bytes units',
       ]);
 
       assert.strictEqual(exitCode, 0, stderr);
@@ -757,13 +757,13 @@ describe('run-tests', () => {
           : '';
       fs.writeFileSync(
         expectationsPath,
-        `crbug.com/1 ${sourcePathPrefix}tests/utils/bytes.test.ts:parsebytesize:should_parse_bytes_units [ Skip ]\n`,
+        `crbug.com/1 ${sourcePathPrefix}src/utils/bytes.test.ts:parsebytesize:should_parse_bytes_units [ Skip ]\n`,
       );
 
       const {exitCode, stdout, stderr} = await runRunner([
         `--expectations-file=${expectationsPath}`,
         `--isolated-script-test-output=${outputPath}`,
-        'tests/utils/bytes.test.ts',
+        'src/utils/bytes.test.ts',
       ]);
 
       assert.strictEqual(exitCode, 0, stderr);
@@ -788,13 +788,13 @@ describe('run-tests', () => {
           : '';
       fs.writeFileSync(
         expectationsPath,
-        `crbug.com/1 ${sourcePathPrefix}tests/utils/bytes.test.ts [ Skip ]\n`,
+        `crbug.com/1 ${sourcePathPrefix}src/utils/bytes.test.ts [ Skip ]\n`,
       );
 
       const {exitCode, stdout, stderr} = await runRunner([
         `--expectations-file=${expectationsPath}`,
         `--isolated-script-test-output=${outputPath}`,
-        'tests/utils/bytes.test.ts',
+        'src/utils/bytes.test.ts',
       ]);
 
       assert.strictEqual(exitCode, 0, stderr);
@@ -897,12 +897,12 @@ describe('run-tests', () => {
           : '';
       fs.writeFileSync(
         expectationsPath,
-        `crbug.com/1 ${sourcePathPrefix}tests/utils/bytes.test.ts:parsebytesize:should_parse_bytes_units [ Failure ]\n`,
+        `crbug.com/1 ${sourcePathPrefix}src/utils/bytes.test.ts:parsebytesize:should_parse_bytes_units [ Failure ]\n`,
       );
 
       const localRun = await runRunner([
         `--expectations-file=${expectationsPath}`,
-        '--isolated-script-test-filter=tests/utils/bytes.test.ts:parseByteSize:should parse bytes units',
+        '--isolated-script-test-filter=src/utils/bytes.test.ts:parseByteSize:should parse bytes units',
       ]);
 
       assert.strictEqual(
@@ -924,7 +924,7 @@ describe('run-tests', () => {
       const isolatedRun = await runRunner([
         `--expectations-file=${expectationsPath}`,
         `--isolated-script-test-output=${outputPath}`,
-        '--isolated-script-test-filter=tests/utils/bytes.test.ts:parseByteSize:should parse bytes units',
+        '--isolated-script-test-filter=src/utils/bytes.test.ts:parseByteSize:should parse bytes units',
       ]);
 
       assert.strictEqual(

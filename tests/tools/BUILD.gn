@@ -6,16 +6,10 @@ import("../../for_agents.gni")
 
 for_agents_test_module("tools") {
   sources = [
-    "comments.test.ts",
     "console.test.ts",
-    "css.test.ts",
-    "emulation.test.ts",
-    "extensions.test.ts",
     "input.test.ts",
     "lighthouse.test.ts",
-    "logpoints.test.ts",
     "memory.test.ts",
-    "network.test.ts",
     "network_override_measurements.test.ts",
     "pages.test.ts",
     "performance.test.ts",
@@ -23,9 +17,7 @@ for_agents_test_module("tools") {
     "screencast.test.ts",
     "screenshot.test.ts",
     "script.test.ts",
-    "snapshot.test.ts",
     "thirdPartyDeveloper.test.ts",
-    "tools.test.ts",
     "webauthn.test.ts",
     "webmcp.test.ts",
   ]

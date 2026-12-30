@@ -16,3 +16,22 @@ for_agents_module("processors") {
     "../utils",
   ]
 }
+
+for_agents_test_module("unittests") {
+  sources = [
+    "ChunkedTraceParser.test.ts",
+    "HeapSnapshotManager.test.ts",
+    "parse.test.ts",
+  ]
+
+  data = [ "parse.test.js.snapshot" ]
+
+  ts_deps = [
+    ":processors",
+    "../../tests:helpers",
+    "../../tests/trace-processing/fixtures",
+    "../formatters:base",
+    "../third_party",
+    "../utils",
+  ]
+}

@@ -31,3 +31,26 @@ for_agents_module("types") {
     "types.ts",
   ]
 }
+
+for_agents_test_module("unittests") {
+  sources = [
+    "ClearcutLogger.test.ts",
+    "WatchdogClient.test.ts",
+    "flagUtils.test.ts",
+    "metricsRegistry.test.ts",
+    "persistence.test.ts",
+    "transformation.test.ts",
+  ]
+
+  ts_deps = [
+    ":telemetry",
+    ":types",
+    "../../tests:helpers",
+    "../config",
+    "../daemon:utils",
+    "../third_party",
+    "../tools:categories",
+    "../tools:definition",
+    "watchdog",
+  ]
+}

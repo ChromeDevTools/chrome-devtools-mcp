@@ -19,3 +19,12 @@ for_agents_module("devtools") {
     "../utils",
   ]
 }
+
+for_agents_test_module("unittests") {
+  sources = [ "DevToolsCommentBridge.test.ts" ]
+
+  ts_deps = [
+    ":devtools",
+    "../../tests:helpers",
+  ]
+}

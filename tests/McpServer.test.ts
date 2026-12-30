@@ -1509,6 +1509,7 @@ async function getToolsWithFilteredCategories(
   for (const file of files) {
     if (
       !file.endsWith('.js') ||
+      file.endsWith('.test.js') ||
       file === 'ToolDefinition.js' ||
       file === 'tools.js' ||
       file === 'slim'

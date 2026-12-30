@@ -42,3 +42,34 @@ for_agents_module("utils") {
     "../third_party",
   ]
 }
+
+for_agents_test_module("unittests") {
+  sources = [
+    "IdleTimer.test.ts",
+    "TaskRunner.test.ts",
+    "bytes.test.ts",
+    "check-for-updates.test.ts",
+    "duration.test.ts",
+    "errorHandling.test.ts",
+    "files.test.ts",
+    "id.test.ts",
+    "keyboard.test.ts",
+    "logger.test.ts",
+    "network.test.ts",
+    "pagination.test.ts",
+    "raceWithSignal.test.ts",
+    "raceWithTimeout.test.ts",
+    "resourceType.test.ts",
+    "target.test.ts",
+    "text.test.ts",
+    "timeout.test.ts",
+    "url.test.ts",
+  ]
+
+  ts_deps = [
+    ":utils",
+    "..:types",
+    "../../tests:helpers",
+    "../third_party",
+  ]
+}

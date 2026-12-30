@@ -22,3 +22,18 @@ for_agents_module("collectors") {
 for_agents_module("constants") {
   sources = [ "constants.ts" ]
 }
+
+for_agents_test_module("unittests") {
+  sources = [
+    "PageCollector.test.ts",
+    "ServiceWorkerCollector.test.ts",
+  ]
+
+  ts_deps = [
+    ":collectors",
+    "..:core",
+    "../../tests:helpers",
+    "../third_party",
+    "../utils",
+  ]
+}

@@ -5,10 +5,7 @@
 import("../../for_agents.gni")
 
 for_agents_test_module("devtools") {
-  sources = [
-    "DevToolsCommentBridge.test.ts",
-    "DevtoolsUtils.test.ts",
-  ]
+  sources = [ "DevtoolsUtils.test.ts" ]
 
   ts_deps = [
     "..:helpers",

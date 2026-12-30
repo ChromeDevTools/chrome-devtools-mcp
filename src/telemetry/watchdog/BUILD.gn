@@ -15,3 +15,12 @@ for_agents_module("watchdog") {
     "../../utils",
   ]
 }
+
+for_agents_test_module("unittests") {
+  sources = [ "ClearcutSender.test.ts" ]
+
+  ts_deps = [
+    ":watchdog",
+    "..:types",
+  ]
+}

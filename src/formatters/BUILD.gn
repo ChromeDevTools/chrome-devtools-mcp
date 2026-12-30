@@ -45,9 +45,43 @@ for_agents_module("formatters") {
 }
 
 for_agents_test_module("unittests") {
-  sources = [ "WebAuthnFormatter.test.ts" ]
+  sources = [
+    "CommentFormatter.test.ts",
+    "ConsoleFormatter.test.ts",
+    "ConsoleFormatterGrouping.test.ts",
+    "CssFormatter.test.ts",
+    "HeapSnapshotFormatter.test.ts",
+    "IssueFormatter.test.ts",
+    "LogpointFormatter.test.ts",
+    "MemoryMetricsFormatter.test.ts",
+    "NetworkFormatter.test.ts",
+    "RemoteObjectFormatter.test.ts",
+    "WebAuthnFormatter.test.ts",
+    "snapshotFormatter.test.ts",
+  ]
 
-  data = [ "WebAuthnFormatter.test.js.snapshot" ]
+  data = [
+    "CommentFormatter.test.js.snapshot",
+    "ConsoleFormatter.test.js.snapshot",
+    "CssFormatter.test.js.snapshot",
+    "HeapSnapshotFormatter.test.js.snapshot",
+    "IssueFormatter.test.js.snapshot",
+    "LogpointFormatter.test.js.snapshot",
+    "NetworkFormatter.test.js.snapshot",
+    "WebAuthnFormatter.test.js.snapshot",
+    "snapshotFormatter.test.js.snapshot",
+  ]
 
-  ts_deps = [ ":formatters" ]
+  ts_deps = [
+    ":base",
+    ":formatters",
+    "..:page",
+    "..:types",
+    "../../tests:helpers",
+    "../collectors",
+    "../devtools",
+    "../processors",
+    "../third_party",
+    "../utils",
+  ]
 }
