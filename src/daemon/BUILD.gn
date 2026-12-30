@@ -40,6 +40,7 @@ for_agents_test_module("unittests") {
   sources = [
     "chrome-devtools-cli.test.ts",
     "client.test.ts",
+    "utils.test.ts",
   ]
 
   ts_deps = [
@@ -48,6 +49,7 @@ for_agents_test_module("unittests") {
     "..:types",
     "../../tests:helpers",
     "../../tests/daemon",
+    "../config",
     "../third_party",
   ]
 }
