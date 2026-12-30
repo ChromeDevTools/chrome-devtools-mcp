@@ -115,6 +115,7 @@ for_agents_test_module("root_unittests") {
     "AuthTokenFile.test.ts",
     "AuthTokenStore.test.ts",
     "BrowserManager.test.ts",
+    "LogpointManager.test.ts",
     "McpWorker.test.ts",
     "NetworkOverrideManager.test.ts",
     "SlimMcpResponse.test.ts",
