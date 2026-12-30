@@ -117,14 +117,22 @@ for_agents_test_module("root_unittests") {
     "McpWorker.test.ts",
     "NetworkOverrideManager.test.ts",
     "SlimMcpResponse.test.ts",
+    "ToolHandler.test.ts",
   ]
 
   ts_deps = [
     ":core",
     ":mcp_lib",
+    ":page",
     "../tests:helpers",
+    "config",
     "formatters",
+    "telemetry",
+    "telemetry:types",
     "third_party",
+    "tools",
+    "tools:categories",
+    "tools:definition",
     "utils",
   ]
 }

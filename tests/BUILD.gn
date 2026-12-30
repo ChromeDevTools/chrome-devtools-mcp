@@ -74,7 +74,6 @@ for_agents_test_module("root_tests") {
     "../src/formatters",
     "../src/processors",
     "../src/telemetry",
-    "../src/telemetry:types",
     "../src/third_party",
     "../src/tools",
     "../src/tools:categories",
