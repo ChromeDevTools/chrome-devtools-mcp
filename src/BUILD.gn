@@ -142,6 +142,7 @@ group("unittests") {
     "telemetry:unittests",
     "telemetry/watchdog:unittests",
     "tools:unittests",
+    "tools/slim:unittests",
     "utils:unittests",
   ]
 }

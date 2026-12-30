@@ -15,3 +15,12 @@ for_agents_module("slim") {
     "../../utils",
   ]
 }
+
+for_agents_test_module("unittests") {
+  sources = [ "tools.test.ts" ]
+
+  ts_deps = [
+    ":slim",
+    "../../../tests:helpers",
+  ]
+}
