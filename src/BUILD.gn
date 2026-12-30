@@ -117,12 +117,15 @@ for_agents_test_module("root_unittests") {
     "BrowserManager.test.ts",
     "LogpointManager.test.ts",
     "McpPage.test.ts",
+    "McpResponse.test.ts",
     "McpWorker.test.ts",
     "NetworkOverrideManager.test.ts",
     "SlimMcpResponse.test.ts",
     "TextSnapshot.test.ts",
     "ToolHandler.test.ts",
   ]
+
+  data = [ "McpResponse.test.js.snapshot" ]
 
   ts_deps = [
     ":core",
@@ -134,6 +137,7 @@ for_agents_test_module("root_unittests") {
     "config",
     "devtools",
     "formatters",
+    "processors",
     "telemetry",
     "telemetry:types",
     "third_party",
