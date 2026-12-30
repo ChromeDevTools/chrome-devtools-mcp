@@ -76,7 +76,9 @@ for_agents_test_module("unittests") {
     "emulation.test.ts",
     "extensions.test.ts",
     "logpoints.test.ts",
+    "memory.test.ts",
     "network.test.ts",
+    "screencast.test.ts",
     "snapshot.test.ts",
     "tools.test.ts",
   ]
@@ -89,6 +91,7 @@ for_agents_test_module("unittests") {
     "..:core",
     "..:mcp_lib",
     "../../tests:helpers",
+    "../config",
     "../devtools",
     "../formatters",
     "../third_party",
