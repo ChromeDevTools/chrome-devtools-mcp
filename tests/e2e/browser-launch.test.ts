@@ -8,12 +8,11 @@ import os from 'node:os';
 import path from 'node:path';
 import {describe, it} from 'node:test';
 
-import {BrowserManager} from '../src/BrowserManager.js';
-import type {Browser} from '../src/third_party/browser.js';
-
-import {createMockServerConfig} from './mocks.js';
-import {serverHooks} from './server.js';
-import {getExecutablePath} from './utils.js';
+import {BrowserManager} from '../../src/BrowserManager.js';
+import type {Browser} from '../../src/third_party/browser.js';
+import {createMockServerConfig} from '../mocks.js';
+import {serverHooks} from '../server.js';
+import {getExecutablePath} from '../utils.js';
 
 async function safeClose(browser: Browser) {
   try {

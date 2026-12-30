@@ -11,17 +11,16 @@ import {
   parseRawTraceBuffer,
   traceResultIsSuccess,
   type InsightName,
-} from '../src/processors/PerformanceTrace.js';
-
+} from '../../src/processors/PerformanceTrace.js';
 import {
   createMockConsoleMessage,
   createMockCSSMatchedStyles,
   createMockCSSProperty,
   createMockCSSStyleDeclaration,
   createMockCSSStyleRule,
-} from './mocks.js';
-import {serverHooks} from './server.js';
-import {loadTraceAsBuffer} from './trace-processing/fixtures/load.js';
+} from '../mocks.js';
+import {serverHooks} from '../server.js';
+import {loadTraceAsBuffer} from '../trace-processing/fixtures/load.js';
 import {
   createTempDir,
   getImageContent,
@@ -33,7 +32,7 @@ import {
   stabilizeResponseOutput,
   stabilizeStructuredContent,
   withMcpContext,
-} from './utils.js';
+} from '../utils.js';
 
 let webDevTrace: ReturnType<typeof parseRawTraceBuffer> | undefined;
 

@@ -6,12 +6,11 @@ import assert from 'node:assert';
 import {describe, it} from 'node:test';
 import sinon from 'sinon';
 
-import type {McpPage} from '../src/McpPage.js';
-import {TextSnapshot} from '../src/TextSnapshot.js';
-import {DevTools} from '../src/third_party/browser.js';
-
-import {serverHooks} from './server.js';
-import {html, withMcpContext} from './utils.js';
+import type {McpPage} from '../../src/McpPage.js';
+import {TextSnapshot} from '../../src/TextSnapshot.js';
+import {DevTools} from '../../src/third_party/browser.js';
+import {serverHooks} from '../server.js';
+import {html, withMcpContext} from '../utils.js';
 
 describe('McpPage', () => {
   function getUidForNode(mcpPage: McpPage, matcher: string): string {

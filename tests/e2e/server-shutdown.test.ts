@@ -8,7 +8,7 @@ import path from 'node:path';
 import type {Readable, Writable} from 'node:stream';
 import {describe, it} from 'node:test';
 
-import {getExecutablePath} from './utils.js';
+import {getExecutablePath} from '../utils.js';
 
 type Server = ChildProcessByStdio<Writable, Readable, Readable>;
 
@@ -24,7 +24,7 @@ async function spawnServer(): Promise<Server> {
   const child = spawn(
     process.execPath,
     [
-      path.resolve(import.meta.dirname, '../src/bin/chrome-devtools-mcp.js'),
+      path.resolve(import.meta.dirname, '../../src/bin/chrome-devtools-mcp.js'),
       '--headless',
       '--isolated',
       '--executable-path',

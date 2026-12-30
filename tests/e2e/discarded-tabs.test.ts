@@ -8,18 +8,17 @@ import path from 'node:path';
 import {text} from 'node:stream/consumers';
 import {describe, it} from 'node:test';
 
-import {BrowserManager} from '../src/BrowserManager.js';
-import {McpContext} from '../src/McpContext.js';
-import {McpResponse} from '../src/McpResponse.js';
-import {HeapSnapshotManager} from '../src/processors/HeapSnapshotManager.js';
-import {puppeteer} from '../src/third_party/browser.js';
-import {listPages} from '../src/tools/pages.js';
-import {TaskRunner} from '../src/utils/TaskRunner.js';
-import {withTimeout} from '../src/utils/timeout.js';
-
-import {createMockServerConfig} from './mocks.js';
-import {serverHooks} from './server.js';
-import {createTempDir, getExecutablePath, html} from './utils.js';
+import {BrowserManager} from '../../src/BrowserManager.js';
+import {McpContext} from '../../src/McpContext.js';
+import {McpResponse} from '../../src/McpResponse.js';
+import {HeapSnapshotManager} from '../../src/processors/HeapSnapshotManager.js';
+import {puppeteer} from '../../src/third_party/browser.js';
+import {listPages} from '../../src/tools/pages.js';
+import {TaskRunner} from '../../src/utils/TaskRunner.js';
+import {withTimeout} from '../../src/utils/timeout.js';
+import {createMockServerConfig} from '../mocks.js';
+import {serverHooks} from '../server.js';
+import {createTempDir, getExecutablePath, html} from '../utils.js';
 
 const TAB_DISCARD_EXTENSION_PATH = path.resolve(
   'tests/tools/fixtures/extension-tab-discard',

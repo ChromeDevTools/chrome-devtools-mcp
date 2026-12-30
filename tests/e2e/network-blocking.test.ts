@@ -6,16 +6,15 @@ import assert from 'node:assert/strict';
 import type {IncomingMessage, ServerResponse} from 'node:http';
 import {describe, it} from 'node:test';
 
-import type {ParsedArguments} from '../src/config/mcp-options.js';
-import type {McpContext} from '../src/McpContext.js';
-import type {McpResponse} from '../src/McpResponse.js';
-import {emulate} from '../src/tools/emulation.js';
-import {lighthouseAudit} from '../src/tools/lighthouse.js';
-import {navigatePage} from '../src/tools/pages.js';
-import {evaluateScript} from '../src/tools/script.js';
-
-import {serverHooks, type TestServer} from './server.js';
-import {withMcpContext} from './utils.js';
+import type {ParsedArguments} from '../../src/config/mcp-options.js';
+import type {McpContext} from '../../src/McpContext.js';
+import type {McpResponse} from '../../src/McpResponse.js';
+import {emulate} from '../../src/tools/emulation.js';
+import {lighthouseAudit} from '../../src/tools/lighthouse.js';
+import {navigatePage} from '../../src/tools/pages.js';
+import {evaluateScript} from '../../src/tools/script.js';
+import {serverHooks, type TestServer} from '../server.js';
+import {withMcpContext} from '../utils.js';
 
 /**
  * Serves a service worker that forwards `/blocked/*` requests from controlled

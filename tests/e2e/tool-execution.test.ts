@@ -6,13 +6,12 @@ import assert from 'node:assert';
 import {describe, it} from 'node:test';
 import sinon from 'sinon';
 
-import {ConfigLocator} from '../src/config/ConfigLocator.js';
-import {ConfigParser} from '../src/config/ConfigParser.js';
-import {ToolHandler} from '../src/ToolHandler.js';
-import {ToolCategory} from '../src/tools/categories.js';
-import {definePageTool} from '../src/tools/ToolDefinition.js';
-
-import {withMcpContext} from './utils.js';
+import {ConfigLocator} from '../../src/config/ConfigLocator.js';
+import {ConfigParser} from '../../src/config/ConfigParser.js';
+import {ToolHandler} from '../../src/ToolHandler.js';
+import {ToolCategory} from '../../src/tools/categories.js';
+import {definePageTool} from '../../src/tools/ToolDefinition.js';
+import {withMcpContext} from '../utils.js';
 
 describe('ToolHandler', () => {
   function parseConfig(argv: string[] = []) {

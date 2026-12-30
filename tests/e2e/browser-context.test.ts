@@ -10,18 +10,17 @@ import {describe, it} from 'node:test';
 import {pathToFileURL} from 'node:url';
 import sinon from 'sinon';
 
-import {NetworkFormatter} from '../src/formatters/NetworkFormatter.js';
-import {McpPage} from '../src/McpPage.js';
-import {HeapSnapshotManager} from '../src/processors/HeapSnapshotManager.js';
-import type {TraceResult} from '../src/processors/PerformanceTrace.js';
-import {TextSnapshot} from '../src/TextSnapshot.js';
-import {type HTTPResponse, Locator} from '../src/third_party/browser.js';
-import {resolveCanonicalPath} from '../src/utils/files.js';
-import {normalizePageTarget} from '../src/utils/target.js';
-import {TaskRunner} from '../src/utils/TaskRunner.js';
-
-import {createMockServerConfig} from './mocks.js';
-import {serverHooks, TestServer} from './server.js';
+import {NetworkFormatter} from '../../src/formatters/NetworkFormatter.js';
+import {McpPage} from '../../src/McpPage.js';
+import {HeapSnapshotManager} from '../../src/processors/HeapSnapshotManager.js';
+import type {TraceResult} from '../../src/processors/PerformanceTrace.js';
+import {TextSnapshot} from '../../src/TextSnapshot.js';
+import {type HTTPResponse, Locator} from '../../src/third_party/browser.js';
+import {resolveCanonicalPath} from '../../src/utils/files.js';
+import {normalizePageTarget} from '../../src/utils/target.js';
+import {TaskRunner} from '../../src/utils/TaskRunner.js';
+import {createMockServerConfig} from '../mocks.js';
+import {serverHooks, TestServer} from '../server.js';
 import {
   assertNoServiceWorkerReported,
   createConnectedMcpContext,
@@ -33,7 +32,7 @@ import {
   withBrowser,
   withMcpContext,
   stabilizeStructuredContent,
-} from './utils.js';
+} from '../utils.js';
 
 const EXTENSION_WITH_SW_PATH = path.resolve(
   'tests/tools/fixtures/extension-sw',

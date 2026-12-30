@@ -10,29 +10,28 @@ import {afterEach, describe, it} from 'node:test';
 import {pathToFileURL} from 'node:url';
 import sinon from 'sinon';
 
-import {BrowserManager} from '../src/BrowserManager.js';
-import {getOffByDefaultCategories} from '../src/config/category-options.js';
-import {ConfigLocator} from '../src/config/ConfigLocator.js';
-import {ConfigParser} from '../src/config/ConfigParser.js';
-import {ConfigWatcher} from '../src/config/ConfigWatcher.js';
-import {mcpOptions} from '../src/config/mcp-options.js';
-import {getIssueDescription} from '../src/devtools/issueDescriptions.js';
-import {McpServer} from '../src/index.js';
-import {McpContext} from '../src/McpContext.js';
-import {ClearcutLogger} from '../src/telemetry/ClearcutLogger.js';
-import {CdpScreenRecording} from '../src/third_party/browser.js';
-import {ToolHandler} from '../src/ToolHandler.js';
-import type {ToolCategory} from '../src/tools/categories.js';
-import type {ToolDefinition} from '../src/tools/ToolDefinition.js';
-import {saveLogsToFile} from '../src/utils/logger.js';
-
+import {BrowserManager} from '../../src/BrowserManager.js';
+import {getOffByDefaultCategories} from '../../src/config/category-options.js';
+import {ConfigLocator} from '../../src/config/ConfigLocator.js';
+import {ConfigParser} from '../../src/config/ConfigParser.js';
+import {ConfigWatcher} from '../../src/config/ConfigWatcher.js';
+import {mcpOptions} from '../../src/config/mcp-options.js';
+import {getIssueDescription} from '../../src/devtools/issueDescriptions.js';
+import {McpServer} from '../../src/index.js';
+import {McpContext} from '../../src/McpContext.js';
+import {ClearcutLogger} from '../../src/telemetry/ClearcutLogger.js';
+import {CdpScreenRecording} from '../../src/third_party/browser.js';
+import {ToolHandler} from '../../src/ToolHandler.js';
+import type {ToolCategory} from '../../src/tools/categories.js';
+import type {ToolDefinition} from '../../src/tools/ToolDefinition.js';
+import {saveLogsToFile} from '../../src/utils/logger.js';
 import {
   createMockMcpContext,
   createMockPuppeteerBrowser,
   createMockPuppeteerPage,
   createMockPuppeteerTarget,
-} from './mocks.js';
-import {createTempFile} from './utils.js';
+} from '../mocks.js';
+import {createTempFile} from '../utils.js';
 
 describe('McpServer', () => {
   afterEach(() => {
@@ -1503,7 +1502,7 @@ async function getToolsWithFilteredCategories(
   filterOutCategories: ToolCategory[] = [],
 ): Promise<string[]> {
   const files = fs.readdirSync(
-    path.resolve(import.meta.dirname, '../src/tools'),
+    path.resolve(import.meta.dirname, '../../src/tools'),
   );
   const definedNames = [];
   for (const file of files) {
@@ -1516,7 +1515,7 @@ async function getToolsWithFilteredCategories(
     ) {
       continue;
     }
-    const fileTools = await import(`../src/tools/${file}`);
+    const fileTools = await import(`../../src/tools/${file}`);
 
     for (const maybeTool of Object.values(fileTools)) {
       if (typeof maybeTool !== 'function') {

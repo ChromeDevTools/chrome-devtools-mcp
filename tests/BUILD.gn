@@ -41,44 +41,16 @@ for_agents_test_module("helpers") {
 
 for_agents_test_module("root_tests") {
   sources = [
-    "LogpointManager.test.ts",
-    "McpContext.test.ts",
-    "McpPage.test.ts",
-    "McpResponse.test.ts",
-    "McpServer.test.ts",
-    "TextSnapshot.test.ts",
-    "ToolHandler.test.ts",
-    "browser.test.ts",
     "cli-imports.test.ts",
-    "discarded_tabs.test.ts",
-    "index.test.ts",
-    "network_blocking.test.ts",
-    "network_overrides.test.ts",
     "resultsink-reporter.test.ts",
-    "roots.test.ts",
     "run-tests.test.ts",
-    "shutdown.test.ts",
     "third_party_notices.test.ts",
   ]
 
   ts_deps = [
     ":helpers",
     "../../test/conductor:core",
-    "../src:core",
-    "../src:mcp_lib",
-    "../src:page",
-    "../src:types",
-    "../src/config",
-    "../src/devtools",
-    "../src/formatters",
-    "../src/processors",
-    "../src/telemetry",
     "../src/third_party",
-    "../src/tools",
-    "../src/tools:categories",
-    "../src/tools:definition",
-    "../src/utils",
-    "trace-processing/fixtures",
   ]
 }
 
@@ -89,13 +61,10 @@ group("tests") {
     ":root_tests",
     "../src:unittests",
     "daemon",
-    "devtools",
     "e2e",
-    "telemetry/watchdog",
     "tools",
     "tools/slim",
     "trace-processing/fixtures",
-    "utils",
   ]
 }
 

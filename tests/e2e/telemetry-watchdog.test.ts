@@ -9,7 +9,7 @@ import {describe, it} from 'node:test';
 
 const WATCHDOG_PATH = path.resolve(
   import.meta.dirname,
-  '../../../src/telemetry/watchdog/main.js',
+  '../../src/telemetry/watchdog/main.js',
 );
 
 const REQUIRED_ARGS = {

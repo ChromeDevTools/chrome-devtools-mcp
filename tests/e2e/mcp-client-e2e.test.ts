@@ -10,9 +10,8 @@ import path from 'node:path';
 import {describe, it} from 'node:test';
 import {pathToFileURL} from 'node:url';
 
-import type {TextContent} from '../src/third_party/index.js';
-
-import {createTempDir, getExecutablePath} from './utils.js';
+import type {TextContent} from '../../src/third_party/index.js';
+import {createTempDir, getExecutablePath} from '../utils.js';
 
 // Each test starts its own server process, so the tests run in parallel. Most
 // of the test time is server start and waits, not CPU work.
@@ -32,7 +31,7 @@ describe('e2e', {concurrency: true}, () => {
         args: [
           path.resolve(
             import.meta.dirname,
-            '../src/bin/chrome-devtools-mcp.js',
+            '../../src/bin/chrome-devtools-mcp.js',
           ),
           '--headless',
           '--isolated',

@@ -7,15 +7,14 @@ import type {IncomingMessage, ServerResponse} from 'node:http';
 import {describe, it} from 'node:test';
 import ts from 'typescript';
 
-import type {McpPage} from '../src/McpPage.js';
+import type {McpPage} from '../../src/McpPage.js';
 import {
   type Logpoint,
   LogpointError,
   type LogpointOptions,
-} from '../src/utils/logpoint.js';
-
-import {serverHooks} from './server.js';
-import {html, waitExecutionFor, withMcpContext} from './utils.js';
+} from '../../src/utils/logpoint.js';
+import {serverHooks} from '../server.js';
+import {html, waitExecutionFor, withMcpContext} from '../utils.js';
 
 const APP_SCRIPT = `function greet(name) {
   const message = 'Hello, ' + name;

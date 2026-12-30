@@ -5,14 +5,9 @@
 import("../../for_agents.gni")
 
 for_agents_test_module("daemon") {
-  sources = [
-    "cli-mocks.ts",
-    "symlink.test.ts",
-    "utils.test.ts",
-  ]
+  sources = [ "cli-mocks.ts" ]
 
   ts_deps = [
-    "..:helpers",
     "../../src/config",
     "../../src/daemon",
     "../../src/daemon:utils",
