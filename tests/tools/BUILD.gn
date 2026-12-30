@@ -31,7 +31,6 @@ for_agents_test_module("tools") {
     "../../src/config",
     "../../src/devtools",
     "../../src/formatters",
-    "../../src/processors",
     "../../src/third_party",
     "../../src/tools",
     "../../src/tools:definition",
