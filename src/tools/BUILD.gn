@@ -83,6 +83,8 @@ for_agents_test_module("unittests") {
     "performance.test.ts",
     "pwa.test.ts",
     "screencast.test.ts",
+    "screenshot.test.ts",
+    "script.test.ts",
     "snapshot.test.ts",
     "thirdPartyDeveloper.test.ts",
     "tools.test.ts",
