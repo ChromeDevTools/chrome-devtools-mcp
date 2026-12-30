@@ -118,6 +118,7 @@ for_agents_test_module("root_unittests") {
     "McpWorker.test.ts",
     "NetworkOverrideManager.test.ts",
     "SlimMcpResponse.test.ts",
+    "TextSnapshot.test.ts",
     "ToolHandler.test.ts",
   ]
 
