@@ -22,6 +22,7 @@ import {
   assertNoServiceWorkerReported,
   getTextContent,
   html,
+  waitExecutionFor,
   withMcpContext,
 } from '../utils.js';
 
@@ -265,10 +266,12 @@ describe('pages', () => {
         assert.strictEqual(originalPage, context.getSelectedMcpPage());
         // Ensure original page has focus
         await originalPage.pptrPage.bringToFront();
-        assert.strictEqual(
-          await originalPage.pptrPage.evaluate(() => document.hasFocus()),
-          true,
-        );
+        await waitExecutionFor(async () => {
+          assert.strictEqual(
+            await originalPage.pptrPage.evaluate(() => document.hasFocus()),
+            true,
+          );
+        }, 5000);
         await newPage(args).handler(
           {params: {url: 'data:text/html,<html></html>', background: true}},
           response,
@@ -312,10 +315,12 @@ describe('pages', () => {
         assert.strictEqual(originalPage, context.getSelectedMcpPage());
         // Ensure original page has focus
         await originalPage.pptrPage.bringToFront();
-        assert.strictEqual(
-          await originalPage.pptrPage.evaluate(() => document.hasFocus()),
-          true,
-        );
+        await waitExecutionFor(async () => {
+          assert.strictEqual(
+            await originalPage.pptrPage.evaluate(() => document.hasFocus()),
+            true,
+          );
+        }, 5000);
         await newPage(args).handler(
           {
             params: {

@@ -72,7 +72,7 @@ Run commands below from the `for_agents/` directory (make sure you are using the
 - Run a single test file: `npm run test src/formatters/WebAuthnFormatter.test.ts`.
 - Update snapshots: `npm run test:update-snapshots -- src/formatters/WebAuthnFormatter.test.ts`.
 
-Place unit tests next to the source file they test under `src/` (for example, `src/formatters/WebAuthnFormatter.test.ts` and `src/formatters/WebAuthnFormatter.test.js.snapshot`). Wire each directory's unit tests into a `for_agents_test_module("unittests")` target in its `BUILD.gn` (with snapshot files in `data`) and register it in `src/BUILD.gn`'s `group("unittests")`. Keep integration tests, end-to-end tests, and shared test helpers under `tests/`. `package.json` excludes compiled `*.test.js` and `*.test.js.snapshot` files from the published npm package.
+Place unit tests next to the source file they test under `src/` (for example, `src/formatters/WebAuthnFormatter.test.ts` and `src/formatters/WebAuthnFormatter.test.js.snapshot`). Wire each directory's unit tests into a `for_agents_test_module("unittests")` target in its `BUILD.gn` (with snapshot files in `data`) and register it in `src/BUILD.gn`'s `group("unittests")`. Place end-to-end tests under `tests/e2e/` with descriptive kebab-case filenames (for example, `tests/e2e/browser-context.test.ts` or `tests/e2e/console-tools.test.ts`). Keep shared test helpers and test-runner/package checks under `tests/`. `package.json` excludes compiled `*.test.js` and `*.test.js.snapshot` files from the published npm package.
 
 ### Testing with @modelcontextprotocol/inspector
 

@@ -351,13 +351,26 @@ logFromOld();
         assert.ok(model);
         const oldUrl = server.getRoute('/old.html');
         await page.pptrPage.goto(oldUrl);
-        const [oldScript] = model.scriptsForSourceURL(oldUrl);
+        let oldScript:
+          ReturnType<typeof model.scriptsForSourceURL>[number] | undefined;
+        await waitExecutionFor(async () => {
+          [oldScript] = model.scriptsForSourceURL(oldUrl);
+          assert.ok(oldScript);
+        }, 5000);
         assert.ok(oldScript);
+        const oldScriptId = oldScript.scriptId;
         // localhost and 127.0.0.1 are different sites.
         const newUrl = server
           .getRoute('/new.html')
           .replace('127.0.0.1', 'localhost');
         await page.pptrPage.goto(newUrl);
+        await waitExecutionFor(async () => {
+          assert.strictEqual(
+            model.scriptForId(oldScriptId)?.sourceURL,
+            newUrl,
+            'A script of the new page should reuse the script id of old.html',
+          );
+        }, 5000);
 
         await listConsoleMessages(args).handler(
           {
@@ -369,11 +382,6 @@ logFromOld();
         );
         const formattedResponse = await response.handle(context);
         const textContent = getTextContent(formattedResponse.content[0]);
-        assert.strictEqual(
-          model.scriptForId(oldScript.scriptId)?.sourceURL,
-          newUrl,
-          'A script of the new page should reuse the script id of old.html',
-        );
         assert.match(
           textContent,
           /at logFromOld \(http:\/\/127\.0\.0\.1:\d+\/old\.html:3:11\)/,

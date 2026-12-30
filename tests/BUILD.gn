@@ -62,8 +62,6 @@ group("tests") {
     "../src:unittests",
     "daemon",
     "e2e",
-    "tools",
-    "tools/slim",
     "trace-processing/fixtures",
   ]
 }

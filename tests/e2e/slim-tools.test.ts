@@ -7,9 +7,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {describe, it} from 'node:test';
 
-import {navigate, screenshot} from '../../../src/tools/slim/tools.js';
-import {screenshots} from '../../snapshot.js';
-import {withMcpContext, createTempDir} from '../../utils.js';
+import {navigate, screenshot} from '../../src/tools/slim/tools.js';
+import {screenshots} from '../snapshot.js';
+import {withMcpContext, createTempDir} from '../utils.js';
 
 describe('slim', () => {
   it('navigates to correct page', async t => {
