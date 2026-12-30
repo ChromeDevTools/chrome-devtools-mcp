@@ -76,6 +76,7 @@ for_agents_test_module("unittests") {
     "css.test.ts",
     "emulation.test.ts",
     "extensions.test.ts",
+    "input.test.ts",
     "lighthouse.test.ts",
     "logpoints.test.ts",
     "memory.test.ts",
