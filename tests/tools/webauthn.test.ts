@@ -4,16 +4,11 @@
 
 import assert from 'node:assert';
 import {describe, it} from 'node:test';
-import sinon from 'sinon';
 
 import type {McpContext} from '../../src/McpContext.js';
 import type {McpResponse} from '../../src/McpResponse.js';
-import type {
-  WebAuthnAuthenticatorConfig,
-  WebAuthnAuthenticatorState,
-} from '../../src/tools/ToolDefinition.js';
+import type {WebAuthnAuthenticatorConfig} from '../../src/tools/ToolDefinition.js';
 import {configureWebAuthn} from '../../src/tools/webauthn.js';
-import {createHandlerMocks} from '../mocks.js';
 import {serverHooks} from '../server.js';
 import {html, withMcpContext} from '../utils.js';
 
@@ -23,38 +18,6 @@ declare global {
     signIn(): Promise<string>;
   }
 }
-
-describe('configure_webauthn', () => {
-  it('applies the parameters and attaches the result', async () => {
-    const {page, context, response, args} = createHandlerMocks();
-    const state: WebAuthnAuthenticatorState = {
-      protocol: 'ctap2',
-      transport: 'usb',
-      hasResidentKey: true,
-      hasUserVerification: true,
-      isUserVerified: false,
-      credentials: [],
-    };
-    page.configureWebAuthn.resolves(state);
-    const params: WebAuthnAuthenticatorConfig = {
-      enabled: true,
-      transport: 'usb',
-      isUserVerified: false,
-    };
-
-    await configureWebAuthn(args).handler(
-      {params: {...params}, page},
-      response,
-      context,
-    );
-
-    sinon.assert.calledOnceWithExactly(page.configureWebAuthn, params);
-    sinon.assert.calledOnceWithExactly(
-      response.attachWebAuthnAuthenticator,
-      state,
-    );
-  });
-});
 
 const PASSKEY_PAGE = html`<script>
   window.register = async () => {

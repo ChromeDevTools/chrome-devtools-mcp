@@ -90,6 +90,7 @@ for_agents_test_module("unittests") {
     "snapshot.test.ts",
     "thirdPartyDeveloper.test.ts",
     "tools.test.ts",
+    "webauthn.test.ts",
     "webmcp.test.ts",
   ]
 
